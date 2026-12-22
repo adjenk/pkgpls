@@ -440,6 +440,41 @@ The report also goes to the job summary:
     distro: debian:13
 ```
 
+### Dev container
+
+The [Dev Container Feature](https://containers.dev/implementors/features/) under
+`devcontainer-features/src/pkgpls` installs `pkgpls` (and its Claude Code plugin when the `claude`
+CLI is present).
+
+`ghcr.io/lucas-gonzales-dev/features/pkgpls:0` is not on ghcr.io yet (referencing it today will
+fail to build). Until it is published, copy `devcontainer-features/src/pkgpls` into your project's
+`.devcontainer/` folder — the spec only allows local Feature paths inside `.devcontainer/` — and
+add it to `devcontainer.json`:
+
+```json
+{
+  "features": {
+    "./pkgpls": {
+      "version": "latest",
+      "installClaudePlugin": true
+    }
+  }
+}
+```
+
+Once published, it can be referenced directly from ghcr.io:
+
+```json
+{
+  "features": {
+    "ghcr.io/lucas-gonzales-dev/features/pkgpls:0": {
+      "version": "latest",
+      "installClaudePlugin": true
+    }
+  }
+}
+```
+
 ### Coding agents
 
 Agents other than Claude Code get the same through MCP (the Claude Code plugin includes it). `pkgpls mcp` is a
