@@ -7,9 +7,8 @@ and Debian 13, the failures sorted by `tools/triage.py` (Jev). On Fedora, pkgpls
 builds that needed a system package through; with these fixes, 18 (the last is mpi4py, whose MPI
 Fedora keeps off the PATH). On Debian it now names the right package for all 22; two still do not
 build, for reasons outside pkgpls (pymssql wants a newer FreeTDS than Debian 13 has). On Alpine 3.25,
-22 of the 28 build (h5py rerun with the fix below), and pkgpls names the right package for every one that needed a system package
-(pysmbc, pycups and pymssql install it in a sandbox but stop on its scripts); Jev put the other
-three down to gdal's version, a header Python 3.11 removed (sasl) and no systemd.
+25 of the 28 build (h5py rerun with the fix below), and pkgpls names the right package for every
+one that needed a system package; Jev put the other three down to gdal's version, a header Python 3.11 removed (sasl) and no systemd.
 `tests/e2e/gem-source.sh` on Fedora 45 went from 0 of 11 gems to 10.
 
 - `mpc.h` and `-lmpc` (gmpy2) are libmpc's development package everywhere. On Fedora and openSUSE
@@ -38,8 +37,9 @@ had no answer for; with these fixes all three get past it: gphoto2 and pcsclite 
 cmake, git, Boost and zlib before it stops on a C++ error of its own. The rest
 are the packages' own: libxslt does not build with today's Node, imagemagick-native wants the
 ImageMagick 6 that Debian 13 no longer has, and taglib3 is too old for Fedora's CMake 4.
-On Alpine 3.25 pkgpls names the right package for every one of them; Jev found nothing more
-for it there (sd-notify links `-lsystemd` by hand, where Alpine has elogind's libsystemd.pc).
+On Alpine 3.25 9 of the 17 build and pkgpls names the right package for every one of them; Jev
+found nothing more for it there (mdns and authenticate-pam do not build with Node 26;
+sd-notify links `-lsystemd` by hand, where Alpine has elogind's libsystemd.pc).
 
 - `winscard.h` without its `PCSC/` directory (pcsclite), as a build that has pcsc-lite's `-I`
   includes it, names pcsc-lite's development package.
