@@ -202,7 +202,7 @@ def read_xbps_files(source: IO[bytes], base: str, known: Path) -> Pairs:
     """Modules and programs of Void's development packages that the index has no modules for: only
     the packages built in the last years declare them. The list of files is at the start of a
     package, so a few kilobytes are enough. `known` keeps what was read, a package per line, so
-    that a rebuild asks the server only for packages that are new. Without the file, it reads all."""
+    that a rebuild asks the server only for packages that are new. No file: it reads all."""
     wanted = {
         package: f"{base}/{fields['pkgver']}.{fields['architecture']}.xbps"
         for package, fields in _xbps_index(source).items()
