@@ -33,6 +33,8 @@ _ALSO = {
     "pypi:pygobject": "libcairo2-dev libffi-dev libgirepository-2.0-dev",
     "pypi:dbus-python": "libdbus-1-dev libgio-2.0-dev",
     "pypi:pygraphviz": "graphviz libgraphviz-dev pkgconf",
+    # It downloads its own protobuf, and does not link with Debian's static one
+    "pypi:onnx": "git",
 }
 _DEVELOPMENT = re.compile(r"[a-z0-9][a-z0-9.+-]+-dev(?:-compat)?(?![\w-])")
 _BOOST = re.compile(r"libboost-(?!numpy|python)[a-z-]+-dev")
@@ -191,12 +193,13 @@ def read_contents(
     return python_projects(metadata), headers
 
 
-def looked_up_by(names: Iterable[str], headers: Mapping[str, list[str]]) -> dict[str, str]:
+def looked_up_by(names: set[str], headers: Mapping[str, list[str]]) -> dict[str, str]:
     """How another distribution is asked for each package: by its name, when pkg-config modules or
     libraries tell what is in it, or as libleveldb-dev=leveldb/db.h, by a header of its own."""
     distro = find_distro(RECIPES)
-    known = {}
-    for name in names:
+    # openSUSE has pg_config, which these builds run, apart from the headers (seen by adjenk)
+    known = {"libpq-dev": "libpq-dev=pg_config"}
+    for name in names - set(known):
         if distro.files_of(name):
             known[name] = name
             continue

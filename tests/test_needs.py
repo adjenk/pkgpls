@@ -68,6 +68,9 @@ def test_hostile_manifests_are_read_fast(tmp_path, name, hostile):
         ("psycopg2", "debian:13", "libpq-dev"),
         ("psycopg2", "fedora:45", "libpq-devel"),
         ("psycopg2", "arch", "postgresql-libs"),
+        ("psycopg2", "tumbleweed", "postgresql-server-devel"),  # with pg_config
+        ("psycopg2", "opensuse:16.0", "postgresql-server-devel"),
+        ("onnx", "fedora:45", "git-core"),
         ("plyvel", "fedora:45", "leveldb-devel"),  # by its header: it has no pkg-config module
         ("crate:openssl-sys", "alpine:3.25", "openssl-dev"),
         ("crate:openssl-sys", "tumbleweed", "libopenssl-devel"),  # and not AWS-LC's or LibreSSL's

@@ -8,6 +8,10 @@
 source, on any of the 22 releases. The knowledge is Debian's: its recipes build over 1,300 projects of
 these languages that need a system library, and `tools/build_needs.py` reads what each one declares.
 Agents have it as the MCP tool `needs_before_build`.
+Measured on Debian 13, 30 Python projects from source: 21 built on the first try, against 7 without
+it. Half of those 30 are the ones pkgpls is always tested on; of the 15 drawn at random, 10 against 7.
+Four misses and one package that got in the way (onnx) are corrected since. On openSUSE it names
+`postgresql-server-devel` for psycopg2, as adjenk's run on Tumbleweed confirmed.
 
 On openSUSE Leap 16 and Tumbleweed, `libssl.pc` and `libcrypto.pc` are OpenSSL's (`libopenssl-devel`),
 not LibreSSL's or AWS-LC's, whose modules have the same names.
