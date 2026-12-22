@@ -111,6 +111,9 @@ Void answers 100 and Wolfi 93.
   list of files at the start of the other development packages: of the 1963 modules that Debian,
   Ubuntu, Fedora, Tumbleweed, Arch and Alpine all have, Void went from 1203 to 1816. Among the new
   ones are `libcrypto`, `jansson`, `libssh2`, `fmt` and `gtest`.
+- The agent hook no longer offers to install on this machine what was missing inside `bwrap`,
+  `chroot`, `systemd-nspawn`, `unshare`, `proot`, `flatpak-builder`, `pbuilder` or `sbuild`. As
+  with Docker, it asks for the distro of that system.
 - On Void, the development packages for augeas, Avahi's `dns_sd.h`, libgpg-error, czmq, libedit,
   libmagic and libseccomp. On Wolfi, FreeTDS and udunits2.
 

@@ -100,7 +100,10 @@ SIGNS = (
 )
 _SIGNS = re.compile("|".join(re.escape(sign) for sign in SIGNS))
 # A command that ran somewhere else: this machine's release says nothing about it.
-ELSEWHERE = re.compile(r"\b(docker|podman|nerdctl|kubectl|ssh|vagrant|lxc|distrobox|toolbox)\b")
+ELSEWHERE = re.compile(
+    r"\b(docker|podman|nerdctl|kubectl|ssh|vagrant|lxc|distrobox|toolbox|bwrap|chroot|systemd-nspawn"
+    r"|unshare|proot|flatpak-builder|pbuilder|sbuild)\b"
+)
 # Source code and documentation quote errors. Logs and .txt files, which hold real ones, are out.
 SOURCE = re.compile(
     r"[\w./~+-]{1,300}\.(?:py|pyi|js|jsx|ts|tsx|mjs|c|cc|cpp|cxx|h|hpp|rs|go|rb|java|kt|cs|php|pl"

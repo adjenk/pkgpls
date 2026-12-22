@@ -139,8 +139,11 @@ def test_stays_quiet_otherwise(payload, capsys, fake_system):
     assert fake_system == []
 
 
-def test_in_a_container_it_does_not_answer_for_this_machine(capsys, fake_system):
-    _, out = call(failure(FUSE_ERROR, command="docker run --rm app ./MyApp.AppImage"), capsys)
+@pytest.mark.parametrize(
+    "runner", ["docker run --rm app", "bwrap --bind root / --", "sudo chroot /mnt", "unshare -r"]
+)
+def test_in_a_container_it_does_not_answer_for_this_machine(runner, capsys, fake_system):
+    _, out = call(failure(FUSE_ERROR, command=f"{runner} ./MyApp.AppImage"), capsys)
     context = out["hookSpecificOutput"]["additionalContext"]
     assert "libfuse.so.2" in context and "find_package" in context
     assert "sudo" not in context
