@@ -326,6 +326,11 @@ _WRONG_VERSIONS = [
         ),
         # An #error of the source: confluent-kafka-go
         (r"requires (?P<name>lib[\w+-]+) v?(?P<needs>\d[\d.]{0,30}) or later", ">= {}"),
+        # pillow-heif
+        (
+            r"#error \"[\w-]{1,60} requires (?P<name>lib[\w+-]+) (?P<needs>>= ?\d[\d.]{0,30})\"",
+            "{}",
+        ),
         # pygit2
         (r"You need a compatible (?P<name>libgit2) version \((?P<needs>[\d.x]{1,20})\)", "{}"),
         (  # pyproj
@@ -398,7 +403,10 @@ def names_in(text: str) -> list[str]:
     # A build that points to its log failed, and the end of the log says why
     found = logged_errors(text) + errors_in(text, probes=True)
     found += [match[0] for match in _VERSION.finditer(text)]
-    if not found and not wrong_versions(text):
+    wrong = wrong_versions(text)
+    # libheif is there but too old: libheif/heif_tiling.h is newer, not in a missing package
+    found = [name for name in found if not name.startswith(tuple(f"{w.name}/" for w in wrong))]
+    if not found and not wrong:
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)
         found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]

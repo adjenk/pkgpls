@@ -43,6 +43,7 @@ SIGNS = (
     "seems not to be installed",
     "for clone of",
     "Minimum supported ",
+    " requires lib",
     "You need a compatible ",
     "no (nonexistent)",
     "root directory and/or headers",

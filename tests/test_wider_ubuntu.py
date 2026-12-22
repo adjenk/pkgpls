@@ -26,7 +26,16 @@ def test_libraries_that_are_too_old() -> None:
         " information see: https://pyproj4.github.io/pyproj/stable/installation.html"
     )
     git = "src/types.h:38:2: error: #error You need a compatible libgit2 version (1.9.x)"
-    for log, expected in ((proj, ("PROJ", ">= 9.2.0", "8.2.1")), (git, ("libgit2", "1.9.x", ""))):
+    heif = (
+        '_pillow_heif.c:6:6: error: #error "pillow_heif requires libheif >= 1.23.4"\n'
+        "_pillow_heif.c:8:10: fatal error: libheif/heif_tiling.h: No such file or directory"
+    )
+    assert names_in(heif.partition("\n")[2]) == ["libheif/heif_tiling.h"]
+    for log, expected in (
+        (heif, ("libheif", ">= 1.23.4", "")),
+        (proj, ("PROJ", ">= 9.2.0", "8.2.1")),
+        (git, ("libgit2", "1.9.x", "")),
+    ):
         assert names_in(log) == []
         assert [(w.name, w.needs, w.found) for w in wrong_versions(log)] == [expected]
         assert might_be_missing(log)

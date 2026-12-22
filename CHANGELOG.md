@@ -123,7 +123,8 @@ And of `tests/e2e/pip-source.sh` on Ubuntu 22.04 and 24.04:
   Pkg-config for machine host machine not found`, shapely) names `pkg-config` and the module.
 - pyproj's `Minimum supported PROJ version is 9.2.0, installed version is 8.2.1` and pygit2's
   `You need a compatible libgit2 version (1.9.x)`: pkgpls says that the installed library has the
-  wrong version, instead of nothing.
+  wrong version, instead of nothing. For pillow-heif's `requires libheif >= 1.23.4` it no longer
+  says to install the package that is already there.
 
 ## 0.5.7 (2026-12-21)
 
