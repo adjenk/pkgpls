@@ -19,6 +19,7 @@ from .survey import provider
 NEEDS = Path(__file__).parent / "needs.txt.gz"
 _NEED = r"[a-z0-9][a-z0-9.+-]*(?:=[\w./+-]+)?"
 _NEEDS = re.compile(rf"{_NEED}(?: {_NEED})*")
+RECIPES = "debian:13"  # the release whose recipes the map comes from
 MAX_MANIFEST = 16 * 1024 * 1024
 KINDS = ("pypi", "crate", "npm", "gem", "cran", "cpan", "hackage", "go")
 
@@ -131,7 +132,7 @@ def _package(need: str, distro: Distro) -> str | None:
     found = provider(header or f"package:{name}", distro)
     if header and found and distro.name in ("debian", "ubuntu") and not re.search(r"\d", name):
         return name  # libboost-thread-dev, where the header is in libboost-dev
-    return found
+    return found or (name if distro.id == RECIPES else None)
 
 
 @lru_cache(maxsize=1)

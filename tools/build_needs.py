@@ -20,10 +20,9 @@ from collections.abc import Iterable, Iterator, Mapping
 
 from build_index import _download, write
 from pkgpls.distro import find_distro
-from pkgpls.needs import NEEDS, normal
+from pkgpls.needs import NEEDS, RECIPES, normal
 from pkgpls.survey import provider
 
-RELEASE = "debian:13"
 BASE = "https://deb.debian.org/debian/dists/trixie/main"
 MINIMUM = 1000
 # Programs that a build runs and that the language's own tools do not bring
@@ -195,7 +194,7 @@ def read_contents(
 def looked_up_by(names: Iterable[str], headers: Mapping[str, list[str]]) -> dict[str, str]:
     """How another distribution is asked for each package: by its name, when pkg-config modules or
     libraries tell what is in it, or as libleveldb-dev=leveldb/db.h, by a header of its own."""
-    distro = find_distro(RELEASE)
+    distro = find_distro(RECIPES)
     known = {}
     for name in names:
         if distro.files_of(name):

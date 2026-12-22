@@ -72,6 +72,7 @@ def test_hostile_manifests_are_read_fast(tmp_path, name, hostile):
         ("crate:openssl-sys", "alpine:3.25", "openssl-dev"),
         ("crate:openssl-sys", "tumbleweed", "libopenssl-devel"),  # and not AWS-LC's or LibreSSL's
         ("gem:mysql2", "debian:13", "libmariadb-dev-compat"),  # behind default-libmysqlclient-dev
+        ("torch-cluster", "debian:13", "libtorch-dev"),  # its own names, also with no known file
         ("cran:sf", "ubuntu:24.04", "libgdal-dev"),
         ("cpan:XML::Parser", "void", "expat-devel"),
     ],
