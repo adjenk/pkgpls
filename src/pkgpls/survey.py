@@ -178,6 +178,11 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"No CMAKE_(C|CXX)_COMPILER could be found", _cmake_tool),
         (r"build program corresponding to \"(Ninja|Unix Makefiles)\"", _cmake_tool),
         (rf"Program '({_PROGRAM})' not found or not executable", "bin:{}"),  # Meson
+        (  # Meson with no pkg-config program: it needs that and the module (shapely)
+            rf"Dependency lookup for ({_MODULE}) with method '[\w-]{{1,20}}' failed:"
+            r" Pkg-config (?:binary )?for machine [^\n]{1,40}? not found",
+            "bin:pkg-config {}.pc",
+        ),
         (rf"Unknown compiler\(s\): \[\['({_PROGRAM})'", "bin:{}"),
         (rf"Can't exec \"({_PROGRAM})\": No such file or directory", "bin:{}"),  # autoreconf
         (rf"command '({_PROGRAM})' failed: No such file or directory", "bin:{}"),  # setuptools
@@ -321,6 +326,13 @@ _WRONG_VERSIONS = [
         ),
         # An #error of the source: confluent-kafka-go
         (r"requires (?P<name>lib[\w+-]+) v?(?P<needs>\d[\d.]{0,30}) or later", ">= {}"),
+        # pygit2
+        (r"You need a compatible (?P<name>libgit2) version \((?P<needs>[\d.x]{1,20})\)", "{}"),
+        (  # pyproj
+            rf"Minimum supported (?P<name>{_MODULE}) version is (?P<needs>{_NUMBER}),"
+            rf" installed version is (?P<found>\d[\d.]{{0,30}}\d)",
+            ">= {}",
+        ),
     )
 ]
 # A configure script probes for many headers that it can do without, so a whole log names them

@@ -42,6 +42,8 @@ SIGNS = (
     "cannot read spec file",
     "seems not to be installed",
     "for clone of",
+    "Minimum supported ",
+    "You need a compatible ",
     "no (nonexistent)",
     "root directory and/or headers",
     "ClangDiagnostic",
