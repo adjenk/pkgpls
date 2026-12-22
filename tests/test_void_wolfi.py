@@ -23,6 +23,18 @@ from pkgpls.survey import provider
         ("void", "jansson.h", "jansson-devel"),
         ("void", "libssh2.pc", "libssh2-devel"),
         ("void", "bin:apr-1-config", "apr-devel"),
+        # No -devel package
+        ("void", "nlohmann/json.hpp", "json-c++"),
+        ("void", "pybind11/pybind11.h", "python3-pybind11"),
+        ("void", "X11/X.h", "xorgproto"),
+        # The headers, but no module
+        ("void", "lmdb.h", "lmdb-devel"),
+        # Programs: declared by the index, or only in the list of files
+        ("void", "bin:doxygen", "doxygen"),
+        ("void", "bin:unzip", "unzip"),
+        ("void", "bin:ld", "binutils"),
+        # The distro's default version, not the newest
+        ("void", "bin:clang", "clang"),
         ("void", "dns_sd.h", "avahi-compat-libs-devel"),
         ("void", "libmagic.pc", "file-devel"),
         ("wolfi", "bin:pkg-config", "pkgconf"),

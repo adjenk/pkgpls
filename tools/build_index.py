@@ -26,7 +26,7 @@ from xml.parsers.expat import ExpatError
 
 import tomllib
 
-from pkgpls.distro import PACKAGE, read_table
+from pkgpls.distro import PACKAGE, find_distro, read_table
 from pkgpls.survey import DRIVER_LIBRARY
 
 TOOLS = Path(__file__).parent
@@ -196,20 +196,33 @@ def parse_xbps(source: IO[bytes]) -> Pairs:
         for provide in fields.get("provides", []):
             if provide.startswith("pc:"):
                 yield provide.rpartition("-")[0], package
+            elif provide.startswith("cmd:"):
+                yield f"bin:{provide.rpartition('-')[0][4:]}", package
 
 
 def read_xbps_files(source: IO[bytes], base: str, known: Path) -> Pairs:
     """Modules and programs of Void's development packages that the index has no modules for: only
     the packages built in the last years declare them. The list of files is at the start of a
     package, so a few kilobytes are enough. `known` keeps what was read, a package per line, so
-    that a rebuild asks the server only for packages that are new. No file: it reads all."""
-    wanted = {
-        package: f"{base}/{fields['pkgver']}.{fields['architecture']}.xbps"
-        for package, fields in _xbps_index(source).items()
-        if package.endswith("-devel")
-        and fields.get("installed_size")
-        and not any(provide.startswith("pc:") for provide in fields.get("provides", []))
-    }
+    that a rebuild asks the server only for packages that are new. No file: it reads all.
+
+    Header-only libraries, protocols and tools have no -devel package. Those are read when the
+    package is named like one that has a module or a common program in other distros."""
+    index = _xbps_index(source)
+    with_module, with_program = _named_elsewhere()
+    wanted = {}
+    for package, fields in index.items():
+        declared = {provide.partition(":")[0] for provide in fields.get("provides", [])}
+        if package.endswith("-devel"):
+            read = "pc" not in declared
+        else:
+            name = _without_affixes(package)
+            alone = name in with_module and f"{package}-devel" not in index
+            read = (alone and "pc" not in declared) or (
+                name in with_program and not declared & {"pc", "cmd"}
+            )
+        if read and fields.get("installed_size"):
+            wanted[package] = f"{base}/{fields['pkgver']}.{fields['architecture']}.xbps"
     lines = known.read_text().splitlines() if known.exists() else []
     names = {
         package: found.split() for package, _, found in (line.partition("\t") for line in lines)
@@ -217,6 +230,9 @@ def read_xbps_files(source: IO[bytes], base: str, known: Path) -> Pairs:
     try:
         for package in sorted(wanted.keys() - names.keys()):
             files = _xbps_files(wanted[package])
+            if files is None:  # rust-doc's list alone is larger than that
+                print(f"skipped {package}: no list of files in its first MiB")
+                continue
             modules = {f"pc:{match[1]}" for match in map(_PC_FILE.fullmatch, files) if match}
             programs = {f"bin:{match[1]}" for match in map(_PROGRAM.fullmatch, files) if match}
             names[package] = sorted(modules | programs)
@@ -224,8 +240,31 @@ def read_xbps_files(source: IO[bytes], base: str, known: Path) -> Pairs:
         rows = (f"{package}\t{' '.join(found)}\n" for package, found in sorted(names.items()))
         known.write_text("".join(rows))
     for package in wanted:
-        for name in names[package]:
+        for name in names.get(package, []):
             yield name, package
+
+
+def _without_affixes(package: str) -> str:
+    """opencl-headers, OpenCL-Headers and python3-pybind11 as other distros might write them."""
+    name = re.sub(r"^python3?-|-(devel|dev|headers)$", "", package.partition("@")[0].lower())
+    return re.sub(r"[-_.]", "", name)
+
+
+def _named_elsewhere() -> tuple[set[str], set[str]]:
+    """The names of packages with a module, and of those with a program that all distros have."""
+    modules = {"jsonc++"}  # nlohmann_json, which no other distro calls so
+    tables = []
+    for release in ("debian:13", "fedora:45", "tumbleweed", "arch", "alpine:3.25"):
+        for module, package in find_distro(release).packages.items():
+            if module.startswith("pc:"):
+                modules |= {_without_affixes(module[3:]), _without_affixes(package)}
+        table = DATA / "programs" / f"{release.replace(':', '-')}.txt.gz"
+        tables.append(read_table(table, PACKAGE)[0])
+    programs = set()
+    for program in set.intersection(*map(set, tables)):
+        programs.add(_without_affixes(program.removeprefix("bin:")))
+        programs |= {_without_affixes(owners[program]) for owners in tables}
+    return modules, programs
 
 
 def _slowly(url: str, byte_range: str) -> bytes:
@@ -242,7 +281,7 @@ def _slowly(url: str, byte_range: str) -> bytes:
     raise AssertionError
 
 
-def _xbps_files(url: str) -> list[str]:
+def _xbps_files(url: str) -> list[str] | None:
     """The files of a package, as usr/bin/name."""
     for last in (1 << 15, 1 << 20):
         start = _slowly(url, f"0-{last - 1}")
@@ -260,7 +299,7 @@ def _xbps_files(url: str) -> list[str]:
                         return [entry["file"].lstrip("/") for entry in entries]
         except (tarfile.TarError, plistlib.InvalidFileException, ExpatError):
             continue
-    raise SystemExit(f"no list of files in {url}")
+    return None
 
 
 def parse_arch(source: IO[bytes]) -> Pairs:

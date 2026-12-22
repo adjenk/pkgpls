@@ -68,6 +68,12 @@
 # apulse only imitates PulseAudio, and several applications carry a private libvulkan.
 "libpulse.so.0" = "libpulseaudio"
 "libvulkan.so.1" = "vulkan-loader"
+# The packages that follow the distro's default version, instead of the newest one
+"bin:clang" = "clang"
+"bin:clang++" = "clang"
+"bin:llvm-config" = "llvm"
+"bin:ffmpeg" = "ffmpeg"
+"bin:hostname" = "inetutils-hostname"
 
 # gdbm.h and ndbm.h: gdbm has no pkg-config module, which is how headers lead to packages. They
 # are what the _gdbm and _dbm of a Python built from source need.
@@ -225,7 +231,8 @@
 "pc:pam" = "libpam0g-dev"
 
 [void.fallback]
-# Void's index lists no programs. These are the ones that builds miss most.
+# Packages built years ago declare no programs. These are the ones that builds miss most.
+"bin:ld" = "binutils"
 "bin:cc" = "gcc"
 "bin:c++" = "gcc"
 "bin:gcc" = "gcc"
@@ -332,6 +339,29 @@
 "pc:libedit" = "libedit-devel"
 "pc:libmagic" = "file-devel"
 "pc:libseccomp" = "libseccomp-devel"
+# These have the headers and the library, but no module
+"pc:libetpan" = "libetpan-devel"
+"pc:libmaxminddb" = "libmaxminddb-devel"
+"pc:libsysfs" = "libsysfs-devel"
+"pc:libverto" = "mit-krb5-devel"
+"pc:lmdb" = "lmdb-devel"
+"pc:shapelib" = "shapelib-devel"
+"pc:Qt63DAnimation" = "qt6-3d-devel"
+"pc:Qt63DCore" = "qt6-3d-devel"
+"pc:Qt63DExtras" = "qt6-3d-devel"
+"pc:Qt63DInput" = "qt6-3d-devel"
+"pc:Qt63DLogic" = "qt6-3d-devel"
+"pc:Qt63DQuick" = "qt6-3d-devel"
+"pc:Qt63DQuickAnimation" = "qt6-3d-devel"
+"pc:Qt63DQuickExtras" = "qt6-3d-devel"
+"pc:Qt63DQuickInput" = "qt6-3d-devel"
+"pc:Qt63DQuickRender" = "qt6-3d-devel"
+"pc:Qt63DQuickScene2D" = "qt6-3d-devel"
+"pc:Qt63DRender" = "qt6-3d-devel"
+# Links, or modules that the index leaves out of what it declares
+"pc:python3-embed" = "python3-devel"
+"pc:libsystemd" = "elogind-devel"
+"pc:tinfo" = "ncurses-libtinfo-devel"
 
 [wolfi.fallback]
 # In versioned packages (go-1.27, clang-23, npm-12) that provide the plain name, which apk takes

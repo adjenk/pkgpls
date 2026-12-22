@@ -1,23 +1,33 @@
 66-devel	
+AppStream-compose	
 AppStream-qt-devel	
 CSFML-devel	
 CUnit-devel	pc:cunit
 Chipmunk2D-devel	
+Clp	bin:clp
+DirectX-Headers	pc:DirectX-Headers
 DirectXShaderCompiler-devel	bin:dxc
 Field3D-devel	
 FreeRADIUS-devel	
+GraphicsMagick	bin:gm
 Haru-devel	
 Ice-devel	
+ImageMagick	bin:animate bin:compare bin:composite bin:conjure bin:convert bin:display bin:identify bin:import bin:magick bin:magick-script bin:mogrify bin:montage bin:stream
 KDSoap-devel	
 LimeSuite-devel	pc:LimeSuite
 LuaJIT-devel	pc:luajit
 Lucene++-devel	pc:liblucene++ pc:liblucene++-contrib
 MEGAsdk-devel	pc:libmega
+MoarVM	bin:moar pc:moar
+Mustache	
 ORBit2-devel	bin:orbit2-config pc:ORBit-2.0 pc:ORBit-CosNaming-2.0 pc:ORBit-idl-2.0 pc:ORBit-imodule-2.0
+OpenCL-CLHPP	pc:OpenCL-CLHPP
+OpenCL-Headers	pc:OpenCL-Headers
 OpenSubdiv-devel	
 OpenTimelineIO-devel	
 QMPlay2-devel	
 ROCm-SMI-devel	
+SDL2	
 SDL2_Pango-devel	pc:SDL2_Pango
 SDL2_gfx-devel	pc:SDL2_gfx
 SDL2_ttf-devel	pc:SDL2_ttf
@@ -29,24 +39,38 @@ SDL_sound-devel
 SDL_ttf-devel	pc:SDL_ttf
 SFML-devel	pc:sfml-all pc:sfml-audio pc:sfml-graphics pc:sfml-network pc:sfml-system pc:sfml-window
 SPIRV-Cross-devel	pc:spirv-cross-c pc:spirv-cross-c-shared
+SPIRV-Headers	pc:SPIRV-Headers
 SPIRV-Reflect-devel	
 SPIRV-Tools-devel	pc:SPIRV-Tools pc:SPIRV-Tools-shared
 SoapySDR-devel	pc:SoapySDR
 SuiteSparse-devel	pc:AMD pc:BTF pc:CAMD pc:CCOLAMD pc:CHOLMOD pc:COLAMD pc:CXSparse pc:GraphBLAS pc:KLU pc:KLU_CHOLMOD pc:LAGraph pc:LDL pc:ParU pc:RBio pc:SPEX pc:SPQR pc:SuiteSparse_Mongoose pc:SuiteSparse_config pc:UMFPACK
 VirtualGL-devel	
+Vulkan-Headers	
+WindowMaker	bin:WPrefs bin:convertfonts bin:geticonset bin:getstyle bin:seticons bin:setstyle bin:wdread bin:wdwrite bin:wkdemenu.pl bin:wm-oldmenu2new bin:wmagnify bin:wmaker bin:wmaker.inst bin:wmgenmenu bin:wmiv bin:wmmenugen bin:wmsetbg bin:wxcopy bin:wxpaste
 WindowMaker-devel	pc:WINGs pc:WUtil pc:wmlib pc:wrlib
 XQilla-devel	
 ZMusic-devel	
+a52dec	bin:a52dec bin:extract_a52
 aalib-devel	bin:aalib-config
+abi-compliance-checker	bin:abi-compliance-checker
+abi-dumper	bin:abi-dumper
+acl	
 acl-devel	pc:libacl
 ada-devel	pc:ada
+adwaita-qt	pc:adwaita-qt
+adwaita-qt6	pc:adwaita-qt6
 afflib-devel	pc:afflib
+aha	bin:aha
+airspy	bin:airspy_gpio bin:airspy_gpiodir bin:airspy_info bin:airspy_lib_version bin:airspy_r820t bin:airspy_rx bin:airspy_si5351c bin:airspy_spiflash
+airspyhf	bin:airspyhf_calibrate bin:airspyhf_gpio bin:airspyhf_info bin:airspyhf_lib_version bin:airspyhf_rx
 akonadi-calendar-devel	
 akonadi-contacts-devel	
 akonadi-import-wizard-devel	
 akonadi-mime-devel	
 akonadi-search-devel	
+alembic	bin:abcdiff bin:abcecho bin:abcechobounds bin:abcls bin:abcstitcher bin:abctree
 alembic-devel	
+alkimia	bin:onlinequoteseditor6
 allegro4-devel	bin:allegro-config pc:allegro pc:allegrogl pc:jpgalleg pc:loadpng pc:logg
 alsa-tools-devel	
 alure-devel	pc:alure pc:alure-static
@@ -54,26 +78,53 @@ aml-devel	pc:aml
 amtk-devel	pc:amtk-5
 anjuta-devel	pc:libanjuta-3.0
 anthy-unicode-devel	pc:anthy-unicode
+apache-ant	bin:ant
 apache-devel	bin:apxs
+apcupsd	bin:apcaccess bin:apctest bin:apcupsd
+apk-tools	bin:apk
+apparmor	bin:aa-audit bin:aa-autodep bin:aa-cleanprof bin:aa-complain bin:aa-decode bin:aa-disable bin:aa-easyprof bin:aa-enabled bin:aa-enforce bin:aa-exec bin:aa-features-abi bin:aa-genprof bin:aa-load bin:aa-logprof bin:aa-mergeprof bin:aa-notify bin:aa-remove-unknown bin:aa-status bin:aa-unconfined bin:apparmor_parser bin:apparmor_status
+appstream-glib	bin:appstream-builder bin:appstream-compose bin:appstream-util
 appstream-glib-devel	pc:appstream-glib
+apr	
 apr-devel	bin:apr-1-config pc:apr-1
+apr-util	
 apr-util-devel	bin:apu-1-config pc:apr-util-1
 apt-devel	
+argon2	bin:argon2
 argtable-devel	pc:argtable2
+aria2	bin:aria2c
+arp-scan	bin:arp-fingerprint bin:arp-scan bin:get-iab bin:get-oui
 arpack-ng-devel	pc:arpack pc:parpack
 asignify-devel	
+asio	pc:asio
 aspell-devel	bin:pspell-config
+assimp	bin:assimp
+at	bin:at bin:atd bin:atq bin:atrm bin:atrun bin:batch
 atf-devel	pc:atf-c pc:atf-c++ pc:atf-sh
 atkmm-devel	pc:atkmm-1.6
+atril	bin:atril bin:atril-previewer bin:atril-thumbnailer
 attica-devel	pc:libKF5Attica
+attr	
 attr-devel	pc:libattr
+aubio	bin:aubiomfcc bin:aubionotes bin:aubioonset bin:aubiopitch bin:aubioquiet bin:aubiotrack
 aubio-devel	pc:aubio
+audit	bin:audisp-af_unix bin:audisp-filter bin:audisp-remote bin:audisp-syslog bin:audispd-zos-remote bin:auditctl bin:auditd bin:augenrules bin:aulast bin:aulastlog bin:aureport bin:ausearch bin:ausyscall
+augeas	bin:augmatch bin:augparse bin:augtool bin:fadot
 augeas-devel	pc:augeas
+autogen	bin:autogen bin:autoopts-config bin:columns bin:getdefs bin:xml2ag pc:autoopts
+automake	bin:aclocal bin:aclocal-1.16 bin:automake bin:automake-1.16
+autossh	bin:autossh
+avahi	bin:avahi-daemon bin:avahi-dnsconfd bin:avahi-set-host-name
 avahi-compat-libs-devel	pc:avahi-compat-howl pc:avahi-compat-libdns_sd
 avahi-libs-devel	pc:avahi-client pc:avahi-core
+avahi-utils	bin:avahi-browse bin:avahi-browse-domains bin:avahi-publish bin:avahi-publish-address bin:avahi-publish-service bin:avahi-resolve bin:avahi-resolve-address bin:avahi-resolve-host-name
+avr-gcc	bin:avr-c++ bin:avr-cc bin:avr-cpp bin:avr-g++ bin:avr-gcc bin:avr-gcc-9.3.0 bin:avr-gcc-ar bin:avr-gcc-nm bin:avr-gcc-ranlib bin:avr-gcov bin:avr-gcov-dump bin:avr-gcov-tool
+axel	bin:axel
 babeltrace-devel	pc:babeltrace pc:babeltrace-ctf
 baloo-widgets-devel	
+bam	bin:bam
 bamf-devel	pc:libbamf3
+bash-completion	pc:bash-completion
 bash-devel	pc:bash
 basu-devel	pc:basu
 bcc-devel	pc:libbcc
@@ -81,10 +132,13 @@ bcg729-devel
 bcmatroska2-devel	
 bctoolbox-devel	pc:bctoolbox
 bcunit-devel	pc:bcunit
+bdftopcf	bin:bdftopcf
 bearssl-devel	
+beep	bin:beep
 belcard-devel	bin:belcard-folder bin:belcard-parser bin:belcard-unfolder
 belle-sip-devel	pc:belle-sip
 belr-devel	bin:belr-compiler bin:belr-parse
+bemenu	bin:bemenu bin:bemenu-run
 bemenu-devel	pc:bemenu
 benchmark-devel	pc:benchmark pc:benchmark_main
 bento4-devel	
@@ -92,98 +146,175 @@ bglibs-devel
 biblesync-devel	pc:biblesync
 bind-devel	
 binutils-devel	
+bison	bin:bison bin:bison-yacc
 bitcoin-devel	pc:libbitcoinconsensus
 bitlbee-devel	pc:bitlbee
+blackbox	bin:_blackbox_common.sh bin:_blackbox_common_test.sh bin:_stack_lib.sh bin:blackbox_addadmin bin:blackbox_cat bin:blackbox_decrypt_all_files bin:blackbox_decrypt_file bin:blackbox_deregister_file bin:blackbox_diff bin:blackbox_edit bin:blackbox_edit_end bin:blackbox_edit_start bin:blackbox_initialize bin:blackbox_list_admins bin:blackbox_list_files bin:blackbox_listadmins bin:blackbox_postdeploy bin:blackbox_recurse bin:blackbox_register_new_file bin:blackbox_removeadmin bin:blackbox_shred_all_files bin:blackbox_update_all_files bin:blackbox_view bin:blackbox_whatsnew
 blackboxwm-devel	pc:libbt
 blas-devel	pc:blas
+blueprint-compiler	bin:blueprint-compiler pc:blueprint-compiler
+bluez	bin:bluemoon bin:bluetoothctl bin:btattach bin:btgatt-client bin:btgatt-server bin:btmgmt bin:btmon bin:hex2hcd bin:isotest bin:l2ping bin:l2test bin:mpris-proxy bin:rctest
 boinc-devel	
 boost-devel	
+boost-headers	
 botan-devel	pc:botan-3
 box2d-devel	pc:box2d
+brightnessctl	bin:brightnessctl
 brltty-devel	
 brotli-devel	pc:libbrotlicommon pc:libbrotlidec pc:libbrotlienc
+btrfs-progs	bin:btrfs bin:btrfs-convert bin:btrfs-find-root bin:btrfs-image bin:btrfs-map-logical bin:btrfs-select-super bin:btrfsck bin:btrfstune bin:fsck.btrfs bin:mkfs.btrfs
 bullet-devel	pc:bullet pc:bullet_robotics pc:bullet_robotics_gui
+bwm-ng	bin:bwm-ng
+bzip2	bin:bunzip2 bin:bzcat bin:bzdiff bin:bzgrep bin:bzip2 bin:bzip2recover bin:bzmore
 bzip2-devel	pc:bzip2
 bzrtp-devel	
+c	bin:c
 c-ares-devel	pc:libcares
 c-blosc-devel	pc:blosc
 c-capnproto-devel	bin:capnpc-c pc:c-capnproto
 c-client-devel	
 cJSON-devel	pc:libcjson
+cabextract	bin:cabextract
 cairomm1.16-devel	pc:cairomm-1.16 pc:cairomm-ft-1.16 pc:cairomm-pdf-1.16 pc:cairomm-png-1.16 pc:cairomm-ps-1.16 pc:cairomm-svg-1.16 pc:cairomm-xlib-1.16 pc:cairomm-xlib-xrender-1.16
+caja	bin:caja bin:caja-autorun-software bin:caja-connect-server bin:caja-file-management-properties
+caja-extensions	
+caja-sendto	bin:caja-sendto
 calendarsupport-devel	
 capnproto-devel	pc:capnp pc:capnp-json pc:capnp-rpc pc:capnp-websocket pc:capnpc pc:kj pc:kj-async pc:kj-gzip pc:kj-http pc:kj-test pc:kj-tls
 capstone-devel	pc:capstone
+catch2	pc:catch2 pc:catch2-with-main
+catdoc	bin:catdoc bin:catppt bin:wordview bin:xls2csv
 cbang-devel	
 cblas-devel	pc:cblas
+ccl	bin:ccl
+cdb	bin:cdb-dump bin:cdb-get bin:cdb-make bin:cdb-make-12 bin:cdb-make-sv bin:cdb-stats bin:cdb-test
+cddlib	bin:adjacency bin:adjacency_gmp bin:allfaces bin:allfaces_gmp bin:cddexec bin:cddexec_gmp bin:fourier bin:fourier_gmp bin:lcdd bin:lcdd_gmp bin:projection bin:projection_gmp bin:redcheck bin:redcheck_gmp bin:scdd bin:scdd_gmp
 cddlib-devel	bin:testcdd1 bin:testcdd1_gmp bin:testcdd2 bin:testcdd2_gmp bin:testlp1 bin:testlp1_gmp bin:testlp2 bin:testlp2_gmp bin:testlp3 bin:testlp3_gmp bin:testshoot bin:testshoot_gmp pc:cddlib
+cdparanoia	bin:cdparanoia
+cdrdao	bin:cdrdao bin:cue2toc bin:toc2cddb bin:toc2cue bin:toc2mp3
 celt-devel	pc:celt
 ceres-solver-devel	
 cfitsio-devel	pc:cfitsio
+cgdb	bin:cgdb
 cgif-devel	pc:cgif
+cglm	pc:cglm
+check	bin:checkmk
 check-devel	pc:check
 chibi-scheme-devel	bin:chibi-ffi pc:chibi-scheme
 chicken-devel	
+chntpw	bin:chntpw bin:reged bin:sampasswd bin:samusrgrp
 chromaprint-devel	pc:libchromaprint
 chrono-date-devel	pc:date
+chrony	bin:chronyc bin:chronyd
 ck-devel	pc:ck
 clang18-devel	
 clang19-devel	
 clang21-devel	
 clang22-devel	
 clang23-devel	
+clang23-headers	
 cld2-devel	
+cldr-emoji-annotation	pc:cldr-emoji-annotation
+cli11	pc:CLI11
 clipper-devel	pc:polyclipping
 cliquer-devel	pc:libcliquer
+clisp	bin:clisp bin:clisp-link
+cln	bin:pi
 cln-devel	pc:cln
 cloog-devel	pc:cloog-isl pc:osl
+clsync	bin:clsync
 clthreads-devel	
+clustalo	bin:clustalo pc:clustalo
 clutter-devel	pc:cally-1.0 pc:clutter-1.0 pc:clutter-cogl-1.0 pc:clutter-egl-1.0 pc:clutter-gdk-1.0 pc:clutter-glx-1.0 pc:clutter-wayland-1.0 pc:clutter-wayland-compositor-1.0 pc:clutter-x11-1.0
 clutter-gst3-devel	pc:clutter-gst-3.0
 clutter-gtk-devel	pc:clutter-gtk-1.0
 clxclient-devel	
 cmark-devel	pc:libcmark
 cmark-gfm-devel	pc:libcmark-gfm
+cmatrix	bin:cmatrix
 cmocka-devel	pc:cmocka
 codeblocks-devel	
 codec2-devel	pc:codec2
+coin-or-sample	pc:coindatasample
 coin3-devel	pc:Coin
+collectd	bin:collectd bin:collectdmon
+colord-gtk	bin:cd-convert
 colord-gtk-devel	pc:colord-gtk pc:colord-gtk4
 commoncpp2-devel	bin:ccgnu2-config pc:libccext2 pc:libccgnu2
+compiz-bcop	bin:bcop pc:bcop
 compiz-core-devel	pc:compiz pc:compiz-cube pc:compiz-scale pc:libdecoration
 compiz-plugins-experimental-devel	
 compiz-plugins-extra-devel	pc:compiz-animationaddon
 compiz-plugins-main-devel	pc:compiz-animation pc:compiz-focuspoll pc:compiz-mousepoll pc:compiz-text
+compsize	bin:compsize
 confuse-devel	pc:libconfuse
+cool-retro-term	bin:cool-retro-term
 corecollector-devel	pc:corecollector-0
+cotp	bin:cotp
 coturn-devel	
 courier-unicode-devel	
+cpio	bin:cpio
+cppcodec	pc:cppcodec-1
 cppdap-devel	
 cppdb-devel	
 cpptest-devel	pc:libcpptest
 cpptrace-devel	
+cpputest	pc:cpputest
+cppzmq	pc:cppzmq
 cpu_features-devel	
+cpuid	bin:cpuid bin:cpuinfo2cpuid
+cpuinfo	bin:cpuinfo
 cracklib-devel	
 cri-o-devel	bin:crio-config
+cronie	bin:anacron bin:cronie-crond bin:cronie-crontab bin:cronnext
 crypto++-devel	pc:libcryptopp
+csound	bin:atsa bin:cs bin:csanalyze bin:csb64enc bin:csbeats bin:csdebugger bin:csextract bin:csound bin:cvanal bin:dnoise bin:envext bin:extractor bin:het_export bin:het_import bin:hetro bin:lpanal bin:lpc_export bin:lpc_import bin:makecsd bin:mixer bin:pv_export bin:pv_import bin:pvanal bin:pvlook bin:scale bin:scot bin:scsort bin:sdif2ad bin:sndinfo bin:src_conv bin:srconv
+cups-browsed	bin:cups-browsed
+cups-filters	bin:driverless bin:driverless-fax bin:foomatic-rip
+curl	bin:curl bin:wcurl
 curlpp-devel	bin:curlpp-config pc:curlpp
 cutter-devel	
 cvm-devel	
+cvs	bin:cvs bin:cvsbug bin:rcs2log
 cxx-rust-cssparser-devel	
+cxxopts	pc:cxxopts
+cyrus-sasl	bin:pluginviewer bin:saslauthd bin:sasldblistusers2 bin:saslpasswd2 bin:testsaslauthd
 czmq-devel	pc:libczmq
+dar	bin:dar bin:dar_cp bin:dar_manager bin:dar_slave bin:dar_split bin:dar_xform
+datamash	bin:datamash bin:decorate
+datovka	bin:datovka
+dav1d	bin:dav1d
+davfs2	bin:mount.davfs bin:umount.davfs
+db	bin:db_archive bin:db_checkpoint bin:db_deadlock bin:db_dump bin:db_hotbackup bin:db_load bin:db_log_verify bin:db_printlog bin:db_recover bin:db_replicate bin:db_stat bin:db_tuner bin:db_upgrade bin:db_verify
 db-devel	
+dbus-glib	
 dbus-glib-devel	bin:dbus-binding-tool pc:dbus-glib-1
 dbus-test-runner-devel	pc:dbustest-1
+dcadec	bin:dcadec-hd
 dcadec-devel	pc:dcadec
+dconf	bin:dconf
 dconf-devel	pc:dconf
+dconf-editor	bin:dconf-editor
 deadbeef-devel	
+debuginfod	bin:debuginfod bin:debuginfod-find
+dejagnu	bin:dejagnu bin:runtest
+devhelp	bin:devhelp
 devhelp-devel	pc:libdevhelp-3.0
+dex	bin:dex
+dfc	bin:dfc
+dfu-util	bin:dfu-prefix bin:dfu-suffix bin:dfu-util
+dhex	bin:dhex
+di	bin:di
+dialog	bin:dialog
 dieharder-devel	
 ding-libs-devel	pc:basicobjects pc:collection pc:dhash pc:ini_config pc:path_utils pc:ref_array
 discount-devel	pc:libmarkdown
 dmraid-devel	
+docbook2x	bin:db2x_manxml bin:db2x_texixml bin:db2x_xsltproc bin:docbook2man bin:docbook2texi bin:sgml2xml-isoent bin:utf8trans
+docker-compose	bin:docker-compose
 docopt.cpp-devel	pc:docopt
 doctest-devel	
+dosfstools	bin:dosfsck bin:dosfslabel bin:fatlabel bin:fsck.fat bin:fsck.msdos bin:fsck.vfat bin:mkdosfs bin:mkfs.fat bin:mkfs.msdos bin:mkfs.vfat
 dotconf-devel	pc:dotconf
 dotherside-devel	
 double-conversion-devel	pc:double-conversion
@@ -191,90 +322,159 @@ dovecot-devel
 dovecot-plugin-pigeonhole-devel	
 dpp-devel	pc:dpp
 dqlite-devel	pc:dqlite
+dragon	bin:dragon-drop
 dragon-media-backend-devel	
 drumstick-devel	pc:drumstick-alsa pc:drumstick-file pc:drumstick-rt
 dtc-devel	
+dub	bin:dub
 duckdb-devel	
 duktape-devel	pc:duktape
 dumb-devel	pc:dumb
+dvd+rw-tools	bin:dvd+rw-booktype bin:dvd+rw-format bin:dvd+rw-mediainfo bin:dvd-ram-control bin:growisofs
+dvdauthor	bin:dvdauthor bin:dvddirdel bin:dvdunauthor bin:mpeg2desc bin:spumux bin:spuunmux
+e2fsprogs	bin:badblocks bin:chattr bin:debugfs bin:dumpe2fs bin:e2freefrag bin:e2fsck bin:e2image bin:e2label bin:e2mmpstatus bin:e2scrub bin:e2scrub_all bin:e2undo bin:e4crypt bin:e4defrag bin:filefrag bin:fsck.ext2 bin:fsck.ext3 bin:fsck.ext4 bin:logsave bin:lsattr bin:mke2fs bin:mkfs.ext2 bin:mkfs.ext3 bin:mkfs.ext4 bin:mklost+found bin:resize2fs bin:tune2fs
 e2fsprogs-devel	bin:compile_et bin:mk_cmds pc:com_err pc:e2p pc:ext2fs pc:ss
+ebook-tools	bin:einfo bin:lit2epub
 ebook-tools-devel	
 eclib-devel	pc:eclib
 ecm-devel	
+ecryptfs-utils	bin:ecryptfs-add-passphrase bin:ecryptfs-find bin:ecryptfs-insert-wrapped-passphrase-into-keyring bin:ecryptfs-manager bin:ecryptfs-migrate-home bin:ecryptfs-mount-private bin:ecryptfs-recover-private bin:ecryptfs-rewrap-passphrase bin:ecryptfs-rewrite-file bin:ecryptfs-setup-private bin:ecryptfs-setup-swap bin:ecryptfs-stat bin:ecryptfs-umount-private bin:ecryptfs-unwrap-passphrase bin:ecryptfs-verify bin:ecryptfs-wrap-passphrase bin:ecryptfsd bin:mount.ecryptfs bin:mount.ecryptfs_private bin:umount.ecryptfs bin:umount.ecryptfs_private
 editline-devel	pc:libeditline
 editorconfig-devel	pc:editorconfig
+efibootmgr	bin:efibootdump bin:efibootmgr
+efitools	bin:cert-to-efi-hash-list bin:cert-to-efi-sig-list bin:efi-readvar bin:efi-updatevar bin:efitool-mkusb bin:flash-var bin:hash-to-efi-sig-list bin:sig-list-to-certs bin:sign-efi-sig-list
+efivar	bin:efisecdb bin:efivar bin:efivar-tester
+eigen	pc:eigen3
 electron35-devel	
 ell-devel	pc:ell
+emacs	bin:ebrowse bin:emacs bin:emacs-31.1 bin:emacsclient bin:etags
+emacs-common	
 embb-devel	
 embree-devel	
 emerald-devel	pc:emeraldengine
+engrampa	bin:engrampa
 enlightenment-devel	pc:enlightenment pc:everything
+enscript	bin:diffpp bin:enscript bin:mkafmmap bin:over bin:sliceprint bin:states
+erlang	bin:ct_run bin:dialyzer bin:epmd bin:erl bin:erlc bin:escript bin:run_erl bin:to_erl bin:typer
+espeak-ng	bin:espeak-ng
+eudev	bin:udevadm bin:udevd
 eudev-libudev-devel	pc:libudev pc:udev
 eventviews-devel	
+evtest	bin:evtest
+evtx	bin:evtx_dump
 execline-devel	
 exempi-devel	pc:exempi-2.0
 exiv2-devel	pc:exiv2
+exo	bin:exo-desktop-item-edit bin:exo-open
 exo-devel	pc:exo-2
+expat	
 expat-devel	pc:expat
+expect	bin:autoexpect bin:autopasswd bin:cryptdir bin:decryptdir bin:dislocate bin:expect bin:expect-mkpasswd bin:ftp-rfc bin:kibitz bin:lpunlock bin:multixterm bin:passmass bin:rftp bin:rlogin-cwd bin:timed-read bin:timed-run bin:tknewsbiff bin:tkpasswd bin:unbuffer bin:xkibitz bin:xpstat
 expect-devel	
 f3d-devel	pc:f3d
 faac-devel	
 faad2-devel	pc:faad2
+factor	bin:factor-vm
+faketime	bin:faketime
 fann-devel	pc:fann
 farstream-devel	pc:farstream-0.2
 fasttext-devel	pc:fasttext
 fcgi-devel	pc:fcgi pc:fcgi++
+fcgiwrap	bin:fcgiwrap
+fcitx5	bin:fcitx5 bin:fcitx5-configtool bin:fcitx5-diagnose bin:fcitx5-remote
 fcitx5-chinese-addons-devel	
+fcitx5-gtk	
 fcitx5-lua-devel	
+fcitx5-qt	
 fcitx5-qt5-devel	
 fcitx5-qt6-devel	
 fdk-aac-devel	pc:fdk-aac
+fdkaac	bin:fdkaac
 ffcall-devel	
+fflas-ffpack	bin:fflas-ffpack-config pc:fflas-ffpack
+ffms2	bin:ffmsindex
 fftw-devel	pc:fftw3 pc:fftw3f pc:fftw3l
 fifechan-devel	
+fig2dev	bin:fig2dev bin:fig2ps2tex bin:pic2tpic bin:transfig
+figlet	bin:chkfont bin:figlet bin:figlist bin:showfigfonts
 file-devel	pc:libmagic
+file-roller	bin:file-roller
+filezilla	bin:filezilla bin:fzputtygen bin:fzsftp
 filter_audio-devel	pc:filteraudio
+firefox	bin:firefox bin:firefox-wayland
+firefox-esr	bin:firefox bin:firefox-wayland
+flac	bin:flac bin:metaflac
 flang18-devel	bin:bbc bin:f18-parse-demo bin:fir-opt bin:tco
 flang19-devel	
 flang21-devel	
 flang22-devel	
 flang23-devel	
 flann-devel	pc:flann
+flatbuffers	bin:flatc
 flatbuffers-devel	
+flatpak-builder	bin:flatpak-builder
+flex	bin:flex bin:flex++ bin:lex
+flint	bin:flint
 flintlib-devel	pc:flint
+flite	bin:flite bin:flite_cmu_time_awb bin:flite_cmu_us_awb bin:flite_cmu_us_kal bin:flite_cmu_us_kal16 bin:flite_cmu_us_rms bin:flite_cmu_us_slt bin:flite_time
 flite-devel	
+fltk	bin:fluid
 fltk-devel	bin:fltk-config
+fluxbox	bin:fbrun bin:fbsetbg bin:fbsetroot bin:fluxbox bin:fluxbox-generate_menu bin:fluxbox-remote bin:fluxbox-update_configs bin:startfluxbox
+fmt	
 fmt-devel	pc:fmt
 fox-devel	bin:fox-config pc:fox
+fplll	bin:fplll bin:latticegen
 fplll-devel	pc:fplll
+fragments	bin:fragments
 frame-devel	pc:frame pc:frame-x11
 frameworkintegration-devel	
 freealut-devel	bin:freealut-config pc:freealut
+freecell-solver	bin:dbm-fc-solver bin:depth-dbm-fc-solver bin:fc-solve bin:fc_solve_find_index_s2ints.py bin:find-freecell-deal-index.py bin:freecell-solver-fc-pro-range-solve bin:freecell-solver-multi-thread-solve bin:freecell-solver-range-parallel-solve bin:gen-multiple-pysol-layouts bin:make_pysol_freecell_board.py bin:pi-make-microsoft-freecell-board bin:transpose-freecell-board.py
 freeimage-devel	
 freeimage-plus-devel	
 freetds-devel	
 freexl-devel	pc:freexl
+frei0r-plugins	pc:frei0r
 frobby-devel	
+frr	bin:babeld bin:bfdd bin:bgpd bin:eigrpd bin:fabricd bin:isisd bin:ldpd bin:mtracebis bin:nhrpd bin:ospf6d bin:ospfd bin:pbrd bin:pimd bin:ripd bin:ripngd bin:ssd bin:staticd bin:vrrpd bin:vtysh bin:zebra
 frr-devel	
+fsarchiver	bin:fsarchiver
+fstrcmp	bin:fstrcmp
+fstrm	bin:fstrm_capture bin:fstrm_dump bin:fstrm_replay
 fstrm-devel	pc:libfstrm
+fswatch	bin:fswatch pc:libfswatch
 ftgl-devel	pc:ftgl
+fuse	bin:fusermount bin:mount.fuse bin:ulockmgr_server
 fuse-devel	pc:fuse
+fuse2fs	bin:fuse2fs
 futuresql-devel	
+fyi	bin:fyi
+gamemode	bin:gamemode-simulate-game bin:gamemoded bin:gamemodelist bin:gamemoderun
 gamin-devel	pc:gamin
+gammaray	bin:gammaray
 gammaray-devel	
 gammu-devel	pc:gammu pc:gammu-smsd
+gammu-smsd	bin:gammu-smsd bin:gammu-smsd-inject bin:gammu-smsd-monitor
 ganv-devel	pc:ganv-1
 gap-devel	pc:libgap
 garcon-devel	pc:garcon-1 pc:garcon-gtk3-1
 gavl-devel	pc:gavl
+gc	
+gcab	bin:gcab
 gcab-devel	pc:libgcab-1.0
+gcolor3	bin:gcolor3
+gcr	bin:gcr-viewer
 gcr-devel	pc:gck-1 pc:gcr-3 pc:gcr-base-3 pc:gcr-ui-3
+gd	
 gdbm-devel	
 gdk-pixbuf-xlib-devel	pc:gdk-pixbuf-xlib-2.0
 gdl-devel	pc:gdl-3.0
+gengetopt	bin:gengetopt
 geocode-glib-devel	pc:geocode-glib-2.0
 geoip-devel	pc:geoip
 geos-devel	bin:geos-config pc:geos
+gettext	bin:envsubst bin:gettext bin:gettext.sh bin:msgattrib bin:msgcat bin:msgcmp bin:msgcomm bin:msgconv bin:msgen bin:msgexec bin:msgfilter bin:msgfmt bin:msggrep bin:msginit bin:msgmerge bin:msgunfmt bin:msguniq bin:ngettext bin:recode-sr-latin bin:xgettext
 gettext-devel	
 gettext-stub-devel	
 gettext-tiny-devel	
@@ -282,18 +482,27 @@ gf2x-devel	pc:gf2x
 gflags-devel	pc:gflags
 ggml-devel	pc:ggml
 ghc-devel	
+ghostty	bin:ghostty
+gi-docgen	bin:gi-docgen pc:gi-docgen
 giac-devel	
 giblib-devel	bin:giblib-config pc:giblib
+giflib	
 giflib-devel	
 giggle-devel	
+gitolite	bin:gitolite
 givaro-devel	bin:givaro-config pc:givaro
+gkrellm	bin:gkrellm bin:gkrellmd pc:gkrellm
 gl2ps-devel	
+glabels	bin:glabels-3 bin:glabels-3-batch
+glew	bin:glewinfo bin:visualinfo
 glew-devel	pc:glew
 glfw-devel	pc:glfw3
 glib-devel	bin:gdbus-codegen bin:gi-compile-repository bin:gi-compile-repository.wrapped bin:gi-decompile-typelib bin:gi-decompile-typelib.wrapped bin:gi-inspect-typelib bin:gi-inspect-typelib.wrapped bin:gi-xbps-qemuwrapper bin:glib-compile-resources bin:glib-genmarshal bin:glib-gettextize bin:glib-mkenums bin:gtester bin:gtester-report
 glibc-devel	
+glm	pc:glm
 glog-devel	pc:libglog
 gloox-devel	bin:gloox-config pc:gloox
+glpk	bin:glpsol
 glpk-devel	
 glslang-devel	
 glu-devel	pc:glu
@@ -306,39 +515,65 @@ gmpxx-devel	pc:gmpxx
 gmtk-devel	pc:gmlib pc:gmtk
 gnome-autoar-devel	pc:gnome-autoar-0 pc:gnome-autoar-gtk-0
 gnome-bluetooth1-devel	pc:gnome-bluetooth-1.0
+gnome-characters	bin:gnome-characters
+gnome-disk-utility	bin:gnome-disk-image-mounter bin:gnome-disks
+gnome-icon-theme	pc:gnome-icon-theme
+gnome-icon-theme-symbolic	pc:gnome-icon-theme-symbolic
+gnome-maps	bin:gnome-maps
 gnome-panel-devel	pc:libgnome-panel
+gnome-power-manager	bin:gnome-power-statistics
+gnome-screenshot	bin:gnome-screenshot
+gnome-video-effects	pc:gnome-video-effects
+gnome-weather	bin:gnome-weather
 gnucash-devel	
 gnunet-devel	bin:gnunet-config pc:gnunetarm pc:gnunetats pc:gnunetblock pc:gnunetcadet pc:gnunetconsensus pc:gnunetconversation pc:gnunetcore pc:gnunetdatacache pc:gnunetdatastore pc:gnunetdht pc:gnunetdns pc:gnunetenv pc:gnunetfragmentation pc:gnunetfs pc:gnunetgns pc:gnunethello pc:gnunetidentity pc:gnunetmicrophone pc:gnunetmysql pc:gnunetnamestore pc:gnunetnat pc:gnunetnse pc:gnunetpeerinfo pc:gnunetregex pc:gnunetrevocation pc:gnunetrps pc:gnunetscalarproduct pc:gnunetset pc:gnunetspeaker pc:gnunetstatistics pc:gnunettestbed pc:gnunettesting pc:gnunettransport pc:gnunetutil pc:gnunetvpn
+gnupg2-scdaemon	
 gnuradio-nrsc5-devel	
 gnuradio-osmosdr-devel	
 gnuradio-rds-devel	
 gnustep-base-devel	
 gnustep-gui-devel	
+gnutls	
+go-for-it	bin:com.github.jmoerman.go-for-it pc:com.github.jmoerman.go-for-it-0
+goaccess	bin:goaccess
+gobject-introspection	bin:g-ir-annotation-tool bin:g-ir-compiler bin:g-ir-compiler.wrapped bin:g-ir-doc-tool bin:g-ir-generate bin:g-ir-inspect bin:g-ir-scanner bin:g-ir-scanner-lddwrapper bin:g-ir-scanner-qemuwrapper bin:g-ir-scanner.wrapped
 goffice-devel	pc:libgoffice-0.10
 goocanvas-devel	pc:goocanvas-2.0
+google-authenticator-libpam	bin:google-authenticator
 gosu-devel	pc:gosu
+gpac	bin:MP4Box bin:gpac
 gperftools-devel	pc:libprofiler pc:libtcmalloc pc:libtcmalloc_debug pc:libtcmalloc_minimal pc:libtcmalloc_minimal_debug
 gpgme-qt6-devel	
 gpgmeqt-devel	
+gphoto2	bin:gphoto2
+gpick	bin:gpick
 gpm-devel	
 gpsim-devel	
+gptfdisk	bin:cgdisk bin:fixparts bin:gdisk bin:sgdisk
 grail-devel	pc:grail
+granite	bin:granite-demo
 granite-devel	pc:granite
 grantlee5-devel	
 graphene-devel	pc:graphene-1.0 pc:graphene-gobject-1.0
 graphite-devel	pc:graphite2
+greetd	bin:agreety bin:fakegreet bin:greetd
+gsl	bin:gsl-histogram bin:gsl-randist
 gsl-devel	bin:gsl-config pc:gsl
 gsoap-devel	pc:gsoap pc:gsoap++ pc:gsoapck pc:gsoapck++ pc:gsoapssl pc:gsoapssl++
+gsound	bin:gsound-play
 gsound-devel	pc:gsound
 gssdp-devel	pc:gssdp-1.6
 gstreamermm-devel	pc:gstreamermm-1.0
 gtest-devel	pc:gmock pc:gmock_main pc:gtest pc:gtest_main
 gtk+-devel	pc:gail pc:gdk-2.0 pc:gdk-x11-2.0 pc:gtk+-2.0 pc:gtk+-unix-print-2.0 pc:gtk+-x11-2.0
 gtk-session-lock-devel	pc:gtk-session-lock-0
+gtk-vnc	bin:gvnccapture
 gtk-vnc-devel	pc:gtk-vnc-2.0 pc:gvnc-1.0 pc:gvncpulse-1.0
+gtk2-engines	pc:gtk-engines-2
 gtkdatabox3-devel	pc:gtkdatabox
 gtkglarea-devel	pc:gtkgl-2.0
 gtkglext-devel	pc:gdkglext-1.0 pc:gdkglext-x11-1.0 pc:gtkglext-1.0 pc:gtkglext-x11-1.0
+gtkgreet	bin:gtkgreet
 gtkimageview-devel	pc:gtkimageview
 gtkmm-devel	pc:gdkmm-3.0 pc:gtkmm-3.0
 gtkmm2-devel	pc:gdkmm-2.4 pc:gtkmm-2.4
@@ -349,63 +584,107 @@ gtksourceviewmm-devel	pc:gtksourceviewmm-3.0
 gtkspell-devel	pc:gtkspell-2.0
 gtkspell3-devel	pc:gtkspell3-3.0
 gts-devel	pc:gts
+gucharmap	bin:gucharmap
 gucharmap-devel	pc:gucharmap-2.90
+gupnp	
 gupnp-av-devel	pc:gupnp-av-1.0
 gupnp-dlna-devel	pc:gupnp-dlna-2.0 pc:gupnp-dlna-gst-2.0 pc:gupnp-dlna-metadata-2.0
 gupnp-igd-devel	pc:gupnp-igd-1.6
+guvcview	bin:guvcview pc:libgviewaudio pc:libgviewencoder pc:libgviewrender pc:libgviewv4l2core
+gwenhywfar-qt6	
 gxml-devel	pc:gxml-0.20
 h2o-devel	pc:libh2o pc:libh2o-evloop
+hackrf	bin:hackrf_biast bin:hackrf_clock bin:hackrf_cpldjtag bin:hackrf_debug bin:hackrf_info bin:hackrf_operacake bin:hackrf_spiflash bin:hackrf_sweep bin:hackrf_transfer
 hdf5-devel	
+hdparm	bin:hdparm
+help2man	bin:help2man
 hidrd-devel	
 highway-devel	pc:libhwy pc:libhwy-contrib pc:libhwy-test
 hiredis-devel	pc:hiredis
+hivex	bin:hivexget bin:hivexregedit bin:hivexsh pc:hivex
+hostapd	bin:hostapd bin:hostapd_cli
+ht	bin:ht
 htmlcxx-devel	pc:htmlcxx
 http-parser-devel	
 httrack-devel	
 hwinfo-devel	pc:hwinfo
+hwloc	bin:hwloc-annotate bin:hwloc-bind bin:hwloc-calc bin:hwloc-compress-dir bin:hwloc-diff bin:hwloc-distrib bin:hwloc-dump-hwdata bin:hwloc-gather-cpuid bin:hwloc-gather-topology bin:hwloc-info bin:hwloc-ls bin:hwloc-patch bin:hwloc-ps bin:lstopo bin:lstopo-no-graphics
+hydrogen	bin:h2cli bin:h2player bin:hydrogen
 hyphen-devel	
 i2c-tools-devel	
 i2pd-devel	
 i3-devel	
+i3blocks	bin:i3blocks
 i3ipc-glib-devel	pc:i3ipc-glib-1.0
+i3status	bin:i3status
+icon-naming-utils	pc:icon-naming-utils
+icoutils	bin:extresso bin:genresscript bin:icotool bin:wrestool
+id3lib	bin:id3convert bin:id3cp bin:id3info bin:id3tag
 id3lib-devel	
+iftop	bin:iftop
+ifuse	bin:ifuse
 igraph-devel	pc:igraph
 imath-devel	pc:Imath
 imath-python3-devel	pc:PyImath
 iml-devel	
 incidenceeditor-devel	
+indent	bin:indent
+inetutils	
 inih-devel	pc:INIReader pc:inih
 iniparser-devel	pc:iniparser
 injeqt-devel	pc:injeqt
 inotify-tools-devel	
 intel-gmmlib-devel	pc:igdgmm
+intltool	bin:intltool-extract bin:intltool-merge bin:intltool-prepare bin:intltool-update bin:intltoolize
+iodine	bin:iodine bin:iodined
+ioping	bin:ioping
+ipcalc	bin:ipcalc
 ipe-devel	
+iperf	bin:iperf
 iperf3-devel	
+ipmiutil	bin:ialarms bin:icmd bin:iconfig bin:idiscover bin:ievents bin:ifirewall bin:ifru bin:ifwum bin:igetevent bin:ihealth bin:ihpm bin:ilan bin:ipicmg bin:ipmi_port bin:ipmiutil bin:ireset bin:isel bin:iseltime bin:isensor bin:iserial bin:isol bin:iuser bin:iwdt
 ipmiutil-devel	
+ipset	bin:ipset bin:ipset-translate
+iptraf-ng	bin:iptraf-ng
+ipvsadm	bin:ipvsadm bin:ipvsadm-restore bin:ipvsadm-save
+irqbalance	bin:irqbalance bin:irqbalance-ui
 irrlicht-devel	
 irssi-devel	
 isl-devel	pc:isl
 isl15-devel	pc:isl
+iso-codes	pc:iso-codes
+itstool	bin:itstool
+iverilog	bin:iverilog bin:iverilog-vpi bin:vvp
 ivykis-devel	pc:ivykis
 j4status-devel	pc:libj4status-plugin
+jack	bin:jack_control bin:jackd bin:jackdbus
 jack-devel	pc:jack
 janet-devel	pc:janet
 jansson-devel	pc:jansson
 jasper-devel	pc:jasper
+jbig2dec	bin:jbig2dec
 jbig2dec-devel	pc:jbig2dec
 jbig2enc-devel	
 jbigkit-devel	pc:jbigkit pc:jbigkit85
+jemalloc	
 jemalloc-devel	bin:jemalloc-config bin:jemalloc.sh bin:jeprof pc:jemalloc
+jfsutils	bin:fsck.jfs bin:jfs_debugfs bin:jfs_fsck bin:jfs_fscklog bin:jfs_logdump bin:jfs_mkfs bin:jfs_tune bin:mkfs.jfs
+jimtcl	bin:jimdb bin:jimsh
 jimtcl-devel	bin:build-jim-ext pc:jimtcl
 jitterentropy-devel	
+jo	bin:jo
+john	bin:1password2john bin:7z2john bin:DPAPImk2john bin:SIPdump bin:adxcsouf2john bin:aem2john bin:aix2john bin:andotp2john bin:androidbackup2john bin:androidfde2john bin:ansible2john bin:apex2john bin:applenotes2john bin:aruba2john bin:axcrypt2john bin:bestcrypt2john bin:bitcoin2john bin:bitlocker2john bin:bitshares2john bin:bitwarden2john bin:bks2john bin:blockchain2john bin:calc_stat bin:ccache2john bin:cisco2john bin:codepage bin:cprepair bin:cracf2john bin:dashlane2john bin:deepsound2john bin:diskcryptor2john bin:dmg2john bin:eapmd5tojohn bin:ecryptfs2john bin:ejabberd2john bin:electrum2john bin:encfs2john bin:enpass2john bin:ethereum2john bin:filezilla2john bin:fuzz_option bin:geli2john bin:genincstats bin:genmkvpwd bin:gpg2john bin:hccap2john bin:hccapx2john bin:hextoraw bin:htdigest2john bin:ibmiscanner2john bin:ikescan2john bin:ios7tojohn bin:itunes_backup2john bin:iwork2john bin:john bin:john-mailer bin:kdcdump2john bin:keepass2john bin:keychain2john bin:keyring2john bin:keystore2john bin:kirbi2john bin:known_hosts2john bin:krb2john bin:kwallet2john bin:lastpass2john bin:ldif2john bin:leet bin:libreoffice2john bin:lion2john bin:lion2john-alt bin:lotus2john bin:luks2john bin:mac2john bin:mac2john-alt bin:mcafee_epo2john bin:mkvcalcproba bin:monero2john bin:money2john bin:mozilla2john bin:multibit2john bin:neo2john bin:netntlm bin:netscreen bin:network2john bin:office2john bin:openbsd_softraid2john bin:openssl2john bin:padlock2john bin:pass_gen bin:pcap2john bin:pdf2john bin:pem2john bin:pfx2john bin:pgpdisk2john bin:pgpsda2john bin:pgpwde2john bin:potcheck bin:prosody2john bin:ps_token2john bin:pse2john bin:putty2john bin:pwsafe2john bin:racf2john bin:radius2john bin:rar2john bin:raw2dyna bin:rexgen2rules bin:rulestack bin:sap2john bin:sha-dump bin:sha-test bin:signal2john bin:sipdump2john bin:ssh2john bin:sspr2john bin:staroffice2john bin:strip2john bin:telegram2john bin:tezos2john bin:tgtsnarf bin:truecrypt2john bin:uaf2john bin:unafs bin:undrop bin:unique bin:unrule bin:unshadow bin:vdi2john bin:vmx2john bin:vncpcap2john bin:wpapcap2john bin:zip2john
+jose	bin:jose
 jose-devel	pc:jose
 jq-devel	pc:libjq
 jreen-devel	pc:libjreen-qt5
+json-c++	pc:nlohmann_json
 json-c-devel	pc:json-c
 jsoncpp-devel	pc:jsoncpp
 jsonnet-devel	
 jsonrpc-glib-devel	pc:jsonrpc-glib-1.0
 judy-devel	
+julius	bin:julius
 jxrlib-devel	
 kColorPicker-devel	
 kColorPicker-qt5-devel	
@@ -414,23 +693,34 @@ kImageAnnotator-qt5-devel
 kactivities5-devel	pc:libKActivities
 kaddressbook-devel	
 karchive-devel	
+kate	bin:exec_inspect.sh bin:kate
 kauth-devel	
+kbd	bin:chvt bin:deallocvt bin:dumpkeys bin:fgconsole bin:getkeycodes bin:kbd_mode bin:kbdinfo bin:kbdrate bin:loadkeys bin:loadunimap bin:mapscrn bin:openvt bin:psfaddtable bin:psfgettable bin:psfstriptable bin:psfxtable bin:resizecons bin:setfont bin:setkeycodes bin:setleds bin:setmetamode bin:setvtrgb bin:showconsolefont bin:showkey bin:unicode_start bin:unicode_stop bin:vlock
 kbookmarks-devel	
+kcmutils	
 kcmutils-devel	
 kcodecs-devel	
 kcompletion-devel	
+kconfig	bin:kreadconfig5 bin:kwriteconfig5
 kconfig-devel	
+kconfigwidgets	bin:preparetips5
 kconfigwidgets-devel	
+kcoreaddons	bin:desktoptojson
 kcoreaddons-devel	
 kcrash-devel	
+kdbusaddons	bin:kquitapp5
 kdbusaddons-devel	
 kddockwidgets-devel	
 kdeclarative-devel	
 kdevelop-devel	
 kdiagram-devel	
 kdiagram6-devel	
+kdoctools	bin:checkXML5 bin:meinproc5
 kdoctools-devel	
 kdsoap-ws-discovery-client-devel	
+kea	bin:kea-admin bin:kea-dhcp-ddns bin:kea-dhcp4 bin:kea-dhcp6 bin:kea-lfc bin:kea-msg-compiler bin:kea-shell bin:keactrl bin:perfdhcp
+keepalived	bin:genhash bin:keepalived
+kernelshark	bin:kernelshark bin:kshark-record bin:kshark-su-record
 keyutils-devel	pc:libkeyutils
 kf6-akonadi-devel	
 kf6-attica-devel	pc:KF6Attica
@@ -462,6 +752,7 @@ kf6-kdnssd-devel
 kf6-kdoctools-devel	
 kf6-kfilemetadata-devel	
 kf6-kglobalaccel-devel	
+kf6-kguiaddons	
 kf6-kholidays-devel	
 kf6-ki18n-devel	
 kf6-kiconthemes-devel	
@@ -501,6 +792,7 @@ kf6-prison-devel
 kf6-purpose-devel	
 kf6-qqc2-desktop-style-devel	
 kf6-solid-devel	
+kf6-sonnet	
 kf6-sonnet-devel	
 kf6-syndication-devel	
 kf6-syntax-highlighting-devel	
@@ -508,13 +800,18 @@ kf6-threadweaver-devel
 kglobalaccel-devel	
 kglobalacceld-devel	
 kgraphviewer-devel	
+kguiaddons	
 kguiaddons-devel	
 kholidays-devel	
 ki18n-devel	
+kibi	bin:kibi
+kiconthemes	bin:kiconfinder5
 kiconthemes-devel	
 kidentitymanagement-devel	
 kimap-devel	
+kinfocenter	bin:kinfocenter
 kinit-devel	
+kio	bin:kcookiejar5 bin:ktelnetservice5 bin:ktrash5 bin:protocoltojson
 kio-devel	
 kirigami-addons-devel	
 kirigami-app-components-devel	
@@ -527,16 +824,20 @@ kldap-devel
 klibc-devel	bin:klcc bin:x86_64-linux-gnu-klcc
 kmailtransport-devel	
 kmbox-devel	
+kmod	bin:depmod bin:insmod bin:kmod bin:lsmod bin:modinfo bin:modprobe bin:rmmod
 kmymoney-devel	
 knewstuff-devel	
 knighttime-devel	
+knot	bin:kcatalogprint bin:keymgr bin:kjournalprint bin:knotc bin:knotd bin:knsec3hash bin:kzonecheck bin:kzonesign
 knotifications-devel	
 kodi-devel	
 kodi-platform-devel	pc:kodiplatform
 konqueror-devel	
 kontactinterface-devel	
+kpackage	bin:kpackagetool5
 kpackage-devel	
 kparts-devel	
+kpartx	bin:kpartx
 kpimtextedit-devel	
 kpipewire-devel	
 kpkpass-devel	
@@ -547,15 +848,20 @@ kquickimageeditor-devel
 krdc-devel	
 kreport-devel	pc:KReport3
 krita-devel	
+kronometer	bin:kronometer
 ksanecore6-devel	
+kscreen	bin:hdrcalibrator bin:kscreen-console bin:kscreenctl
 kscreenlocker-devel	
+kservice	bin:kbuildsycoca5
 kservice-devel	
 ksh-devel	
 ksmtp-devel	
 ksolid-devel	
 ktextaddons-devel	
+ktexteditor	
 ktexteditor-devel	
 ktextwidgets-devel	
+ktnef	
 ktnef-devel	
 kunifiedpush-devel	
 kwallet-devel	
@@ -563,20 +869,29 @@ kwidgetsaddons-devel
 kwin-devel	
 kwindowsystem-devel	
 kxmlgui-devel	
+l-smash	bin:boxdumper bin:muxer bin:remuxer bin:timelineeditor
+ladspa-sdk	
 lame-devel	
 lapack-devel	pc:lapack
 lapacke-devel	pc:lapacke
 layer-shell-qt-devel	
 lcalc-devel	pc:lcalc
 lcms-devel	pc:lcms
+lcms2	
+lcov	bin:gendesc bin:genhtml bin:geninfo bin:genpng bin:lcov
 ldacBT-devel	pc:ldacBT-abr pc:ldacBT-enc
 ldc-runtime-devel	
+ldm	bin:ldm bin:ldmc bin:umount.ldm
+ldns	bin:drill bin:ldns-chaos bin:ldns-compare-zones bin:ldns-dane bin:ldns-dpa bin:ldns-gen-zone bin:ldns-key2ds bin:ldns-keyfetcher bin:ldns-keygen bin:ldns-mx bin:ldns-notify bin:ldns-nsec3-hash bin:ldns-read-zone bin:ldns-resolver bin:ldns-revoke bin:ldns-rrsig bin:ldns-signzone bin:ldns-test-edns bin:ldns-testns bin:ldns-update bin:ldns-verify-zone bin:ldns-version bin:ldns-walk bin:ldns-zcat bin:ldns-zsplit bin:ldnsd
+lensfun	
 leveldb-devel	
+lftp	bin:lftp bin:lftpget
 lhasa-devel	pc:liblhasa
 lib2geom-devel	pc:2geom
 libHX-devel	pc:libHX
 libICE-devel	pc:ice
 libIDL-devel	bin:libIDL-config-2 pc:libIDL-2.0
+libIce	
 libQuotient-devel	pc:QuotientQt6
 libXaw-devel	pc:xaw6 pc:xaw7
 libXdmcp-devel	pc:xdmcp
@@ -584,51 +899,85 @@ libXp-devel	pc:xp
 libXxf86dga-devel	pc:xxf86dga
 liba52-devel	
 libaal-devel	
+libabiword	
+libaccounts-qt	bin:accountstest
 libaccounts-qt6-devel	pc:accounts-qt6
 libada-devel	
 libaio-devel	
 libairspy-devel	pc:libairspy
 libairspyhf-devel	pc:libairspyhf
+libanthy-unicode	
 libaom-devel	pc:aom
+libarchive	
 libargon2-devel	pc:libargon2
 libaria2-devel	pc:libaria2
 libart-devel	bin:libart2-config pc:libart-2.0
+libaspell	
 libassuan-devel	bin:libassuan-config pc:libassuan
 libasyncns-devel	pc:libasyncns
+libatasmart	bin:skdump bin:sktest
 libatasmart-devel	pc:libatasmart
 libatomic-devel	
 libatomic_ops-devel	pc:atomic_ops
+libaubio	
 libauplugin-devel	
+libavc1394	bin:dvcont bin:mkrfc2734 bin:panelctl
 libavc1394-devel	pc:libavc1394
+libavcodec	
+libavdevice	
+libavfilter	
+libavformat	
+libavfs	
+libavresample	
+libavutil	
 libax25-devel	
 libb2-devel	pc:libb2
 libb64-devel	
+libbacktrace	
 libbaseencode-devel	pc:baseencode
 libbfb-devel	
 libblake3-devel	pc:libblake3
 libblend2d-devel	
+libbluray	
 libbraiding-devel	pc:libbraiding
 libbreeze-icons-devel	bin:generate-symbolic-dark bin:qrcAlias
+libbs2b	bin:bs2bconvert bin:bs2bstream
 libbs2b-devel	pc:libbs2b
 libbsd-devel	pc:libbsd pc:libbsd-ctor pc:libbsd-overlay
 libbtrfs-devel	
+libburn	
 libburn-devel	pc:libburn-1
+libcaca	bin:cacaclock bin:cacademo bin:cacafire bin:cacaplay bin:cacaserver bin:cacaview bin:img2txt
 libcaca-devel	bin:caca-config pc:caca pc:caca++
 libcaja-devel	pc:libcaja-extension
 libcalc-devel	
+libcanberra	
 libcanberra-devel	pc:libcanberra pc:libcanberra-gtk3
+libcanberra-gtk3	
+libcap	
 libcap-devel	pc:libcap pc:libpsx
+libcap-ng	
+libcaribou	
 libcbor-devel	pc:libcbor
 libcddb-devel	pc:libcddb
 libcdparanoia-devel	
+libcdr	
+libcec	
+libcgroup	
 libcgroup-devel	pc:libcgroup
+libchafa	
 libchamplain-devel	pc:champlain-0.12 pc:champlain-gtk-0.12
 libchardet-devel	bin:chardet-config pc:chardet
+libcheese	
 libchewing-devel	pc:chewing
 libchipcard-devel	bin:chipcard-config
 libchmlib-devel	
+libcinnamon-control-center	
+libclc22	
 libcli-devel	
+libcmis	
 libcmuclmtk-devel	
+libcolord	
 libcommuni-devel	
 libconfig++-devel	pc:libconfig++
 libconfig-devel	pc:libconfig
@@ -637,8 +986,11 @@ libcpufreq-devel
 libcpuid-devel	pc:libcpuid
 libcpupower-devel	
 libcroco-devel	bin:croco-0.6-config pc:libcroco-0.6
+libcryptsetup	
 libcss-devel	pc:libcss
 libcue-devel	pc:libcue
+libcups	
+libcurl	
 libcxx-devel	
 libcxxabi-devel	
 libdaemon-devel	pc:libdaemon
@@ -653,16 +1005,21 @@ libdbus-c++-devel	pc:dbus-c++-1 pc:dbus-c++-glib-1
 libdbusmenu-glib-devel	pc:dbusmenu-glib-0.4
 libdbusmenu-gtk3-devel	pc:dbusmenu-gtk3-0.4
 libdbusmenu-qt5-devel	pc:dbusmenu-qt5
+libdca	bin:dcadec bin:dtsdec bin:extract_dca bin:extract_dts
 libdca-devel	pc:libdca pc:libdts
+libdebuginfod	
 libdeflate-devel	pc:libdeflate
 libdill-devel	pc:libdill
 libdiscid-devel	pc:libdiscid
 libdispatch-devel	
 libdisplay-info-devel	pc:libdisplay-info
+libdjvulibre	
 libdmapsharing-devel	pc:libdmapsharing-4.0
 libdmtx-devel	pc:libdmtx
+libdnet	bin:dnet
 libdnet-devel	bin:dnet-config
 libdom-devel	pc:libdom
+libdrm	
 libdshconfig-devel	
 libdsk-devel	
 libdvbpsi-devel	pc:libdvbpsi
@@ -675,35 +1032,49 @@ libedac-devel
 libedit-devel	pc:libedit
 libee-devel	pc:libee
 libefivar-devel	pc:efiboot pc:efisec pc:efivar
+libelf	
+libelogind	
+libenca	
 libenet-devel	pc:libenet
 libeot-devel	pc:libeot
 libepoxy-devel	pc:epoxy
 libesmtp-devel	bin:libesmtp-config
 libestr-devel	pc:libestr
+libetonyek	
 libetpan-devel	bin:libetpan-config
 libev-devel	
+libevdev	
 libevdevPlus-devel	pc:evdevPlus
 libevent-devel	bin:event_rpcgen.py pc:libevent pc:libevent_core pc:libevent_extra pc:libevent_openssl pc:libevent_pthreads
+libevhtp	pc:evhtp
+libevince	
 libexif-devel	pc:libexif
+libexttextcat	
 libexttextcat-devel	pc:libexttextcat
+libexttextcat-tools	bin:createfp
 libfakekey-devel	pc:libfakekey
 libfastjson-devel	pc:libfastjson
 libfbclient3-devel	bin:fb_config
 libfetch-devel	
 libffi-devel	pc:libffi
 libffms2-devel	pc:ffms2
+libfftw	
 libfirm-devel	
 libfixposix-devel	pc:libfixposix
 libfko-devel	
 libfl-devel	
+libfluidsynth	
+libfm	
 libfm-qt5-devel	pc:libfm-qt
 libfreeaptx-devel	pc:libfreeaptx
 libfreecell-solver-devel	pc:libfreecell-solver
 libfreeglut-devel	pc:glut
+libfreerdp	
 libfrr-devel	
 libfrrospfapiclient-devel	
 libfstrcmp-devel	pc:fstrcmp
 libfswatch-devel	
+libftdi1	bin:ftdi_eeprom
 libftdi1-devel	bin:libftdi1-config pc:libftdi1 pc:libftdipp1
 libfuzzy-devel	
 libgadu-devel	pc:libgadu
@@ -713,54 +1084,74 @@ libgcc-devel
 libgccjit-devel	
 libgcroots-devel	pc:gcroots
 libgcrypt-devel	bin:libgcrypt-config pc:libgcrypt
+libgdal	
 libgdlmm-devel	pc:gdlmm-3.0
+libgdm	
 libgdruntime-devel	
+libgeoip	
 libgepub-devel	pc:libgepub-0.7
 libgfortran-devel	
 libgfshare-devel	pc:libgfshare
+libgimp	
 libgit2-devel	pc:libgit2
 libglabels30-devel	pc:libglabels-3.0 pc:libglbarcode-3.0
+libgldi	
+libglusterfs	
 libgme-devel	pc:libgme
 libgnome-games-support-devel	pc:libgnome-games-support-1
 libgnomecanvas-devel	pc:libgnomecanvas-2.0
 libgnomecanvasmm-devel	pc:libgnomecanvasmm-2.6
+libgnomekbd	bin:gkbd-keyboard-display
 libgnomekbd-devel	pc:libgnomekbd pc:libgnomekbdui
 libgo-devel	
 libgomp-devel	
+libgpaste	
 libgpg-error-devel	bin:gpg-error-config bin:gpgrt-config pc:gpg-error
+libgpgme	
 libgphobos-devel	
+libgpiod	
 libgravatar-devel	
+libgrpc	
+libgsasl	
 libgsm-devel	
 libgssglue-devel	pc:libgssglue
 libgta-devel	pc:gta
 libgtop-devel	pc:libgtop-2.0
 libgudev-devel	pc:gudev-1.0
 libguess-devel	pc:libguess
+libguile	
+libgusb	bin:gusbcmd
 libgusb-devel	pc:gusb
 libgweather-devel	pc:gweather4
 libgxps-devel	pc:libgxps
 libhandy-devel	pc:libhandy-0.0
 libhandy1-devel	pc:libhandy-1
+libharfbuzz	
 libhaveged-devel	
 libhomfly-devel	pc:libhomfly
 libhtp-devel	pc:htp
 libhubbub-devel	pc:libhubbub
 libhugetlbfs-devel	
 libiberty-devel	
+libibus	
 libicns-devel	pc:libicns
 libiconv-devel	
 libidn-devel	pc:libidn
+libiec61883	bin:plugctl bin:plugreport
 libiec61883-devel	pc:libiec61883
 libieee1284-devel	
 libiir1-devel	pc:iir
+libijs	
 libilbc-devel	bin:ilbc_test pc:libilbc
 libimagequant-devel	pc:imagequant
+libime	
 libime-devel	
 libime-jyutping-devel	
 libinstpatch-devel	pc:libinstpatch-1.0
 libio.elementary.calendar-devel	pc:elementary-calendar
 libio.elementary.files-devel	pc:pantheon-files-core
 libiodbc-devel	bin:iodbc-config pc:libiodbc
+libiptcdata	bin:iptc
 libiptcdata-devel	pc:libiptcdata
 libircclient-devel	pc:libircclient
 libiscsi-devel	pc:libiscsi
@@ -768,8 +1159,16 @@ libisns-devel	pc:libisns
 libisofs-devel	pc:libisofs-1
 libite-devel	pc:libite
 libitm-devel	
+libjack	
+libjasper	
+libjbig2dec	
+libjcat	
 libjodycode-devel	
+libjose	
+libjpeg-turbo	
 libjpeg-turbo-devel	pc:libjpeg pc:libturbojpeg
+libjxl	
+libkate	
 libkcddb6-devel	
 libkdcraw-qt6-devel	
 libkdcraw5-devel	
@@ -778,11 +1177,14 @@ libkdepim-devel
 libkexiv2-devel	
 libkeybinder3-devel	pc:keybinder-3.0
 libkeyfinder-devel	pc:libkeyfinder
+libkeyutils	
 libkgapi-devel	
 libkleo-devel	
 libkmahjongg-devel	
+libkml	pc:libkml
 libknet1-devel	pc:libknet
 libkomparediff2-devel	
+libkpathsea	
 libksane6-devel	
 libksba-devel	bin:ksba-config pc:ksba
 libkshark-devel	pc:libkshark
@@ -796,6 +1198,8 @@ liblcf-devel
 libldap-devel	
 libldns-devel	bin:ldns-config pc:ldns
 libledger-devel	
+liblightdm-gobject	
+liblilv	
 liblo-devel	pc:liblo
 liblogging-devel	pc:liblogging-stdlog
 liblqr-devel	pc:lqr-1
@@ -803,33 +1207,42 @@ liblrdf-devel	pc:lrdf
 liblsmash-devel	pc:liblsmash
 libltc-devel	pc:ltc
 libltdl-devel	
+libluksmeta	
 libluv-devel	pc:libluv
+liblxc	
 liblz4-devel	pc:liblz4
 liblzf-devel	
 liblzma-devel	pc:liblzma
 libmaa-devel	
 libmad-devel	pc:mad
+libmagic	
 libmanette-devel	pc:manette-0.2
 libmarco-devel	pc:libmarco-private
 libmarkdown2-devel	pc:libmarkdown
 libmatekbd-devel	pc:libmatekbd pc:libmatekbdui
 libmatemixer-devel	pc:libmatemixer
 libmatroska-devel	pc:libmatroska
+libmaxminddb	bin:mmdblookup pc:libmaxminddb
 libmaxminddb-devel	
 libmcrypt-devel	bin:libmcrypt-config
 libmd-devel	pc:libmd
 libmd4c-devel	pc:md4c pc:md4c-html
+libmd4c-html	
+libmdb	
 libmdnsd-devel	
 libmed-devel	
 libmediaart-devel	pc:libmediaart-2.0
+libmemcached	bin:memcapable bin:memcat bin:memcp bin:memdump bin:memerror bin:memexist bin:memflush bin:memparse bin:memping bin:memrm bin:memslap bin:memstat bin:memtouch
 libmemcached-devel	pc:libmemcached
 libmgba-devel	
 libmicrodns-devel	pc:microdns
+libmikmod	
 libmikmod-devel	bin:libmikmod-config pc:libmikmod
 libmill-devel	pc:libmill
 libmilter-devel	
 libmitlm-devel	
 libmj-devel	
+libmm-glib	
 libmms-devel	pc:libmms
 libmng-devel	pc:libmng
 libmnl-devel	pc:libmnl
@@ -843,18 +1256,26 @@ libmpack-devel	pc:mpack
 libmpc-devel	
 libmpcdec-devel	
 libmpdclient-devel	pc:libmpdclient
+libmpeg2	
+libmpg123	
 libmrss-devel	pc:mrss
+libmsitools	
 libmspack-devel	pc:libmspack
+libmspub	
 libmt32emu-devel	pc:mt32emu
 libmulticobex-devel	
 libmusicbrainz5-devel	pc:libmusicbrainz5
 libmygpo-qt-devel	pc:libmygpo-qt5
+libmysofa	
 libmysofa-devel	pc:libmysofa
 libnatpmp-devel	
 libndctl-devel	pc:libndctl
 libndp-devel	pc:libndp
+libnemo	
 libnest2d-devel	
+libnet	
 libnet-devel	bin:libnet-config pc:libnet
+libnet-snmp	
 libnetfilter_acct-devel	pc:libnetfilter_acct
 libnetfilter_cthelper-devel	pc:libnetfilter_cthelper
 libnetfilter_cttimeout-devel	pc:libnetfilter_cttimeout
@@ -862,12 +1283,16 @@ libnetfilter_log-devel	pc:libnetfilter_log pc:libnetfilter_log_libipulog
 libnetfilter_queue-devel	pc:libnetfilter_queue
 libnetpbm-devel	
 libnetpgp-devel	
+libnfc	bin:nfc-anticol bin:nfc-barcode bin:nfc-dep-initiator bin:nfc-dep-target bin:nfc-emulate-forum-tag2 bin:nfc-emulate-forum-tag4 bin:nfc-emulate-tag bin:nfc-emulate-uid bin:nfc-jewel bin:nfc-list bin:nfc-mfclassic bin:nfc-mfsetuid bin:nfc-mfultralight bin:nfc-poll bin:nfc-read-forum-tag3 bin:nfc-relay bin:nfc-relay-picc bin:nfc-scan-device bin:pn53x-diagnose bin:pn53x-sam bin:pn53x-tamashell
 libnfc-devel	pc:libnfc
 libnfnetlink-devel	pc:libnfnetlink
 libnih-devel	pc:libnih pc:libnih-dbus
+libnilfs	
 libnitrokey-devel	pc:libnitrokey-1
+libnm	
 libnma-devel	pc:libnma pc:libnma-gtk4
 libnotmuch-devel	
+libnova	
 libnova-devel	bin:libnovaconfig
 libnozzle1-devel	pc:libnozzle
 libnsbmp-devel	pc:libnsbmp
@@ -881,6 +1306,8 @@ libnxml-devel	pc:nxml
 liboauth-devel	pc:oauth
 libobexftp-devel	pc:obexftp
 libobjc-devel	
+libodbc	
+libode	
 libode-devel	bin:ode-config pc:ode
 libogdf-devel	
 libogg-devel	pc:ogg
@@ -895,11 +1322,16 @@ libomp22-devel
 libomp23-devel	
 libomxil-bellagio-devel	pc:libomxil-bellagio
 libopenaptx-devel	pc:libopenaptx
+libopenbox	
+libopencv	
 libopenglrecorder-devel	
 libopenjpeg-devel	pc:libopenjpeg1
 libopenjpeg2-devel	pc:libopenjp2
+libopenmpi	
+libopenmpt	
 libopenraw-devel	pc:libopenraw-0.1 pc:libopenraw-gnome-0.1
 libopenrazer-devel	pc:libopenrazer
+libopensc	
 libopenshot-audio-devel	
 libopenshot-devel	
 libopensmtpd-devel	
@@ -909,47 +1341,83 @@ libopusenc-devel	pc:libopusenc
 libosmgpsmap-devel	pc:osmgpsmap-1.0
 libosmocore-devel	pc:libosmocodec pc:libosmocoding pc:libosmocore pc:libosmoctrl pc:libosmogb pc:libosmogsm pc:libosmosim pc:libosmovty
 libotf-devel	bin:libotf-config pc:libotf
+libotr	
 libotr-devel	pc:libotr
 libpanel-devel	pc:libpanel-1
 libpaper-devel	
 libpar2-devel	
 libparserutils-devel	pc:libparserutils
+libpcap	
 libpciaccess-devel	pc:pciaccess
+libpcre	
+libpcre2	
+libpcrecpp	
+libpcsclite	
 libpfm4-devel	
 libpgf-devel	pc:libpgf
 libphonenumber-devel	
 libphorward-devel	
+libpinyin	
 libpinyin-common-devel	
 libpipeline-devel	pc:libpipeline
+libpipewire	
+libpkgconf	
 libplasma-devel	
+libplist++	
+libplplot	
+libpng	
 libpng-devel	bin:libpng-config bin:libpng16-config pc:libpng pc:libpng16
 libpocketsphinx-devel	pc:pocketsphinx
 libpodofo0.9.7-devel	pc:libpodofo
+libpoppler	
+libpostproc	
 libpqxx-devel	pc:libpqxx
+libprotobuf	
+libprotobuf-lite	
 libprotoc-devel	
 libpst-devel	pc:libpst
+libpstoedit	
+libptexenc	
 libptytty-devel	pc:libptytty
 libpwquality-devel	pc:pwquality
 libpyside6-devel	pc:pyside6
 libqaccessibilityclient-devel	
+libqalculate	
 libqhull-devel	pc:qhull pc:qhull_r pc:qhullcpp pc:qhullstatic pc:qhullstatic_r
 libqmobipocket6-devel	
+libqrencode	
 libqrtr-glib-devel	pc:qrtr-glib
 libqt5xdg-devel	pc:Qt5Xdg pc:Qt5XdgIconLoader
+libqt6shadertools	
 libquadmath-devel	
+libquickjs-ng	
+libquvi-scripts	pc:libquvi-scripts
+libqxp	
+libraptor	
+librasqal	
+libratbag	bin:lur-command bin:ratbagctl bin:ratbagd
 libratbag-devel	pc:liblur
+libraw	
+libraw1394	
 libraw1394-devel	pc:libraw1394
 librdkafka-devel	pc:rdkafka pc:rdkafka++ pc:rdkafka++-static pc:rdkafka-static
 librec-devel	
 librefl-devel	
 libresvg-devel	pc:resvg
+librhythmbox	
+librist	
 librist-devel	pc:librist
 librlog-devel	pc:librlog
+librsvg	
 librsync-devel	
 librtmp-devel	pc:librtmp
 librttopo-devel	pc:rttopo
+librubberband	
+librygel	
 libsamplerate-devel	pc:samplerate
+libsane	
 libsanitizer-devel	
+libsasl	
 libsass-devel	pc:libsass
 libscanmem-devel	
 libscfg-devel	pc:scfg
@@ -957,6 +1425,7 @@ libscrypt-devel
 libseccomp-devel	pc:libseccomp
 libsensors-devel	
 libsepol-devel	pc:libsepol
+libserd	
 libserialport-devel	pc:libserialport
 libsfdo-devel	pc:libsfdo-basedir pc:libsfdo-desktop pc:libsfdo-desktop-file pc:libsfdo-icon
 libshiboken6-devel	pc:shiboken6
@@ -967,40 +1436,58 @@ libsigc++3-devel	pc:sigc++-3.0
 libsignal-protocol-c-devel	pc:libsignal-protocol-c
 libsigrok-devel	pc:libsigrok pc:libsigrokcxx
 libsigsegv-devel	
+libsixel	
 libsixel-devel	bin:libsixel-config pc:libsixel
 libskk-devel	pc:libskk
 libsmi-devel	pc:libsmi
+libsndfile	
+libsndio	
 libsodium-devel	pc:libsodium
 libsonic-devel	
+libsord	
+libsource-highlight	
 libsoxr-devel	pc:soxr pc:soxr-lsr
 libspatialindex-devel	
 libspatialite-devel	pc:spatialite
+libspdlog	
 libspectre-devel	pc:libspectre
+libspeex	
 libspiro-devel	pc:libspiro
 libspnav-devel	pc:spnav
+libsrt	
 libssh2-devel	pc:libssh2
 libstaroffice-devel	
+libstatgrab	bin:saidar bin:statgrab
 libstatgrab-devel	bin:statgrab-make-mrtg-config bin:statgrab-make-mrtg-index pc:libstatgrab
 libstdc++-devel	
 libstemmer-devel	
 libstk-devel	pc:stk
 libsubid-devel	
 libsunpinyin-devel	pc:sunpinyin-2.0
+libsvn	
 libsvt-av1-devel	pc:SvtAv1Enc
+libsword	
+libswresample	
+libswscale	
 libswtpm-devel	
+libsynctex	
 libsysfs-devel	
+libsysprof	
 libt3config-devel	pc:libt3config
 libt3highlight-devel	pc:libt3highlight
 libt3key-devel	pc:libt3key
 libt3widget-devel	pc:libt3widget
 libtar-devel	
+libtasn1	
 libtasn1-devel	pc:libtasn1
 libtcd-devel	
 libtd-devel	pc:tdactor pc:tdapi pc:tdclient pc:tdcore pc:tddb pc:tde2e pc:tdjson pc:tdjson_private pc:tdjson_static pc:tdmtproto pc:tdnet pc:tdsqlite pc:tdutils
+libtdb	
 libteckit-devel	pc:teckit
 libtecla-devel	
 libtermkey-devel	pc:termkey
 libtermrec-devel	
+libtexlua	
 libtexpdf-devel	
 libticables2-devel	pc:ticables2
 libticalcs2-devel	pc:ticalcs2
@@ -1008,9 +1495,13 @@ libticonv-devel	pc:ticonv
 libtidy5-devel	pc:tidy
 libtifiles2-devel	pc:tifiles2
 libtimezonemap-devel	pc:timezonemap
+libtinysparql	
 libtls-devel	pc:libtls
 libtomcrypt-devel	pc:libtomcrypt
 libtommath-devel	pc:libtommath
+libtotem	
+libtotem-plparser-mini	
+libtpm2-totp	
 libtracefs-devel	pc:libtracefs
 libtranscript-devel	pc:libtranscript
 libu2f-host-devel	pc:u2f-host
@@ -1021,6 +1512,7 @@ libuev-devel	pc:libuev
 libui-devel	
 libumockdev-devel	pc:umockdev-1.0
 libunarr-devel	pc:libunarr
+libunbound	
 libunibreak-devel	pc:libunibreak
 libunicode-devel	
 libuninameslist-devel	pc:libuninameslist
@@ -1030,33 +1522,57 @@ libunwind-devel	pc:libunwind pc:libunwind-coredump pc:libunwind-generic pc:libun
 libupstart-devel	pc:libupstart
 liburcu-devel	pc:liburcu pc:liburcu-bp pc:liburcu-cds pc:liburcu-mb pc:liburcu-memb pc:liburcu-qsbr
 liburing-devel	pc:liburing pc:liburing-ffi
+libusb	
+libusb-compat	
 libusb-compat-devel	bin:libusb-config pc:libusb
 libusbip-devel	
+libusbmuxd	bin:inetcat bin:iproxy
 libusbmuxd-devel	pc:libusbmuxd-2.0
 libutempter-devel	
 libutf8proc-devel	pc:libutf8proc
+libvala	
+libvamp-plugin-sdk	
 libvarlink-devel	pc:libvarlink
 libvarnishapi-devel	pc:varnishapi
+libvde2	
 libvdpau-devel	pc:vdpau
 libvdt-devel	
 libversion-devel	pc:libversion
 libvidstab-devel	pc:vidstab
+libvips	
 libvirt-glib-devel	pc:libvirt-gconfig-1.0 pc:libvirt-glib-1.0 pc:libvirt-gobject-1.0
+libvisio	
 libvisual-devel	pc:libvisual-0.4
+libvlc	
 libvoikko-devel	pc:libvoikko
 libvorbis-devel	pc:vorbis pc:vorbisenc pc:vorbisfile
+libvpx	
 libvpx-devel	pc:vpx
+libvterm	
 libvterm-devel	pc:vterm
 libvtv-devel	
 libwapcaplet-devel	pc:libwapcaplet
+libwavpack	
 libwaylandpp-devel	pc:wayland-client++ pc:wayland-client-extra++ pc:wayland-client-unstable++ pc:wayland-cursor++ pc:wayland-egl++ pc:wayland-server++ pc:wayland-server-extra++ pc:wayland-server-unstable++
 libwebsockets-devel	bin:libwebsockets-test-client bin:libwebsockets-test-lejp bin:libwebsockets-test-server bin:libwebsockets-test-server-extpoll pc:libwebsockets pc:libwebsockets_static
+libwpd	
 libwpd-devel	pc:libwpd-0.10
+libwpd-tools	bin:wpd2html bin:wpd2raw bin:wpd2text
+libwpg	
+libwps	
+libwv	
 libx86-devel	
 libx86emu-devel	
+libxapian	
 libxcrypt-devel	pc:libcrypt pc:libxcrypt
+libxcvt	bin:cvt
 libxcvt-devel	pc:libxcvt
 libxdg-basedir-devel	pc:libxdg-basedir
+libxfce4panel	
+libxine	
+libxkbcommon	
+libxkbcommon-x11	
+libxkbregistry	
 libxkbui-devel	pc:xkbui
 libxklavier-devel	pc:libxklavier
 libxls-devel	pc:libxls
@@ -1065,16 +1581,24 @@ libxml++-devel	pc:libxml++-2.6
 libxml++3.0-devel	pc:libxml++-3.0
 libxmp-devel	pc:libxmp
 libxo-devel	bin:libxo-config pc:libxo
+libxxHash	
 libyaml-devel	pc:yaml-0.1
 libyang-devel	pc:libyang
+libyara	
 libykneomgr-devel	pc:ykneomgr
 libykpers-devel	pc:ykpers-1
+libyubikey	
 libyubikey-devel	
 libyuv-devel	
+libz3	
+libzbar-qt	
 libzeitgeist-devel	pc:zeitgeist-1.0
+libzfs	
 libzinnia-devel	pc:zinnia
 libzstd-devel	pc:libzstd
+lightdm-gtk-greeter	bin:lightdm-gtk-greeter
 lily-devel	
+lingot	bin:lingot pc:lingot
 linphone-devel	
 linux-driver-management-devel	pc:ldm-1.0
 liquid-dsp-devel	pc:liquid-dsp
@@ -1097,119 +1621,228 @@ llvm19-devel
 llvm21-devel	
 llvm22-devel	
 llvm23-devel	
+lm_sensors	bin:fancontrol bin:isadump bin:isaset bin:pwmconfig bin:sensors bin:sensors-conf-convert bin:sensors-detect
+lmdb++	
 lmdb-devel	
+lmms	bin:lmms
+loc	bin:loc
 log4c-devel	bin:log4c-config pc:log4c
 log4cpp-devel	bin:log4cpp-config pc:log4cpp
 loudmouth-devel	pc:loudmouth-1.0
 lowdown-devel	pc:lowdown
 lpsolve-devel	
 lrcalc-devel	
+lsscsi	bin:lsscsi
+lsw	bin:lsw
+ltrace	bin:ltrace
 lttng-tools-devel	pc:lttng-ctl
+lttng-ust	bin:lttng-gen-tp
 lttng-ust-devel	pc:lttng-ust pc:lttng-ust-ctl
+lua51-BitOp	
+lua51-cjson	
 lua51-devel	pc:lua5.1
+lua51-lgi	
+lua51-lpeg	
+lua51-unbound	
+lua51-zlib	
+lua52-BitOp	
+lua52-cjson	
 lua52-devel	pc:lua5.2
+lua52-lgi	
+lua52-lpeg	
+lua52-unbound	
+lua52-zlib	
+lua53-cjson	
 lua53-devel	pc:lua5.3
+lua53-lgi	
+lua53-lpeg	
+lua53-unbound	
+lua53-zlib	
+lua54-cjson	
 lua54-devel	pc:lua5.4
+lua54-lpeg	
+lua54-unbound	
+lua54-zlib	
 lua55-devel	pc:lua5.5
 luksmeta-devel	pc:luksmeta
+lv2	bin:lv2_validate pc:lv2
 lwipv6-devel	
 lxqt-globalkeys-devel	pc:lxqt-globalkeys pc:lxqt-globalkeys-ui
 lxqt-menu-data-devel	
+lz4	bin:lz4 bin:lz4c bin:lz4cat bin:unlz4
+lzf	bin:lzf
 lzfse-devel	
 lzlib-devel	
 lzo-devel	pc:lzo2
+lzop	bin:lzop
+m17n-db	bin:m17n-db pc:m17n-db
+macchanger	bin:macchanger
 mailcommon-devel	
 mailimporter-devel	
+make	bin:make
 maliit-framework-devel	pc:maliit-framework pc:maliit-glib pc:maliit-plugins pc:maliit-server
 man-pages-devel	
 marble-devel	
+marco	bin:marco bin:marco-message bin:marco-theme-viewer bin:marco-window-demo
 mash-devel	pc:mash-0.2
+mate-calc	bin:mate-calc bin:mate-calc-cmd bin:mate-calculator
+mate-common	bin:mate-autogen bin:mate-doc-common
+mate-desktop	bin:mate-about bin:mate-color-select
 mate-desktop-devel	pc:mate-desktop-2.0
+mate-media	bin:mate-volume-control bin:mate-volume-control-status-icon
+mate-menu	bin:mate-menu
 mate-menus-devel	pc:libmate-menu
+mate-panel	bin:mate-desktop-item-edit bin:mate-panel bin:mate-panel-test-applets
+mate-power-manager	bin:mate-power-backlight-helper bin:mate-power-manager bin:mate-power-preferences bin:mate-power-statistics
+mate-screensaver	bin:mate-screensaver bin:mate-screensaver-command bin:mate-screensaver-preferences pc:mate-screensaver
+mate-session-manager	bin:mate-session bin:mate-session-inhibit bin:mate-session-properties bin:mate-session-save bin:mate-wm
 mate-settings-daemon-devel	pc:mate-settings-daemon
+mate-system-monitor	bin:mate-system-monitor
+mate-terminal	bin:mate-terminal bin:mate-terminal.wrapper
+mate-utils	bin:mate-dictionary bin:mate-disk-image-mounter bin:mate-disk-usage-analyzer bin:mate-panel-screenshot bin:mate-screenshot bin:mate-search-tool bin:mate-system-log
 matio-devel	pc:matio
 mbedtls-devel	pc:mbedcrypto pc:mbedtls pc:mbedx509
 mbedtls2-devel	pc:mbedcrypto pc:mbedtls pc:mbedx509
+mc	bin:mc bin:mcdiff bin:mcedit bin:mcview
 mcpp-devel	
+md4c	bin:md2html
 md4qt-devel	
+mdds	pc:mdds-3.0
+mediainfo	bin:mediainfo-gui
 mediastreamer-devel	bin:mediastreamer2-mediastream bin:mediastreamer2-mkvstream
+megapixels	bin:megapixels bin:megapixels-camera-test bin:megapixels-list-devices
 memcached-devel	
+mesa	bin:mesa-screenshot-control.py
+mesa-dri	
 messagelib-devel	
+metacity	bin:metacity bin:metacity-message bin:metacity-theme-viewer pc:libmetacity
 mhash-devel	
 mimalloc-devel	pc:mimalloc
 mimetreeparser-devel	
 mimic-devel	pc:mimic
+miniupnpc	bin:external-ip bin:upnp-listdevices bin:upnpc
 miniupnpc-devel	pc:miniupnpc
 minizip-devel	pc:minizip
+mirage	bin:mirage
 mit-krb5-devel	bin:krb5-config pc:gssrpc pc:kadm-client pc:kadm-server pc:kdb pc:krb5 pc:krb5-gssapi pc:mit-krb5 pc:mit-krb5-gssapi
+mktorrent	bin:mktorrent
 mlir18-devel	bin:mlir-cpu-runner bin:mlir-linalg-ods-yaml-gen bin:mlir-lsp-server bin:mlir-opt bin:mlir-pdll bin:mlir-pdll-lsp-server bin:mlir-reduce bin:mlir-tblgen bin:mlir-translate bin:tblgen-lsp-server
 mlir19-devel	
 mlir21-devel	
 mlir22-devel	
 mlir23-devel	
+mobile-broadband-provider-info	pc:mobile-broadband-provider-info
 mongoose-devel	
 monkey-devel	
+mono-basic	bin:vbnc bin:vbnc2
 mono-devel	pc:aspnetwebstack pc:cecil pc:dotnet pc:dotnet35 pc:mono pc:mono-2 pc:mono-cairo pc:mono-lineeditor pc:mono-options pc:monodoc pc:monosgen-2 pc:reactive pc:system.web.extensions.design_1.0 pc:system.web.extensions_1.0 pc:system.web.mvc pc:system.web.mvc2 pc:system.web.mvc3 pc:wcf pc:xbuild12
 monocypher-devel	pc:monocypher
+moreutils	bin:chronic bin:combine bin:errno bin:ifdata bin:ifne bin:isutf8 bin:lckdo bin:mispipe bin:moreutils_parallel bin:moreutils_ts bin:pee bin:sponge bin:vidir bin:vipe bin:zrun
+mosquitto	bin:mosquitto bin:mosquitto_ctrl bin:mosquitto_passwd bin:mosquitto_rr
+most	bin:most
+motif	
 motif-devel	bin:uil
 movit-devel	pc:movit
+mp3splt	bin:flacsplt bin:mp3splt bin:oggsplt
+mpc	bin:mpc
+mpd	bin:mpd
 mpfi-devel	
 mpfr-devel	pc:mpfr
 mpvqt-devel	
 msgpack-devel	pc:msgpack-c
 msrc_base-devel	bin:explode bin:mkcmd
+mtdev	bin:mtdev-test
 mtdev-devel	pc:mtdev
 mtxclient-devel	
+mujs	bin:mujs
 mujs-devel	pc:mujs
 munge-devel	
 muparser-devel	pc:muparser
+musescore	bin:mscore bin:musescore
 musikcube-devel	
 musl-rpmatch-devel	pc:musl-rpmatch
 mxml-devel	pc:mxml
+mypaint	bin:mypaint bin:mypaint-ora-thumbnailer
+mypaint-brushes	pc:mypaint-brushes-2.0
+myrepos	bin:mr bin:webcheckout
 mysql++-devel	
+mytop	bin:mytop
 nanomsg-devel	pc:nanomsg
 nauty-devel	pc:libnauty pc:libnauty1 pc:libnautyL pc:libnautyL1 pc:libnautyQ pc:libnautyQ1 pc:libnautyS pc:libnautyS1 pc:libnautyW pc:libnautyW1
+nbd	bin:min-nbd-client bin:nbd-client bin:nbd-server bin:nbd-trdump bin:nbd-trplay
 ncurses-devel	bin:ncursesw6-config pc:formw pc:menuw pc:ncurses++w pc:ncursesw pc:panelw
+ndctl	bin:daxctl bin:ndctl
 neard-devel	pc:neard
+neon	
+net-tools	bin:arp bin:ipmaddr bin:iptunnel bin:mii-tool bin:nameif bin:net-tools-hostname bin:net-tools-ifconfig bin:netstat bin:plipconfig bin:rarp bin:route bin:slattach
 netbsd-rumpkernel-devel	
 netcdf-devel	bin:nc-config pc:netcdf
+netpbm	bin:411toppm bin:anytopnm bin:asciitopgm bin:atktopbm bin:avstopam bin:bioradtopgm bin:bmptopnm bin:bmptoppm bin:brushtopbm bin:cameratopam bin:cistopbm bin:cmuwmtopbm bin:ddbugtopbm bin:escp2topbm bin:eyuvtoppm bin:fiascotopnm bin:fitstopnm bin:fstopgm bin:g3topbm bin:gemtopbm bin:gemtopnm bin:giftopnm bin:gouldtoppm bin:hdifftopam bin:hipstopgm bin:hpcdtoppm bin:icontopbm bin:ilbmtoppm bin:imgtoppm bin:infotopam bin:jbigtopnm bin:jpeg2ktopam bin:jpegtopnm bin:leaftoppm bin:lispmtopgm bin:macptopbm bin:manweb bin:mdatopbm bin:mgrtopbm bin:mrftopbm bin:mtvtoppm bin:neotoppm bin:palmtopnm bin:pamaddnoise bin:pamaltsat bin:pamarith bin:pambackground bin:pambayer bin:pambrighten bin:pamcat bin:pamchannel bin:pamcomp bin:pamcrater bin:pamcut bin:pamdeinterlace bin:pamdepth bin:pamdice bin:pamditherbw bin:pamedge bin:pamendian bin:pamenlarge bin:pamexec bin:pamfile bin:pamfind bin:pamfix bin:pamfixtrunc bin:pamflip bin:pamfunc bin:pamgauss bin:pamgetcolor bin:pamgradient bin:pamhomography bin:pamhue bin:pamlevels bin:pamlookup bin:pammasksharpen bin:pammixinterlace bin:pammixmulti bin:pammosaicknit bin:pamnoise bin:pamoil bin:pampaintspill bin:pamperspective bin:pampick bin:pampop9 bin:pamrecolor bin:pamrestack bin:pamrgbatopng bin:pamrubber bin:pamscale bin:pamseq bin:pamshadedrelief bin:pamsharpmap bin:pamsharpness bin:pamshuffle bin:pamsistoaglyph bin:pamslice bin:pamsplit bin:pamstack bin:pamstereogram bin:pamstretch bin:pamstretch-gen bin:pamsumm bin:pamsummcol bin:pamtable bin:pamthreshold bin:pamtilt bin:pamtoavs bin:pamtodjvurle bin:pamtofits bin:pamtogif bin:pamtohdiff bin:pamtohtmltbl bin:pamtojpeg2k bin:pamtompfont bin:pamtooctaveimg bin:pamtopam bin:pamtopdbimg bin:pamtopfm bin:pamtopng bin:pamtopnm bin:pamtoqoi bin:pamtosrf bin:pamtosvg bin:pamtotga bin:pamtotiff bin:pamtouil bin:pamtowinicon bin:pamtoxvmini bin:pamtris bin:pamundice bin:pamunlookup bin:pamvalidate bin:pamwipeout bin:pamx bin:pbmclean bin:pbmlife bin:pbmmake bin:pbmmask bin:pbmminkowski bin:pbmnoise bin:pbmpage bin:pbmpscale bin:pbmreduce bin:pbmtext bin:pbmtextps bin:pbmto10x bin:pbmto4425 bin:pbmtoascii bin:pbmtoatk bin:pbmtobbnbg bin:pbmtobrush bin:pbmtocis bin:pbmtocmuwm bin:pbmtodjvurle bin:pbmtoepsi bin:pbmtoepson bin:pbmtoescp2 bin:pbmtog3 bin:pbmtogem bin:pbmtogo bin:pbmtoibm23xx bin:pbmtoicon bin:pbmtolj bin:pbmtoln03 bin:pbmtolps bin:pbmtomacp bin:pbmtomatrixorbital bin:pbmtomda bin:pbmtomgr bin:pbmtomrf bin:pbmtonokia bin:pbmtopgm bin:pbmtopi3 bin:pbmtopk bin:pbmtoplot bin:pbmtoppa bin:pbmtopsg3 bin:pbmtoptx bin:pbmtosunicon bin:pbmtowbmp bin:pbmtox10bm bin:pbmtoxbm bin:pbmtoybm bin:pbmtozinc bin:pbmupc bin:pc1toppm bin:pcdindex bin:pcdovtoppm bin:pcxtoppm bin:pdbimgtopam bin:pfmtopam bin:pgmabel bin:pgmbentley bin:pgmcrater bin:pgmdeshadow bin:pgmedge bin:pgmenhance bin:pgmhist bin:pgmkernel bin:pgmmake bin:pgmmedian bin:pgmminkowski bin:pgmmorphconv bin:pgmnoise bin:pgmnorm bin:pgmoil bin:pgmramp bin:pgmslice bin:pgmtexture bin:pgmtofs bin:pgmtolispm bin:pgmtopbm bin:pgmtopgm bin:pgmtoppm bin:pgmtosbig bin:pgmtost4 bin:pi1toppm bin:pi3topbm bin:pjtoppm bin:pktopbm bin:pngtopam bin:pngtopnm bin:pnmalias bin:pnmarith bin:pnmcat bin:pnmcolormap bin:pnmcomp bin:pnmconvol bin:pnmcrop bin:pnmcut bin:pnmdepth bin:pnmenlarge bin:pnmfile bin:pnmflip bin:pnmgamma bin:pnmhisteq bin:pnmhistmap bin:pnmindex bin:pnminterp bin:pnminterp-gen bin:pnminvert bin:pnmmargin bin:pnmmercator bin:pnmmontage bin:pnmnlfilt bin:pnmnoraw bin:pnmnorm bin:pnmpad bin:pnmpaste bin:pnmpsnr bin:pnmquant bin:pnmquantall bin:pnmremap bin:pnmrotate bin:pnmscale bin:pnmscalefixed bin:pnmshear bin:pnmsmooth bin:pnmsplit bin:pnmstitch bin:pnmtile bin:pnmtoddif bin:pnmtofiasco bin:pnmtofits bin:pnmtojbig bin:pnmtojpeg bin:pnmtopalm bin:pnmtopclxl bin:pnmtoplainpnm bin:pnmtopng bin:pnmtopnm bin:pnmtops bin:pnmtorast bin:pnmtorle bin:pnmtosgi bin:pnmtosir bin:pnmtotiff bin:pnmtotiffcmyk bin:pnmtoxwd bin:ppm3d bin:ppmbrighten bin:ppmchange bin:ppmcie bin:ppmcolormask bin:ppmcolors bin:ppmdcfont bin:ppmddumpfont bin:ppmdim bin:ppmdist bin:ppmdither bin:ppmdmkfont bin:ppmdraw bin:ppmfade bin:ppmflash bin:ppmforge bin:ppmglobe bin:ppmhist bin:ppmlabel bin:ppmmake bin:ppmmix bin:ppmnorm bin:ppmntsc bin:ppmpat bin:ppmquant bin:ppmquantall bin:ppmrainbow bin:ppmrelief bin:ppmrough bin:ppmshadow bin:ppmshift bin:ppmspread bin:ppmtoacad bin:ppmtoapplevol bin:ppmtoarbtxt bin:ppmtoascii bin:ppmtobmp bin:ppmtoeyuv bin:ppmtogif bin:ppmtoicr bin:ppmtoilbm bin:ppmtojpeg bin:ppmtoleaf bin:ppmtolj bin:ppmtomap bin:ppmtomitsu bin:ppmtompeg bin:ppmtoneo bin:ppmtopcx bin:ppmtopgm bin:ppmtopi1 bin:ppmtopict bin:ppmtopj bin:ppmtopjxl bin:ppmtoppm bin:ppmtopuzz bin:ppmtorgb3 bin:ppmtosixel bin:ppmtospu bin:ppmtoterm bin:ppmtotga bin:ppmtouil bin:ppmtowinicon bin:ppmtoxpm bin:ppmtoyuv bin:ppmtoyuvsplit bin:ppmtv bin:ppmwheel bin:psidtopgm bin:pstopnm bin:qoitopam bin:qrttoppm bin:rasttopnm bin:rawtopgm bin:rawtoppm bin:rgb3toppm bin:rlatopam bin:rletopnm bin:sbigtopgm bin:sgitopnm bin:sirtopnm bin:sldtoppm bin:spctoppm bin:spottopgm bin:sputoppm bin:srftopam bin:st4topgm bin:sunicontopnm bin:svgtopam bin:tgatoppm bin:thinkjettopbm bin:tifftopnm bin:wbmptopbm bin:winicontopam bin:winicontoppm bin:xbmtopbm bin:ximtoppm bin:xpmtoppm bin:xvminitoppm bin:xwdtopnm bin:ybmtopbm bin:yuvsplittoppm bin:yuvtoppm bin:yuy2topam bin:zeisstopnm
 nettle-devel	pc:hogweed pc:nettle
+network-manager-applet	bin:nm-applet bin:nm-connection-editor
 newt-devel	pc:libnewt
 nextcloud-client-devel	
+nfs-utils	bin:exportfs bin:fsidd bin:mount.nfs bin:mount.nfs4 bin:mountstats bin:nfs-fh-verify bin:nfsconf bin:nfsd-iomode-advisor bin:nfsdcld bin:nfsdclddb bin:nfsdclnts bin:nfsdctl bin:nfsidmap bin:nfsiostat bin:nfsref bin:nfsstat bin:rpc.gssd bin:rpc.mountd bin:rpc.nfsd bin:rpc.statd bin:rpc.svcgssd bin:rpcctl bin:rpcdebug bin:showmount bin:sm-notify bin:start-statd bin:umount.nfs bin:umount.nfs4
+nftables	bin:nft
 nghttp3-devel	pc:libnghttp3
 ngspice-devel	pc:ngspice
 nih-devel	bin:nih-dbus-tool
 nilfs-utils-devel	
+nix	bin:nix bin:nix-build bin:nix-channel bin:nix-collect-garbage bin:nix-copy-closure bin:nix-daemon bin:nix-env bin:nix-hash bin:nix-instantiate bin:nix-prefetch-url bin:nix-shell bin:nix-store
+nload	bin:nload
 nlopt-devel	pc:nlopt
+nng	bin:nngcat
 nng-devel	
 nodejs-devel	
+npapi-sdk	pc:npapi-sdk
 npth-devel	bin:npth-config pc:npth
+nspr	
 nspr-devel	bin:nspr-config pc:mozilla-nspr pc:nspr
 nss-devel	bin:nss-config pc:mozilla-nss pc:nss
+nss_wrapper	bin:nss_wrapper.pl pc:nss_wrapper
 ntl-devel	pc:ntl
+numactl	bin:memhog bin:migratepages bin:migspeed bin:numactl bin:numademo bin:numastat
+nuspell	bin:nuspell
+nv-codec-headers	pc:ffnvcodec
+nvme-cli	bin:nvme
 nx-libs-devel	pc:nx-x11 pc:nxcomp pc:nxcompshad
+oath-toolkit	bin:oathtool bin:pskctool
 oath-toolkit-devel	pc:liboath pc:libpskc
+obexftp	bin:obexftp bin:obexftpd
 oblibs-devel	
 occt-devel	
 ocl-icd-devel	pc:OpenCL pc:ocl-icd
 ofono-devel	pc:ofono
+ogmrip	bin:avibox bin:dvdcpy bin:subp2pgm bin:subp2png bin:subp2tiff bin:subptools bin:theoraenc
+oidentd	bin:oidentd
 ois-devel	pc:OIS
 okteta-devel	pc:OktetaCore pc:OktetaGui
 olm-devel	pc:olm
 oniguruma-devel	bin:onig-config pc:oniguruma
+open-isns	bin:isnsadm bin:isnsd bin:isnsdd
 openblas-devel	pc:openblas
+openbox	bin:obxprop bin:openbox bin:openbox-gnome-session bin:openbox-kde-session bin:openbox-session
 openbox-devel	pc:obrender-3.5 pc:obt-3.5
 opencamlib-devel	
+opencc	bin:opencc bin:opencc_dict bin:opencc_phrase_extract
 opencc-devel	pc:opencc
 opencollada-devel	
 opencore-amr-devel	pc:opencore-amrnb pc:opencore-amrwb
 opencsg-devel	
+opencv	bin:opencv_annotation bin:opencv_interactive-calibration bin:opencv_model_diagnostics bin:opencv_version bin:opencv_visualisation bin:opencv_waldboost_detector bin:setup_vars_opencv4.sh
+opendkim	bin:opendkim bin:opendkim-genkey bin:opendkim-genzone bin:opendkim-testkey bin:opendkim-testmsg
 opendkim-devel	pc:opendkim
+openexr	bin:exr2aces bin:exrenvmap bin:exrheader bin:exrinfo bin:exrmakepreview bin:exrmaketiled bin:exrmanifest bin:exrmetrics bin:exrmultipart bin:exrmultiview bin:exrstdattr
 openfst-devel	
 openimagedenoise-devel	
+openjpeg	bin:image_to_j2k bin:j2k_dump bin:j2k_to_image
+openjpeg2	bin:opj_compress bin:opj_decompress bin:opj_dump
 openobex-devel	pc:openobex
+openocd	bin:openocd
 openpgl-devel	bin:openpgl_check
+opensc	bin:cardos-tool bin:cryptoflex-tool bin:dnie-tool bin:dtrust-tool bin:egk-tool bin:eidenv bin:gids-tool bin:goid-tool bin:iasecc-tool bin:netkey-tool bin:openpgp-tool bin:opensc-asn1 bin:opensc-explorer bin:opensc-tool bin:piv-tool bin:pkcs11-register bin:pkcs11-tool bin:pkcs15-crypt bin:pkcs15-init bin:pkcs15-tool bin:sc-hsm-tool bin:westcos-tool
 opensm-devel	
+opensp	bin:nsgmls bin:onsgmls bin:osgmlnorm bin:ospam bin:ospcat bin:ospent bin:osx
 opensp-devel	
 openssl-devel	pc:libcrypto pc:libssl pc:openssl
 openvdb-devel	
@@ -1217,20 +1850,33 @@ opus-devel	pc:opus
 opusfile-devel	pc:opusfile pc:opusurl
 orocos-kdl-devel	pc:orocos-kdl pc:orocos_kdl
 ortp-devel	pc:ortp
+ostree	bin:ostree bin:rofiles-fuse
 owncloudclient-devel	
 p8-platform-devel	pc:p8-platform
 pahole-devel	
+pam	bin:faillock bin:mkhomedir_helper bin:pam_namespace_helper bin:pam_timestamp_check bin:pwhistory_helper bin:unix_chkpwd bin:unix_update
 pam-devel	pc:pam pc:pam_misc pc:pamc
+pam-mount	bin:mount.crypt bin:mount.crypt_LUKS bin:mount.crypto_LUKS bin:pmt-ehd bin:pmvarrun bin:umount.crypt bin:umount.crypt_LUKS bin:umount.crypto_LUKS
+pam_wrapper	pc:libpamtest pc:pam_wrapper
+pam_yubico	bin:ykpamcfg
+pamixer	bin:pamixer
+pango-xft	
 pangomm-devel	pc:pangomm-1.4
 pangomm2.48-devel	pc:pangomm-2.48
+papers	bin:papers bin:papers-previewer bin:papers-thumbnailer
 papi-devel	pc:papi pc:papi-7.0 pc:papi-7.0.1.0
 par2cmdline-devel	
 pari-devel	
 parrot-devel	
+parted	bin:parted bin:partprobe
+pass	bin:pass
 passwdqc-devel	pc:passwdqc
 pcaudiolib-devel	
 pcre-devel	bin:pcre-config pc:libpcre pc:libpcrecpp pc:libpcreposix
 pcre2-devel	bin:pcre2-config pc:libpcre2-16 pc:libpcre2-32 pc:libpcre2-8 pc:libpcre2-posix
+pcsc-tools	bin:ATR_analysis bin:gscriptor bin:pcsc_scan bin:scriptor
+perf	bin:perf bin:trace
+phodav	bin:chezdav bin:spice-webdavd
 phodav-devel	pc:libphodav-3.0
 phonon-devel	pc:phonon4qt6
 phonon-qt5-devel	pc:phonon4qt5
@@ -1239,81 +1885,208 @@ php8.3-devel	bin:php-config8.3 bin:phpize8.3
 php8.4-devel	bin:php-config8.4 bin:phpize8.4
 php8.5-devel	bin:php-config8.5 bin:phpize8.5
 physfs-devel	pc:physfs
+pianobar	bin:pianobar
+picocom	bin:picocom
 picosat-devel	
+pigz	bin:pigz bin:unpigz
 pilot-link-devel	pc:pilot-link
 pimcommon-devel	
 pjproject-devel	pc:libpjproject
 pkcs11-helper-devel	pc:libpkcs11-helper-1
+pkg-config	bin:pkg-config.pkg-config
 pkgconf-devel	pc:libpkgconf
 planarity-devel	pc:libplanarity
+planify	bin:io.github.alainm23.planify bin:io.github.alainm23.planify.quick-add pc:planify
 plank-devel	pc:plank
 plasma-activities-devel	pc:PlasmaActivities
 plasma-activities-stats-devel	pc:PlasmaActivitiesStats
 plasma-framework-devel	
 plasma-workspace-devel	
 plasma5support-devel	
+playerctl	bin:playerctl bin:playerctld
 playerctl-devel	pc:playerctl
 plib-devel	
 plotutils-devel	
+plplot-fortran	
+plymouth	bin:plymouth bin:plymouth-set-default-theme bin:plymouthd
 plymouth-devel	pc:ply-boot-client pc:ply-splash-core pc:ply-splash-graphics
+png++	
+pngcrush	bin:pngcrush
+pngquant	bin:pngquant
+pocketsphinx	bin:pocketsphinx_batch bin:pocketsphinx_continuous bin:pocketsphinx_mdef_convert
 poco-devel	bin:cpspc bin:f2cpsp bin:poco-arc
+podofo	bin:podofobox bin:podofocolor bin:podofocountpages bin:podofocrop bin:podofoencrypt bin:podofogc bin:podofoimg2pdf bin:podofoimgextract bin:podofoimpose bin:podofoincrementalupdates bin:podofomerge bin:podofonooc bin:podofopages bin:podofopdfinfo bin:podofosign bin:podofotxt2pdf bin:podofotxtextract bin:podofouncompress bin:podofoxmp
+polyml	bin:poly bin:polyc bin:polyimport pc:polyml
+poppler-data	pc:poppler-data
 popt-devel	pc:popt
 portaudio-cpp-devel	pc:portaudiocpp
 portaudio-devel	pc:portaudio-2.0
 portmidi-devel	pc:portmidi
+postgresql	
+postgresql-libs	
+potrace	bin:mkbitmap bin:potrace
 potrace-devel	
 ppl-devel	bin:ppl-config bin:ppl_lcdd bin:ppl_pips
+ppp	bin:chat bin:plog bin:poff bin:pon bin:pppd bin:pppdump bin:pppoe-discovery bin:pppstats
 ppp-devel	pc:pppd
+pps-tools	bin:ppsctl bin:ppsfind bin:ppsldisc bin:ppstest bin:ppswatch
 pps-tools-devel	
 pragha-devel	
 primecount-devel	pc:primecount
 primesieve-devel	pc:primesieve
 proftpd-devel	pc:proftpd
+progress	bin:progress
 proj-devel	pc:proj
 projectM-devel	pc:libprojectM
 prometheus-client-c-devel	
+prometheus-cpp	
 proplib-devel	pc:proplib
+proxychains-ng	bin:proxychains4 bin:proxychains4-daemon
 psftools-devel	
+pst	bin:pst
 pstoedit-devel	pc:pstoedit
+psutils	bin:epsffit bin:extractres bin:fixdlsrps bin:fixfmps bin:fixpsditps bin:fixpspps bin:fixscribeps bin:fixtpps bin:fixwfwps bin:fixwpps bin:fixwwps bin:getafm bin:includeres bin:psbook bin:psjoin bin:psmerge bin:psnup bin:psresize bin:psselect bin:pstops bin:showchar
+ptex	bin:ptxinfo
 ptex-devel	
 pugixml-devel	pc:pugixml
+pwgen	bin:pwgen
+py3c	pc:py3c
 pystring-devel	pc:pystring
+python3-Arrow	
+python3-Brotli	
+python3-PyQt5	
 python3-PyQt5-devel	
 python3-PyQt5-networkauth-devel	
 python3-PyQt5-webengine-devel	
+python3-XlsxWriter	bin:vba_extract.py
+python3-alsa	
+python3-argon2	
+python3-audit	
+python3-augeas	
+python3-bcc	
+python3-brlapi	
+python3-cairosvg	bin:cairosvg
+python3-chardet	bin:chardetect
+python3-cmarkgfm	
+python3-comm	
+python3-confuse	
+python3-cups	
+python3-curl	
+python3-dbus	
+python3-dlib	
+python3-docker	
+python3-docopt	
+python3-enchant	
+python3-etebase	
+python3-fido2	
+python3-fuse	
+python3-gnupg	
+python3-graphviz	
 python3-greenlet-devel	
+python3-hcloud	
+python3-hidapi	
+python3-hiredis	
+python3-iniconfig	
+python3-janus	
+python3-jq	
+python3-keyutils	
+python3-ldap	
+python3-libcec	
+python3-libevdev	
+python3-libnvme	
+python3-libsass	bin:pysassc
+python3-libsmbios	bin:smbios-battery-ctl bin:smbios-keyboard-ctl bin:smbios-lcd-brightness bin:smbios-passwd bin:smbios-sys-info bin:smbios-thermal-ctl bin:smbios-token-ctl bin:smbios-wakeup-ctl bin:smbios-wireless-ctl
+python3-libusb1	
+python3-lz4	
+python3-miniupnpc	
+python3-mpv	
+python3-msgpack	
+python3-mysqlclient	
+python3-ntlm-auth	
+python3-numpy	bin:f2py3 bin:numpy-config
+python3-openssl	
+python3-orocos-kdl	
+python3-pam	
+python3-pkgconfig	
+python3-progress	
+python3-protobuf	
+python3-pybind11	bin:pybind11-config pc:pybind11
+python3-pyqt6	
 python3-pyqt6-3d-devel	
 python3-pyqt6-charts-devel	
 python3-pyqt6-networkauth-devel	
 python3-pyqt6-qsci-devel	
 python3-pyqt6-webengine-devel	
+python3-pyside6	
+python3-redis	
+python3-rrdtool	
+python3-sh	
+python3-shiboken6	
+python3-snappy	
+python3-srt	bin:python3-srt-srt bin:srt-deduplicate bin:srt-fixed-timeshift bin:srt-linear-timeshift bin:srt-lines-matching bin:srt-mux bin:srt-normalise bin:srt-play bin:srt-process
+python3-subunit	bin:subunit-1to2 bin:subunit-2to1 bin:subunit-filter bin:subunit-ls bin:subunit-notify bin:subunit-output bin:subunit-stats bin:subunit-tags bin:subunit2csv bin:subunit2disk bin:subunit2gtk bin:subunit2junitxml bin:subunit2pyunit bin:tap2subunit
+python3-tiny-proxy	
+python3-vlc	
+python3-xapp	
+python3-xxhash	
+python3-yaml	
+python3-yara	
+qalculate	bin:qalc
+qbe	bin:qbe
 qca-qt6-devel	
 qcoro-qt6-devel	
+qcustomplot	
 qhttpengine-devel	pc:qhttpengine
+qhull	bin:qconvex bin:qdelaunay bin:qhalf bin:qhull bin:qvoronoi bin:rbox
 qlementine-devel	
 qmdnsengine-devel	
 qoauth-qt5-devel	pc:qoauth
+qpdf	bin:fix-qdf bin:qpdf bin:zlib-flate
+qqwing	bin:qqwing
 qqwing-devel	pc:qqwing
+qrcodegen	
+qrencode	bin:qrencode
 qrencode-devel	pc:libqrencode
 qrtr-ns-devel	
 qscintilla-qt5-devel	
 qscintilla-qt6-devel	
 qt-advanced-docking-system-devel	
+qt5-concurrent	
+qt5-core	
+qt5-dbus	
+qt5-designer	
+qt5-gui	
+qt5-help	
 qt5-lottie-devel	
+qt5-network	
+qt5-opengl	
+qt5-printsupport	
 qt5-speech-devel	pc:Qt5TextToSpeech
+qt5-sql	
 qt5-styleplugins-devel	
+qt5-test	
+qt5-tools	bin:assistant-qt5 bin:designer-qt5 bin:linguist-qt5 bin:pixeltool-qt5 bin:qcollectiongenerator-qt5 bin:qdbus-qt5 bin:qdbusviewer-qt5 bin:qdistancefieldgenerator-qt5 bin:qdoc-qt5 bin:qhelpgenerator-qt5 bin:qtattributionsscanner-qt5 bin:qtdiag-qt5 bin:qtpaths-qt5 bin:qtplugininfo-qt5
 qt5-webglplugin-devel	
 qt5-webview-devel	pc:Qt5WebView
+qt5-widgets	
+qt5-xml	
 qt5pas-devel	
 qt6-3d-devel	
 qt6-3d-private-devel	
+qt6-base	
 qt6-base-private-devel	
 qt6-charts-devel	pc:Qt6Charts pc:Qt6ChartsQml
 qt6-charts-private-devel	
+qt6-concurrent	
+qt6-core	
 qt6-datavis3d-devel	pc:Qt6DataVisualization pc:Qt6DataVisualizationQml
 qt6-datavis3d-private-devel	
+qt6-dbus	
 qt6-declarative-private-devel	
+qt6-designer	
 qt6-graphs-devel	pc:Qt6Graphs pc:Qt6GraphsWidgets
+qt6-gui	
+qt6-help	
 qt6-httpserver-devel	pc:Qt6HttpServer
 qt6-languageserver-devel	
 qt6-languageserver-private-devel	
@@ -1321,21 +2094,34 @@ qt6-location-devel	pc:Qt6Location
 qt6-lottie-devel	pc:Qt6Lottie pc:Qt6LottieVectorImageHelpers
 qt6-lottie-private-devel	
 qt6-multimedia-private-devel	
+qt6-network	
 qt6-networkauth-devel	pc:Qt6NetworkAuth
+qt6-opengl-widgets	
 qt6-position-devel	pc:Qt6Positioning pc:Qt6PositioningQuick
+qt6-printsupport	
+qt6-quick-test	
 qt6-quick3d-devel	pc:Qt6Quick3D pc:Qt6Quick3DAssetImport pc:Qt6Quick3DAssetUtils pc:Qt6Quick3DEffects pc:Qt6Quick3DHelpers pc:Qt6Quick3DHelpersImpl pc:Qt6Quick3DIblBaker pc:Qt6Quick3DParticleEffects pc:Qt6Quick3DParticles pc:Qt6Quick3DRuntimeRender pc:Qt6Quick3DUtils pc:Qt6Quick3DXr
 qt6-quick3d-private-devel	
 qt6-quick3dphysics-devel	pc:Qt6Quick3DPhysics pc:Qt6Quick3DPhysicsHelpers
+qt6-quicktimeline	pc:Qt6QuickTimeline pc:Qt6QuickTimelineBlendTrees
 qt6-scxml-devel	pc:Qt6Scxml pc:Qt6ScxmlQml pc:Qt6StateMachine pc:Qt6StateMachineQml
 qt6-serialbus-devel	pc:Qt6SerialBus
 qt6-shadertools-devel	pc:Qt6ShaderTools
+qt6-sql	
 qt6-svg-devel	pc:Qt6Svg pc:Qt6SvgWidgets
+qt6-test	
+qt6-tools	
 qt6-tools-devel	pc:Qt6Designer pc:Qt6Help pc:Qt6Linguist pc:Qt6UiPlugin pc:Qt6UiTools
 qt6-tools-private-devel	
+qt6-ui-tools	
+qt6-wayland-client	
 qt6-wayland-private-devel	
 qt6-webchannel-devel	pc:Qt6WebChannel pc:Qt6WebChannelQuick
 qt6-websockets-devel	pc:Qt6WebSockets
 qt6-webview-devel	pc:Qt6WebView pc:Qt6WebViewQuick
+qt6-widgets	
+qt6-xml	
+qtchooser	bin:assistant bin:designer bin:lconvert bin:linguist bin:lrelease bin:lupdate bin:moc bin:pixeltool bin:qcollectiongenerator bin:qdbus bin:qdbuscpp2xml bin:qdbusviewer bin:qdbusxml2cpp bin:qdoc bin:qdoc3 bin:qgltf bin:qhelpconverter bin:qhelpgenerator bin:qlalr bin:qmake bin:qml bin:qml1plugindump bin:qmlbundle bin:qmlcachegen bin:qmleasing bin:qmlimportscanner bin:qmljs bin:qmllint bin:qmlmin bin:qmlplugindump bin:qmlprofiler bin:qmlscene bin:qmltestrunner bin:qmlviewer bin:qtattributionsscanner bin:qtchooser bin:qtconfig bin:qtdiag bin:qtpaths bin:qtplugininfo bin:qvkgen bin:rcc bin:repc bin:uic bin:uic3 bin:xmlpatterns bin:xmlpatternsvalidator
 qtermwidget-devel	pc:qtermwidget5
 qtermwidget-qt6-devel	pc:qtermwidget6
 qtforkawesome-devel	pc:qtforkawesome pc:qtforkawesomeiconengine pc:qtquickforkawesome
@@ -1347,99 +2133,199 @@ quazip-devel	pc:quazip1-qt5
 quazip-qt6-devel	pc:quazip1-qt6
 quickjs-devel	bin:qjs-qjsc
 quickjs-ng-devel	pc:quickjs-ng
+qv4l2	bin:qv4l2
 qwt-devel	pc:Qt5Qwt6
+qwt-headers	
 qwt-qt6-devel	pc:Qt6Qwt6
 qxmledit-devel	
 rabbitmq-c-devel	pc:librabbitmq
+radeontop	bin:radeontop
 rankwidth-devel	
+rapidjson	pc:RapidJSON
 rarian-devel	pc:rarian
+rasqal	bin:roqet
 rasqal-devel	bin:rasqal-config pc:rasqal
 rav1e-devel	pc:rav1e
+rcs	bin:ci bin:co bin:ident bin:merge bin:rcs bin:rcsclean bin:rcsdiff bin:rcsmerge bin:rlog
+rdesktop	bin:rdesktop
 re-devel	pc:libre
 readline-devel	pc:history pc:readline
 readosm-devel	pc:readosm
 recode-devel	
+redis	bin:redis-benchmark bin:redis-check-aof bin:redis-check-rdb bin:redis-cli bin:redis-sentinel bin:redis-server
+redland	bin:rdfproc bin:redland-db-upgrade
 redland-devel	bin:redland-config pc:redland
+reflex	bin:reflex bin:reflex++
 reiser4-devel	
+renameutils	bin:deurlname bin:icmd bin:icp bin:imv bin:qcmd bin:qcp bin:qmv
+reptyr	bin:reptyr
+resolv_wrapper	pc:resolv_wrapper
 rest-devel	pc:rest-1.0 pc:rest-extras-1.0
+resvg	bin:resvg bin:usvg
 retro-gtk-devel	pc:retro-gtk-1
 rhash-devel	
+rinutils	pc:librinutils
+rio	bin:rio
+river	bin:river bin:riverctl bin:rivertile pc:river-protocols
 rlottie-devel	pc:rlottie
+rng-tools	bin:randstat bin:rngd bin:rngtest
 rnnoise-devel	pc:rnnoise
 rocksdb-devel	pc:rocksdb
+root	bin:g2root bin:genreflex bin:h2root bin:hadd bin:hist2workspace bin:prepareHistFactory bin:proofserv bin:proofserv.exe bin:rmkdepend bin:root bin:root-config bin:root.exe bin:rootbrowse bin:rootcint bin:rootcling bin:rootcp bin:rootdrawtree bin:rooteventselector bin:rootls bin:rootmkdir bin:rootmv bin:rootn.exe bin:rootnb.exe bin:rootprint bin:rootreadspeed bin:rootrm bin:roots bin:roots.exe bin:rootslimtree bin:rootssh bin:setxrd.csh bin:setxrd.sh bin:thisroot.csh bin:thisroot.fish bin:thisroot.sh bin:xpdtest
+rpcsvc-proto	bin:rpcgen
+rpm	bin:gendiff bin:rpm bin:rpm2archive bin:rpm2cpio bin:rpmbuild bin:rpmdb bin:rpmgraph bin:rpmkeys bin:rpmlua bin:rpmquery bin:rpmsign bin:rpmspec bin:rpmverify
 rtaudio-devel	pc:rtaudio
+rtl-sdr	bin:rtl_adsb bin:rtl_biast bin:rtl_eeprom bin:rtl_fm bin:rtl_power bin:rtl_sdr bin:rtl_tcp bin:rtl_test
 rtl_433-devel	
 rtmidi-devel	pc:rtmidi
+rtmpdump	bin:rtmpdump bin:rtmpgw bin:rtmpsrv bin:rtmpsuck
+rust-doc	
 s6-devel	
 s6-dns-devel	
 s6-linux-init-devel	
 s6-networking-devel	
 s6-rc-devel	
+sam	bin:B bin:sam bin:samterm
+sassc	bin:sassc
+sc-im	bin:sc-im bin:scopen
+sccs	bin:sccs
+scdoc	bin:scdoc pc:scdoc
+schroot	bin:dchroot bin:schroot
+sdcv	bin:sdcv
+sdl12-compat	
 sdl12-compat-devel	bin:sdl-config pc:sdl pc:sdl12_compat
+seatd	bin:seatd bin:seatd-launch
 seexpr-krita-devel	pc:kseexpr
 sentry-native-devel	
 serd-devel	pc:serd-0
 serf-devel	pc:serf-1
 sfsexp-devel	pc:sfsexp
+sg3_utils	bin:rescan-scsi-bus.sh bin:scsi_logging_level bin:scsi_mandat bin:scsi_readcap bin:scsi_ready bin:scsi_satl bin:scsi_start bin:scsi_stop bin:scsi_temperature bin:sg_bg_ctl bin:sg_compare_and_write bin:sg_copy_results bin:sg_dd bin:sg_decode_sense bin:sg_emc_trespass bin:sg_format bin:sg_get_config bin:sg_get_elem_status bin:sg_get_lba_status bin:sg_ident bin:sg_inq bin:sg_logs bin:sg_luns bin:sg_map bin:sg_map26 bin:sg_modes bin:sg_opcodes bin:sg_persist bin:sg_prevent bin:sg_raw bin:sg_rbuf bin:sg_rdac bin:sg_read bin:sg_read_attr bin:sg_read_block_limits bin:sg_read_buffer bin:sg_read_long bin:sg_readcap bin:sg_reassign bin:sg_referrals bin:sg_rep_zones bin:sg_requests bin:sg_reset bin:sg_reset_wp bin:sg_rmsn bin:sg_rtpg bin:sg_safte bin:sg_sanitize bin:sg_sat_identify bin:sg_sat_phy_event bin:sg_sat_read_gplog bin:sg_sat_set_features bin:sg_scan bin:sg_seek bin:sg_senddiag bin:sg_ses bin:sg_ses_microcode bin:sg_start bin:sg_stpg bin:sg_stream_ctl bin:sg_sync bin:sg_test_rwbuf bin:sg_timestamp bin:sg_turs bin:sg_unmap bin:sg_verify bin:sg_vpd bin:sg_wr_mode bin:sg_write_buffer bin:sg_write_long bin:sg_write_same bin:sg_write_verify bin:sg_write_x bin:sg_xcopy bin:sg_zone bin:sginfo bin:sgm_dd bin:sgp_dd
 sg3_utils-devel	
+shaderc	bin:glslc pc:shaderc pc:shaderc_combined pc:shaderc_static
 shadowsocks-libev-devel	pc:shadowsocks-libev
+shapelib	pc:shapelib
 shapelib-devel	
+shared-mime-info	bin:update-mime-database pc:shared-mime-info
+sharutils	bin:shar bin:unshar bin:uudecode bin:uuencode
+shiboken6	bin:shiboken6
+sidplayfp	bin:sidplayfp bin:stilview
+signify	bin:signify
+signon-plugin-oauth2	pc:signon-oauth2plugin
+signon-ui	bin:signon-ui
 silc-toolkit-devel	pc:silc pc:silcclient
 silly-devel	pc:SILLY
 simavr-devel	pc:simavr pc:simavr-avr pc:simavrparts
+simde	pc:simde
 simgear-devel	
+singular	bin:ESingular bin:Singular bin:TSingular bin:libparse bin:libpolys-config bin:libsingular-config pc:Singular pc:factory pc:libpolys pc:omalloc pc:singular_resources
 skalibs-devel	
 slang-devel	pc:slang
 sleuthkit-devel	pc:tsk
+slim	bin:slim bin:slimlock
 slop-devel	
+slurm	bin:slurm
+smbclient	bin:cifsdd bin:dbwrap_tool bin:dumpmscat bin:mdsearch bin:mvxattr bin:nmblookup bin:oLschema2ldif bin:regdiff bin:regpatch bin:regshell bin:rpcclient bin:samba-regedit bin:sharesec bin:smbcacls bin:smbclient bin:smbcquotas bin:smbget bin:smbprint bin:smbspool bin:smbtar bin:smbtree bin:wspsearch
 smpeg-devel	bin:smpeg-config
 smpeg2-devel	bin:smpeg2-config
 snapper-devel	
 snappy-devel	
 sndio-devel	pc:sndio
 snorenotify-devel	
+snowball	bin:snowball bin:stemwords
 soci-devel	
+socket_wrapper	pc:socket_wrapper pc:socket_wrapper_noop
 solarus-devel	
 sombok-devel	pc:sombok
+sonnet	bin:gentrigrams bin:parsetrigrams
 sonnet-devel	
 source-highlight-devel	pc:source-highlight
 spandsp-devel	pc:spandsp
+sparse	bin:c2xml bin:cgcc bin:semind bin:sparse
+sparsehash	pc:libsparsehash
+speex	bin:speexdec bin:speexenc
 speex-devel	pc:speex
 speexdsp-devel	pc:speexdsp
 sphinxbase-devel	pc:sphinxbase
+spice-gtk	bin:spicy bin:spicy-screenshot bin:spicy-stats
 spice-gtk-devel	pc:spice-client-glib-2.0 pc:spice-client-gtk-3.0
+spice-protocol	pc:spice-protocol
+spice-vdagent	bin:spice-vdagent bin:spice-vdagentd
+sqlcipher	bin:sqlcipher
 sqlcipher-devel	pc:sqlcipher
 sqlite-devel	pc:sqlite3
 squashfs-tools-ng-devel	pc:libsquashfs1
+squid	bin:squid
+squirrel	bin:sq bin:sq_static
 squirrel-devel	
+srm	bin:fill_test bin:srm
+ssdeep	bin:ssdeep
+sshpass	bin:sshpass
+st	bin:st
+stalonetray	bin:stalonetray
 startup-notification-devel	pc:libstartup-notification-1.0
+stb	pc:stb
 stfl-devel	pc:stfl
+stlink	bin:st-flash bin:st-info bin:st-trace bin:st-util
 stlink-devel	
+stoken	bin:stoken
 stoken-devel	pc:stoken
+stow	bin:chkstow bin:stow
+sunpinyin	bin:genpyt bin:getwordfreq bin:idngram_merge bin:ids2ngram bin:mmseg bin:slmbuild bin:slminfo bin:slmpack bin:slmprune bin:slmseg bin:slmthread bin:sunpinyin-dictgen bin:tslmendian bin:tslminfo
+sunxi-tools	bin:bin2fex bin:fex2bin bin:phoenix_info bin:sunxi-bootinfo bin:sunxi-fel bin:sunxi-fexc bin:sunxi-nand-image-builder bin:sunxi-nand-part bin:sunxi-pio
 supercollider-devel	
 superlu-devel	pc:superlu
 surgescript-devel	pc:surgescript pc:surgescript-static
+svt-av1	bin:SvtAv1EncApp
 swiften-devel	bin:swiften-config
 switchboard-devel	pc:switchboard-2.0
+sx	bin:sx
 sydbox-devel	
+syncthingtray-dolphin	
+syncthingtray-plasma	
 synfigstudio-devel	
+syntax-highlighting	bin:kate-syntax-highlighter
 syntax-highlighting-devel	
+sysbench	bin:sysbench
+sysfsutils	bin:dlist_test bin:get_device bin:get_driver bin:get_module bin:systool
+syslinux	bin:extlinux bin:gethostip bin:isohybrid bin:isohybrid.pl bin:lss16toppm bin:md5pass bin:memdiskfind bin:mkdiskimage bin:ppmtolss16 bin:pxelinux-options bin:sha1pass bin:syslinux bin:syslinux2ansi
+sysprof	bin:sysprof
+sysprof-cli	bin:sysprof-agent bin:sysprof-cli
 sysprof-devel	pc:sysprof-6 pc:sysprof-capture-4
+sysstat	bin:cifsiostat bin:iostat bin:isag bin:mpstat bin:pidstat bin:sadf bin:sar bin:tapestat
 systemtap-devel	
 t1lib-devel	
+t1utils	bin:t1ascii bin:t1asm bin:t1binary bin:t1disasm bin:t1mac bin:t1unmac
 tacacs-devel	
+taglib	
 tbb-devel	pc:tbb
+tc-play	bin:tcplay
+tcc	bin:tcc
 tcl-devel	pc:tcl
+tcpflow	bin:tcpflow
+tcpreplay	bin:tcpbridge bin:tcpcapinfo bin:tcpliveplay bin:tcpprep bin:tcpreplay bin:tcpreplay-edit bin:tcprewrite
+teckit	bin:sfconv bin:teckit_compile bin:txtconv
 telepathy-farstream-devel	pc:telepathy-farstream
 telepathy-glib-devel	pc:telepathy-glib
 telepathy-logger-devel	pc:telepathy-logger-0.2
+telepathy-mission-control	bin:mc-tool bin:mc-wait-for-name
 telepathy-mission-control-devel	pc:mission-control-plugins
 termbox-devel	
+tesseract	bin:tesseract bin:tesseract-client bin:tesseract-server
+texlive-bin	
+tftp-hpa	bin:in.tftpd bin:tftp-hpa
+thin-provisioning-tools	bin:cache_check bin:cache_dump bin:cache_metadata_size bin:cache_repair bin:cache_restore bin:cache_writeback bin:era_check bin:era_dump bin:era_invalidate bin:era_restore bin:pdata_tools bin:thin_check bin:thin_delta bin:thin_dump bin:thin_ls bin:thin_metadata_pack bin:thin_metadata_size bin:thin_metadata_unpack bin:thin_repair bin:thin_restore bin:thin_rmap bin:thin_trim
 thrift-devel	pc:thrift pc:thrift-nb pc:thrift-z
+thttpd	bin:makeweb bin:syslogtocern bin:thttpd bin:thttpd-htpasswd
+thunar-volman	bin:thunar-volman bin:thunar-volman-settings
+thunderbird	bin:thunderbird
 tiff-devel	pc:libtiff-4
+tilda	bin:tilda
+timidity	bin:timidity
 tinyclipboard-devel	
 tinyxml-devel	pc:tinyxml
 tinyxml2-devel	pc:tinyxml2
+tllist	pc:tllist
 tlsh-devel	
 tokyocabinet-devel	pc:tokyocabinet
 tolua-devel	
@@ -1447,41 +2333,110 @@ toluapp-devel
 tomlplusplus-devel	pc:tomlplusplus
 totem-pl-parser-devel	pc:totem-plparser pc:totem-plparser-mini
 tpm2-totp-devel	pc:tpm2-totp
+trace-cmd	bin:trace-cmd
+tre	bin:agrep
 tre-devel	pc:tre
+tree-sitter	
+tree-sitter-bash	
+tree-sitter-c	
+tree-sitter-cpp	
+tree-sitter-css	
 tree-sitter-devel	pc:tree-sitter
+tree-sitter-go	
+tree-sitter-html	
+tree-sitter-javascript	
+tree-sitter-json	
+tree-sitter-lua	
+tree-sitter-markdown	
+tree-sitter-python	
+tree-sitter-query	
+tree-sitter-rust	
+tree-sitter-toml	
+tree-sitter-typescript	
+tree-sitter-vimdoc	
+tree-sitter-yaml	
 trousers-devel	
+ts	bin:ts
+tslib	
 tslib-devel	pc:tslib
 twaindsm-devel	
 twolame-devel	pc:twolame
+txt2man	bin:bookman bin:src2man bin:txt2man
+tzdata	
+uchardet	bin:uchardet
 uchardet-devel	pc:uchardet
+ucl	
 ucommon-devel	bin:commoncpp-config bin:ucommon-config pc:commoncpp pc:ucommon
+ucpp	bin:ucpp
 ucspi-ssl-devel	
+udftools	bin:cdrwtool bin:mkfs.udf bin:mkudffs bin:pktcdvd-check bin:pktsetup bin:udfinfo bin:udflabel bin:wrudf
 udis86-devel	
+udns	bin:dnsget bin:ex-rdns bin:rblcheck
 udns-devel	
 uhttpmock-devel	pc:libuhttpmock-1.0
+uid_wrapper	pc:uid_wrapper
+ukify	bin:ukify
+umockdev	bin:umockdev-record bin:umockdev-run bin:umockdev-wrapper
 umockdev-devel	
 unbound-devel	pc:libunbound
 unibilium-devel	pc:unibilium
 unicorn-devel	pc:unicorn
 union-devel	
+unittest-cpp	pc:UnitTest++
+unixodbc	bin:dltest bin:isql bin:iusql bin:odbc_config bin:odbcinst bin:slencheck
 unixodbc-devel	pc:odbc pc:odbccr pc:odbcinst
+unpaper	bin:unpaper
+unshield	bin:unshield
+unzip	bin:funzip bin:unzip bin:unzipsfx bin:zipgrep bin:zipinfo
+usbmuxd	bin:usbmuxd
+usbredir	bin:usbredirect
 usbredir-devel	pc:libusbredirhost pc:libusbredirparser-0.5
+usbrelay	bin:usbrelay
+usrsctp	pc:usrsctp
+util-linux	bin:addpart bin:agetty bin:bits bin:blkdiscard bin:blkid bin:blkpr bin:blkzone bin:blockdev bin:cal bin:cfdisk bin:chcpu bin:chfn bin:chmem bin:choom bin:chrt bin:chsh bin:col bin:colcrt bin:colrm bin:column bin:coresched bin:ctrlaltdel bin:delpart bin:dmesg bin:eject bin:enosys bin:exch bin:fadvise bin:fallocate bin:fdisk bin:fincore bin:findfs bin:findmnt bin:flock bin:fsck bin:fsck.cramfs bin:fsck.minix bin:fsfreeze bin:fstrim bin:getopt bin:hardlink bin:hexdump bin:hwclock bin:i386 bin:ionice bin:ipcmk bin:ipcrm bin:ipcs bin:irqtop bin:isosize bin:kill bin:last bin:lastb bin:lastlog2 bin:ldattach bin:linux32 bin:linux64 bin:login bin:look bin:losetup bin:lsblk bin:lsclocks bin:lscpu bin:lsfd bin:lsipc bin:lsirq bin:lslocks bin:lslogins bin:lsmem bin:lsns bin:mcookie bin:mesg bin:mkfs bin:mkfs.bfs bin:mkfs.cramfs bin:mkfs.minix bin:mkswap bin:more bin:mount bin:mountpoint bin:namei bin:newgrp bin:nologin bin:nsenter bin:partx bin:pipesz bin:pivot_root bin:prlimit bin:readprofile bin:rename bin:renice bin:resizepart bin:rev bin:rfkill bin:rtcwake bin:runuser bin:script bin:scriptlive bin:scriptreplay bin:setarch bin:setpgid bin:setpriv bin:setsid bin:setterm bin:sfdisk bin:su bin:sulogin bin:swaplabel bin:swapoff bin:swapon bin:switch_root bin:taskset bin:uclampset bin:ul bin:umount bin:uname26 bin:unshare bin:util-linux-logger bin:utmpdump bin:uuidd bin:uuidgen bin:uuidparse bin:vigr bin:vipw bin:waitpid bin:wall bin:wdctl bin:whereis bin:wipefs bin:write bin:x86_64 bin:zramctl
+uv	bin:uv bin:uvx
+vala-doc	
 vala-panel-devel	pc:vala-panel
+valkey	bin:valkey-benchmark bin:valkey-check-aof bin:valkey-check-rdb bin:valkey-cli bin:valkey-sentinel bin:valkey-server
+vamp-plugin-sdk	bin:vamp-rdf-template-generator bin:vamp-simple-host
 vamp-plugin-sdk-devel	pc:vamp pc:vamp-hostsdk pc:vamp-sdk
+varnish	bin:varnishadm bin:varnishd bin:varnishhist bin:varnishlog bin:varnishncsa bin:varnishstat bin:varnishstat_help_gen bin:varnishtest bin:varnishtop
 vde2-devel	pc:vdehist pc:vdemgmt pc:vdeplug pc:vdesnmp
 vectorscan-devel	pc:libhs
+verilator	bin:verilator bin:verilator_bin bin:verilator_bin_dbg bin:verilator_coverage bin:verilator_coverage_bin_dbg bin:verilator_gantt bin:verilator_profcfunc pc:verilator
 vigra-devel	bin:vigra-config
+vips	bin:vips bin:vipsedit bin:vipsheader bin:vipsthumbnail
+virt-viewer	bin:remote-viewer bin:virt-viewer
+virt-what	bin:virt-what bin:virt-what-cvm
+vis	bin:vis bin:vis-clipboard bin:vis-complete bin:vis-digraph bin:vis-menu bin:vis-open
+vlna	bin:vlna
 vmaf-devel	pc:libvmaf
 volume_key-devel	
+vpnc	bin:cisco-decrypt bin:pcf2vpnc bin:vpnc bin:vpnc-disconnect
+vsftpd	bin:vsftpd
+vtable-dumper	bin:vtable-dumper
 vtk-devel	
+watchdog	bin:watchdog bin:wd_identify bin:wd_keepalive
 wavpack-devel	pc:wavpack
+wayland	
+wayland-scanner++	bin:wayland-scanner++ pc:wayland-scanner++
+wcslib	
 wcslib-devel	pc:wcslib
 webrtc-audio-processing-devel	pc:webrtc-audio-coding-1 pc:webrtc-audio-processing-1
+websocketpp	
+wget	bin:wget
+wike	bin:wike
+wildmidi	bin:wildmidi
 wine-devel	
 wireless_tools-devel	
+wireshark	bin:capinfos bin:captype bin:dumpcap bin:editcap bin:mergecap bin:mmdbresolve bin:randpkt bin:rawshark bin:reordercap bin:sharkd bin:text2pcap bin:tshark
 wkhtmltopdf-devel	
+wlopm	bin:wlopm
+wlsunset	bin:wlsunset
+woff2	bin:woff2_compress bin:woff2_decompress bin:woff2_info
 woff2-devel	pc:libwoff2common pc:libwoff2dec pc:libwoff2enc
 wt-devel	
+wv	bin:wvAbw bin:wvCleanLatex bin:wvConvert bin:wvDVI bin:wvDocBook bin:wvHtml bin:wvLatex bin:wvMime bin:wvPDF bin:wvPS bin:wvRTF bin:wvSummary bin:wvText bin:wvVersion bin:wvWare bin:wvWml
 wv-devel	pc:wv-1.0
 wvstreams-devel	pc:libuniconf pc:libwvbase pc:libwvdbus pc:libwvqt pc:libwvstreams pc:libwvtest pc:libwvutils
 wxWidgets-common-devel	bin:wxrc bin:wxrc-3.2
@@ -1490,7 +2445,11 @@ x264-devel	pc:x264
 x265-devel	pc:x265
 xapian-core-devel	bin:xapian-config pc:xapian-core
 xar-devel	
+xbindkeys	bin:xbindkeys bin:xbindkeys_show
+xbitmaps	pc:xbitmaps
+xbps	bin:xbps-alternatives bin:xbps-checkvers bin:xbps-create bin:xbps-dgraph bin:xbps-digest bin:xbps-fbulk bin:xbps-fetch bin:xbps-install bin:xbps-pkgdb bin:xbps-query bin:xbps-reconfigure bin:xbps-remove bin:xbps-rindex bin:xbps-uchroot bin:xbps-uhelper bin:xbps-uunshare
 xcb-imdkit-devel	pc:xcb-imdkit
+xcb-proto	pc:xcb-proto
 xcb-util-devel	pc:xcb-atom pc:xcb-aux pc:xcb-event pc:xcb-util
 xcb-util-errors-devel	pc:xcb-errors
 xcb-util-image-devel	pc:xcb-image
@@ -1498,29 +2457,77 @@ xcb-util-keysyms-devel	pc:xcb-keysyms
 xcb-util-renderutil-devel	pc:xcb-renderutil
 xcb-util-wm-devel	pc:xcb-ewmh pc:xcb-icccm
 xcb-util-xrm-devel	pc:xcb-xrm
+xclip	bin:xclip bin:xclip-copyfile bin:xclip-cutfile bin:xclip-pastefile
+xdelta3	bin:xdelta3
+xdg-utils	bin:xdg-desktop-icon bin:xdg-desktop-menu bin:xdg-email bin:xdg-icon-resource bin:xdg-mime bin:xdg-open bin:xdg-screensaver bin:xdg-settings
+xdo	bin:xdo
+xdot	bin:xdot
+xed	bin:xed
+xerces-c	bin:CreateDOMDocument bin:DOMCount bin:DOMPrint bin:EnumVal bin:MemParse bin:PParse bin:PSVIWriter bin:Redirect bin:SAX2Count bin:SAX2Print bin:SAXCount bin:SAXPrint bin:SCMPrint bin:SEnumVal bin:StdInParse bin:XInclude
+xf86-video-intel	
+xf86-video-qxl	
+xfce4-appfinder	bin:xfce4-appfinder bin:xfrun4
+xfce4-dev-tools	bin:xdt-autogen bin:xdt-check-abi bin:xdt-csource bin:xdt-gen-visibility bin:xfce-build bin:xfce-do-release bin:xfce-get-release-notes bin:xfce-get-translations bin:xfce-update-news
+xfce4-sensors-plugin	bin:xfce4-sensors
+xfconf	bin:xfconf-query
 xfconf-devel	pc:libxfconf-0
 xforms-devel	bin:fd2ps bin:fdesign
 xfsprogs-devel	
+xfwm4	bin:xfwm4 bin:xfwm4-settings bin:xfwm4-tweaks-settings bin:xfwm4-workspace-settings
+xinput	bin:xinput
+xmessage	bin:xmessage
 xmlrpc-c-devel	bin:xmlrpc-c-config
+xmlstarlet	bin:xml
+xmlto	bin:xmlif bin:xmlto
+xmltoman	bin:xmlmantohtml bin:xmltoman
+xmp	bin:xmp
+xonotic	bin:blind_id bin:xonotic-dedicated bin:xonotic-glx bin:xonotic-sdl
+xorg-util-macros	pc:xorg-macros
+xorgproto	pc:bigreqsproto pc:compositeproto pc:damageproto pc:dmxproto pc:dpmsproto pc:dri2proto pc:dri3proto pc:evieproto pc:fixesproto pc:fontcacheproto pc:fontsproto pc:glproto pc:inputproto pc:kbproto pc:lg3dproto pc:presentproto pc:printproto pc:randrproto pc:recordproto pc:renderproto pc:resourceproto pc:scrnsaverproto pc:trapproto pc:videoproto pc:xcalibrateproto pc:xcmiscproto pc:xextproto pc:xf86bigfontproto pc:xf86dgaproto pc:xf86driproto pc:xf86miscproto pc:xf86rushproto pc:xf86vidmodeproto pc:xineramaproto pc:xproto pc:xproxymngproto pc:xwaylandproto
+xprop	bin:xprop
+xrandr	bin:xkeystone bin:xrandr
+xreader	bin:xreader bin:xreader-previewer
+xsel	bin:xsel
+xsimd	pc:xsimd
+xvfb-run	bin:xvfb-run
 xvidcore-devel	
+xxHash	bin:xxh128sum bin:xxh32sum bin:xxh64sum bin:xxhsum
 xxHash-devel	pc:libxxhash
+xz	bin:lzcat bin:lzcmp bin:lzdiff bin:lzegrep bin:lzfgrep bin:lzgrep bin:lzless bin:lzma bin:lzmadec bin:lzmainfo bin:lzmore bin:unlzma bin:unxz bin:xz bin:xzcat bin:xzcmp bin:xzdec bin:xzdiff bin:xzegrep bin:xzfgrep bin:xzgrep bin:xzless bin:xzmore
+yajl	bin:json_reformat bin:json_verify
 yajl-devel	pc:yajl
 yambar-devel	
 yaml-cpp-devel	pc:yaml-cpp
+yank	bin:yank
 yascreen-devel	pc:yascreen
+yasm	bin:vsyasm bin:yasm bin:ytasm
 yelp-devel	
+yelp-tools	bin:yelp-build bin:yelp-check bin:yelp-new
+yggdrasil	bin:yggdrasil
+ykclient	bin:ykclient
 ykclient-devel	
+ykneomgr	bin:ykneomgr
+ykpers	bin:ykchalresp bin:ykinfo bin:ykpersonalize
 ytnef-devel	pc:libytnef
+yubico-piv-tool	bin:yubico-piv-tool
 yyjson-devel	pc:yyjson
 z3-devel	pc:z3
 z80ex-devel	
+zbar	bin:zbarcam bin:zbarcam-gtk bin:zbarimg
+zbar-qt	bin:zbarcam-qt
 zeek-devel	bin:zeek-config
+zim	bin:zim
 zimg-devel	pc:zimg
+zinnia	bin:zinnia bin:zinnia_convert bin:zinnia_learn
 zint-devel	
+zip	bin:zip bin:zipcloak bin:zipnote bin:zipsplit
 zita-alsa-pcmi-devel	
 zita-convolver-devel	
 zita-resampler-devel	
 zix-devel	pc:zix-0
 zlib-devel	pc:zlib
+zopfli	bin:zopfli bin:zopflipng
 zopfli-devel	
+zstd	bin:pzstd bin:unzstd bin:zstd bin:zstdcat bin:zstdgrep bin:zstdless bin:zstdmt
 zxcvbn-c-devel	bin:zxcvbn-dictgen
+zziplib	

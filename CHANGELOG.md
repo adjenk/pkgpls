@@ -109,8 +109,12 @@ Void answers 100 and Wolfi 93.
   `go`, `npm`, `protoc`). Each name was checked against the distro's own repository.
 - Void's index declares pkg-config modules only for some packages. The map builder now reads the
   list of files at the start of the other development packages: of the 1963 modules that Debian,
-  Ubuntu, Fedora, Tumbleweed, Arch and Alpine all have, Void went from 1203 to 1816. Among the new
-  ones are `libcrypto`, `jansson`, `libssh2`, `fmt` and `gtest`.
+  Ubuntu, Fedora, Tumbleweed, Arch and Alpine all have, Void went from 1203 to 1907. Among the new
+  ones are `libcrypto`, `jansson`, `libssh2`, `fmt` and `gtest`, and what has no development
+  package of its own: `nlohmann_json`, `pybind11`, `rapidjson`, `asio`, the X11 protocol headers.
+- Void's programs: from 48 to 17148. The index declares most of them, which the map builder did
+  not read; the rest come from the lists of files. Of the 8491 programs that Debian, Fedora,
+  Tumbleweed, Arch and Alpine all have, Void now has an answer for 7347.
 - The agent hook no longer offers to install on this machine what was missing inside `bwrap`,
   `chroot`, `systemd-nspawn`, `unshare`, `proot`, `flatpak-builder`, `pbuilder` or `sbuild`. As
   with Docker, it asks for the distro of that system.

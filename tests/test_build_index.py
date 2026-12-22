@@ -413,11 +413,15 @@ def test_shipped_arm64_ports_are_small_and_sound(path):
 def test_void_packages_whose_modules_are_only_in_their_files(monkeypatch, tmp_path):
     fields = {"architecture": "x86_64", "installed_size": 1}
     plist = {
-        "jansson": {"pkgver": "jansson-2_1", **fields},
+        "jansson": {"pkgver": "jansson-2_1", "provides": ["cmd:jansson-dump-2_1"], **fields},
         "jansson-devel": {"pkgver": "jansson-devel-2_1", **fields},
         "gtk-devel": {"pkgver": "gtk-devel-1_1", "provides": ["pc:gtk-1_1"], **fields},
         "old-devel": {"pkgver": "old-devel-1_1", **fields, "installed_size": 0},
         "apr-devel": {"pkgver": "apr-devel-1_1", **fields},
+        # No -devel package, and named like one that has a module in other distros
+        "RapidJSON": {"pkgver": "RapidJSON-1_1", "provides": ["cmd:rj-1_1"], **fields},
+        "a-game": {"pkgver": "a-game-1_1", **fields},
+        "huge-devel": {"pkgver": "huge-devel-1_1", **fields},
     }
     paths = ["/usr/lib/pkgconfig/jansson.pc", "/usr/bin/jansson-config", "/usr/include/jansson.h"]
     files = {"files": [{"file": path} for path in paths[:2]], "links": [{"file": paths[2]}]}
@@ -428,6 +432,8 @@ def test_void_packages_whose_modules_are_only_in_their_files(monkeypatch, tmp_pa
         if refusals:  # Void's server allows few requests at a time
             refusals.pop()
             raise urllib.error.HTTPError(url, 429, "", {"Retry-After": "7"}, None)
+        if "huge" in url:  # its list of files does not fit in what is read
+            return gzip.compress(b"")
         asked.append(url)
         return package
 
@@ -441,15 +447,18 @@ def test_void_packages_whose_modules_are_only_in_their_files(monkeypatch, tmp_pa
         lambda _, input, **__: SimpleNamespace(stdout=gzip.decompress(input)),
     )
     known = tmp_path / "void_files.txt"
-    known.write_text("apr-devel\tbin:apr-1-config pc:apr-1\n")
+    known.write_text("RapidJSON\tpc:RapidJSON\napr-devel\tbin:apr-1-config pc:apr-1\n")
     expected = {
         ("pc:jansson", "jansson-devel"),
         ("bin:jansson-config", "jansson-devel"),
         ("pc:apr-1", "apr-devel"),
         ("bin:apr-1-config", "apr-devel"),
+        ("pc:RapidJSON", "RapidJSON"),
     }
     for _ in range(2):  # the second time nothing is asked
         index = tgz({"index.plist": plistlib.dumps(plist).decode()})
         assert set(bi.read_xbps_files(index, "https://void/current", known)) == expected
+    index = tgz({"index.plist": plistlib.dumps(plist).decode()})
+    assert ("bin:jansson-dump", "jansson") in set(bi.parse_xbps(index))
     assert asked == ["https://void/current/jansson-devel-2_1.x86_64.xbps"]
     assert 7 in waits
