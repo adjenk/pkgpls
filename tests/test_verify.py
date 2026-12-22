@@ -257,6 +257,25 @@ def test_dnf4_reads_the_repository_file(tmp_path):
     }
 
 
+def test_amazons_supplementary_repository_is_official(tmp_path):
+    name = "/etc/yum.repos.d/amazonlinux-spal.repo"
+    repo = tmp_path / name[1:]
+    repo.parent.mkdir(parents=True)
+    repo.write_text(
+        "[amazonlinux-spal]\nenabled=1\ngpgcheck=1\n"
+        "gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-amazonlinux-spal\n"
+    )
+    check = fake(
+        {
+            ("dnf", "--version"): "4.14.0\n",
+            ("dnf", "-q", "repoquery"): "portaudio-devel amazonlinux-spal 19-39.3.spal2023\n",
+            ("dnf", "-q", "repoinfo"): f"Repo-id : amazonlinux-spal\nRepo-filename : {name}\n",
+        },
+        "dnf",
+    )
+    assert verdicts(check(["portaudio-devel"], tmp_path)) == {"portaudio-devel": "official"}
+
+
 APK_POLICY = """\
 fuse policy:
   2.9.9-r7:

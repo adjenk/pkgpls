@@ -80,6 +80,10 @@ def test_packages_from_repositories_that_are_not_enabled():
     assert nine.install_command(["b@EPEL"], unattended=True) == (
         "dnf install -y epel-release && dnf install -y --enablerepo=crb b"
     )
+    amazon = Distro("amazonlinux:2023", {})
+    assert amazon.install_command(["b@SPAL", "a"], unattended=True) == (
+        "dnf install -y spal-release && dnf install -y a b"
+    )
 
 
 def test_no_version_means_newest_release_compared_numerically():

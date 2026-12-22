@@ -110,6 +110,13 @@ Void answers 100 and Wolfi 93.
 - On Void, the development packages for augeas, Avahi's `dns_sd.h`, libgpg-error, czmq, libedit,
   libmagic and libseccomp. On Wolfi, FreeTDS and udunits2.
 
+Amazon Linux 2023 now includes SPAL, Amazon's supplementary repository of packages built from EPEL,
+with half as many pkg-config modules again (1405 to 2112): FFmpeg, PortAudio, Tesseract, HDF5,
+libvips, libgphoto2 and others. They are marked `(SPAL)`, the install command adds the repository
+first (`dnf install -y spal-release && dnf install -y portaudio-devel`), and `pkgpls verify` knows
+its key. With the headers from that command, pyaudio and h5py build on Amazon Linux. FreeTDS,
+udunits2 and `ruby`, from the main repository, have an answer too.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

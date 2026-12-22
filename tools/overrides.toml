@@ -86,10 +86,13 @@
 "pc:snappy" = "snappy-dev"
 
 [amazonlinux.fallback]
+# /usr/bin/ruby is a link that alternatives makes; this is the one dnf picks for "ruby"
+"bin:ruby" = "ruby3.2"
 "gdbm.h" = "gdbm-devel"
 "ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "boost-devel"
+"pc:hdf5" = "hdf5-devel@SPAL"
 "pc:ldap" = "openldap-devel"
 "pc:libc" = "glibc-devel"
 "pc:linux" = "kernel-headers"

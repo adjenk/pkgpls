@@ -260,6 +260,8 @@ class Distro:
         repositories = {package.partition("@")[2] for package in packages} - {""}
         if not repositories:
             return " ".join([*command, *names])
+        if "SPAL" in repositories:  # Amazon Linux: the package adds the repository, enabled
+            return " ".join([*command, "spal-release", "&&", *command, *names])
         # EPEL packages expect this one to be enabled too. It was renamed after RHEL 8.
         builder = "powertools" if self.id == "rhel:8" else "crb"
         steps = [[*command, f"--enablerepo={builder}", *names]]

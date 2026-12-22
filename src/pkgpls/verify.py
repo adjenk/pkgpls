@@ -252,7 +252,7 @@ def _lines(path: Path) -> list[str]:
 
 _RPM_KEYS = re.compile(
     r"/(etc|usr/share)/pki/rpm-gpg/RPM-GPG-KEY-"
-    r"(fedora|redhat|almalinux|rocky|centos|amazon-linux|epel|oraclelinux|oracle)",
+    r"(fedora|redhat|almalinux|rocky|centos|amazon-?linux|epel|oraclelinux|oracle)",
     re.IGNORECASE,
 )
 _TRUE = {"1", "yes", "true", "on"}

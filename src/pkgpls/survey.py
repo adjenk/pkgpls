@@ -503,6 +503,7 @@ _FREETDS = {
     "ubuntu": "freetds-dev",
     "fedora": "freetds-devel",
     "rhel": "freetds-devel@EPEL",
+    "amazonlinux": "freetds-devel",
     "opensuse": "freetds-devel",
     "tumbleweed": "freetds-devel",
     "alpine": "freetds-dev",
@@ -568,6 +569,7 @@ _DEVELOPMENT = {
     "udunits2": {
         "fedora": "udunits2-devel",
         "rhel": "udunits2-devel@EPEL",
+        "amazonlinux": "udunits2-devel",
         "opensuse": "udunits2-devel",
         "tumbleweed": "udunits2-devel",
         "alpine": "udunits-dev",

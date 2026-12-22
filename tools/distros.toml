@@ -147,6 +147,9 @@ format = "rpm"
 urls = [
   "https://cdn.amazonlinux.com/al2023/core/mirrors/latest/x86_64/mirror.list",
 ]
+[distro.extra]
+# Supplementary Packages for Amazon Linux, Amazon's own builds of EPEL packages
+SPAL = ["https://cdn.amazonlinux.com/al2023/spal/mirrors/latest/x86_64/mirror.list"]
 
 [[distro]]
 id = "opensuse:15.6"

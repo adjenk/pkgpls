@@ -537,7 +537,8 @@ Files and directories can be mixed: virtualenvs, `node_modules`, unpacked releas
 | Arch, Void (glibc), Wolfi and Chainguard | rolling |
 
 Linux Mint, Pop!\_OS, Manjaro and other derivatives are recognised by the base they declare. On the
-RHEL family, packages that are only in CRB or EPEL are marked as such. The kernel version does not
+RHEL family, packages that are only in CRB or EPEL are marked as such, and on Amazon Linux those in
+SPAL, Amazon's supplementary repository. The kernel version does not
 matter, because these libraries do not depend on it.
 
 Yours is missing? [It is often a few lines](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/CONTRIBUTING.md#a-distro-is-missing).
