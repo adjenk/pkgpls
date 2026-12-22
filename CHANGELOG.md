@@ -38,6 +38,8 @@ had no answer for; with these fixes all three get past it: gphoto2 and pcsclite 
 cmake, git, Boost and zlib before it stops on a C++ error of its own. The rest
 are the packages' own: libxslt does not build with today's Node, imagemagick-native wants the
 ImageMagick 6 that Debian 13 no longer has, and taglib3 is too old for Fedora's CMake 4.
+On Alpine 3.25 pkgpls names the right package for every one of them; Jev found nothing more
+for it there (sd-notify links `-lsystemd` by hand, where Alpine has elogind's libsystemd.pc).
 
 - `winscard.h` without its `PCSC/` directory (pcsclite), as a build that has pcsc-lite's `-I`
   includes it, names pcsc-lite's development package.
