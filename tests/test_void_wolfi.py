@@ -1,0 +1,32 @@
+"""Void and Wolfi, whose indexes do not say which package has a program under its plain name."""
+
+from __future__ import annotations
+
+import pytest
+
+from pkgpls.distro import find_distro
+from pkgpls.survey import provider
+
+
+@pytest.mark.parametrize(
+    ("release", "name", "package"),
+    [
+        ("void", "bin:pkg-config", "pkgconf"),
+        ("void", "bin:clang", "clang"),
+        ("void", "bin:rustc", "rust"),
+        ("void", "bin:gfortran", "gcc-fortran"),
+        ("void", "bin:pg_config", "postgresql-libs-devel"),
+        ("void", "bin:Magick++-config", "libmagick-devel"),
+        ("void", "augeas.pc", "augeas-devel"),
+        ("void", "dns_sd.h", "avahi-compat-libs-devel"),
+        ("void", "libmagic.pc", "file-devel"),
+        ("wolfi", "bin:pkg-config", "pkgconf"),
+        ("wolfi", "bin:clang", "clang"),
+        ("wolfi", "bin:go", "go"),
+        ("wolfi", "bin:protoc", "protoc"),
+        ("wolfi", "sybfront.h", "freetds-dev"),
+        ("wolfi", "-ludunits2", "udunits-dev"),
+    ],
+)
+def test_names_checked_in_the_distros_repository(release: str, name: str, package: str) -> None:
+    assert provider(name, find_distro(release)) == package

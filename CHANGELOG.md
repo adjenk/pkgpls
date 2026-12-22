@@ -99,6 +99,17 @@ to a missing package that pkgpls had no answer for; with these fixes all five ge
   one terminal library, and had been told to install all of them; mkmf's checks for Solaris's
   `-lnsl` and `-lsocket`, which every extension runs (openssl), no longer name `libnsl2-devel`.
 
+The logs of all those failed builds, 222 of them, read again for 14 releases: of the 105 names that
+at least two releases have, the larger distros answered 102 to 105, but Void and Wolfi only 89. Now
+Void answers 100 and Wolfi 93.
+
+- Void's index lists no programs, and Wolfi's versioned packages (`clang-23`, `go-1.27`) do not
+  list theirs under the plain name. 24 more programs have an answer on Void (`pkg-config`, `clang`,
+  `cargo`, `go`, `meson`, `m4`, `pg_config` and others), and 5 on Wolfi (`pkg-config`, `clang`,
+  `go`, `npm`, `protoc`). Each name was checked against the distro's own repository.
+- On Void, the development packages for augeas, Avahi's `dns_sd.h`, libgpg-error, czmq, libedit,
+  libmagic and libseccomp. On Wolfi, FreeTDS and udunits2.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

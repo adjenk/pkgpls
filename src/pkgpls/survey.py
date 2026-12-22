@@ -506,6 +506,7 @@ _FREETDS = {
     "opensuse": "freetds-devel",
     "tumbleweed": "freetds-devel",
     "alpine": "freetds-dev",
+    "wolfi": "freetds-dev",
     "arch": "freetds",
     "void": "freetds-devel",
 }
@@ -570,6 +571,7 @@ _DEVELOPMENT = {
         "opensuse": "udunits2-devel",
         "tumbleweed": "udunits2-devel",
         "alpine": "udunits-dev",
+        "wolfi": "udunits-dev",
     },
     # Spec files that Fedora's gcc flags name (-specs=/usr/lib/rpm/redhat/redhat-hardened-cc1)
     "redhat-hardened-cc1": _REDHAT_RPM_CONFIG,
