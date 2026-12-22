@@ -93,6 +93,9 @@ to a missing package that pkgpls had no answer for; with these fixes all five ge
 - `-lgdbm`, which has no pkg-config module, names the package with `gdbm.h`. A library with no
   other answer gets the package of the header with its name.
 - FreeTDS's `sybfront.h` (tiny_tds).
+- Less to install for what a build only tried: readline-ext takes GNU readline or libedit, and
+  one terminal library, and had been told to install all of them; mkmf's checks for Solaris's
+  `-lnsl` and `-lsocket`, which every extension runs (openssl), no longer name `libnsl2-devel`.
 
 ## 0.5.7 (2026-12-21)
 

@@ -337,6 +337,8 @@ _PROGRAM_PROBE = re.compile(
 )
 _CONFIG_PROBE = re.compile(rf"checking for ({_CONFIG})\.\.\. no")
 # Ruby's mkmf writes the function with brackets, or no function: checking for -lmysqlclient... no
+# Solaris keeps sockets and t_open() in libraries of their own; glibc and musl have them in libc
+_SOLARIS = frozenset({"nsl", "socket"})
 _LIBRARY_PROBE = re.compile(
     r"checking for (?:\w+(?:\(\))? in )?-l([\w+-]+(?:\.[\w+-]+)*?)\.\.\. no"
 )
@@ -423,7 +425,11 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
         modules = [f"{match[1]}.pc" for match in _PKG_CONFIG_PROBE.finditer(text)]
         # mkmf says the same when there is no pkg-config program at all (Debian's ruby-dev)
         found += modules + ["bin:pkg-config"] * bool(modules)
-        found += [f"-l{match[1]}" for match in _LIBRARY_PROBE.finditer(text)]
+        found += [
+            f"-l{match[1]}"
+            for match in _LIBRARY_PROBE.finditer(text)
+            if match[1] not in _SOLARIS  # what mkmf and configure look for on every system
+        ]
         found += [match[1] for match in _CONFIG_PROBE.finditer(text)]
         found += [f"bin:{match[1]}" for match in _PROGRAM_PROBE.finditer(text)]
     if "bin:clang" in found:  # libclang's own headers, which come with clang
@@ -599,6 +605,9 @@ _DEVELOPMENT = {
 # conflict (mysql-devel and mariadb-connector-c-devel on Fedora).
 _EITHER = (
     frozenset({"mysqlclient.pc", "mariadb.pc", "libmariadb.pc", "mysql_config", "mariadb_config"}),
+    # readline-ext takes GNU readline or libedit, and one of the terminal libraries
+    frozenset({"readline/readline.h", "editline/readline.h"}),
+    frozenset({"-lncurses", "-ltinfo", "-ltermcap", "-lcurses"}),
 )
 
 

@@ -5,12 +5,13 @@ from __future__ import annotations
 import pytest
 
 from pkgpls.distro import find_distro
-from pkgpls.survey import names_in, provider
+from pkgpls.survey import names_in, one_of_each, provider
 
 
 def packages(log: str, release: str) -> set[str | None]:
+    """What the CLI installs: one of each set of alternatives, as pkgpls find does."""
     distro = find_distro(release)
-    return {provider(name, distro) for name in names_in(log)}
+    return {provider(name, distro) for name in one_of_each(names_in(log), distro)}
 
 
 def test_ruby_gnome_gems_name_the_module() -> None:
@@ -41,3 +42,23 @@ def test_freetds_sybfront() -> None:
     # tiny_tds
     assert provider("sybfront.h", find_distro("fedora:45")) == "freetds-devel"
     assert provider("sybfront.h", find_distro("debian:13")) == "freetds-dev"
+
+
+def test_readline_or_libedit_not_both() -> None:
+    # readline-ext: it takes either, and any one terminal library
+    log = (
+        "checking for tgetnum() in -lncurses... no\nchecking for tgetnum() in -ltermcap... no\n"
+        "checking for tgetnum() in -lcurses... no\nchecking for readline/readline.h... no\n"
+        "checking for editline/readline.h... no\n*** extconf.rb failed ***"
+    )
+    assert packages(log, "fedora:45") == {"ncurses-devel", "readline-devel"}
+    assert packages(log, "debian:13") == {"libncurses-dev", "libreadline-dev"}
+
+
+def test_solaris_socket_libraries_are_not_missing() -> None:
+    # openssl and every mkmf extension: "checking for t_open() in -lnsl... no"
+    log = (
+        "checking for t_open() in -lnsl... no\nchecking for socket() in -lsocket... no\n"
+        "checking for openssl/ssl.h... no\n*** extconf.rb failed ***"
+    )
+    assert packages(log, "fedora:45") == {"openssl-devel"}
