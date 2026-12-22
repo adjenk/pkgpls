@@ -590,6 +590,8 @@ _DEVELOPMENT = {
         }
         for part, library in (("rados", "librados"), ("rbd", "librbd"), ("cephfs", "libcephfs"))
     },
+    # psycopg2: on openSUSE pg_config is not with libpq's headers, but this requires them
+    "pg_config": {"opensuse": "postgresql-server-devel", "tumbleweed": "postgresql-server-devel"},
     # R's units: "libudunits2.so was not found"; elsewhere only the runtime library is indexed
     "udunits2": {
         "fedora": "udunits2-devel",

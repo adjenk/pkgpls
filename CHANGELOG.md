@@ -130,6 +130,10 @@ a header that the installed TagLib lacks (pytaglib).
   3.4.1 was found`. For pillow-heif's `requires libheif >= 1.23.4` it no longer
   says to install the package that is already there.
 
+@adjenk ran the same script on openSUSE Tumbleweed (#26), where 13 of the default 15 packages build,
+and found that `pg_config` is not in `postgresql-devel` there: psycopg2 now gets
+`postgresql-server-devel`, which has it and requires the headers.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most
