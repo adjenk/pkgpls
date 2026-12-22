@@ -1,0 +1,30 @@
+# Like overrides.toml, for data/modules: what a release's list of files does not say.
+# test_modules.py checks that every package here is one the release has.
+
+[arch]
+"python:tkinter" = "tk" # the module comes with python, which only recommends Tk
+
+# Alpine, Wolfi and Void publish no list of files
+[alpine]
+"python:tkinter" = "python3-tkinter"
+"typelib:Gtk-3.0" = "gtk+3.0"
+"typelib:Gtk-4.0" = "gtk4.0"
+"typelib:Adw-1" = "libadwaita"
+"typelib:WebKit2-4.1" = "webkit2gtk-4.1"
+
+[void]
+"python:tkinter" = "python3-tkinter"
+"python:gi" = "python3-gobject"
+"python:dbus" = "python3-dbus"
+"typelib:Gtk-3.0" = "gtk+3"
+"typelib:Gtk-4.0" = "gtk4"
+"typelib:Adw-1" = "libadwaita"
+
+# Built for one MPI each, in its own directory: mpifort of the default one finds its own
+[debian]
+"fortran:mpi.mod" = "mpi-default-dev"
+"fortran:mpi_f08.mod" = "mpi-default-dev"
+
+[ubuntu]
+"fortran:mpi.mod" = "mpi-default-dev"
+"fortran:mpi_f08.mod" = "mpi-default-dev"

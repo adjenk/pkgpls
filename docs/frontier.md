@@ -1,0 +1,100 @@
+# Where pkgpls can go
+
+What was measured, what works, what does not, and what to try next. Numbers are from December 2026
+and say how they were made; [architecture.md](architecture.md) says how the parts fit today.
+
+## Why this problem is worth it
+
+Making a machine able to run a project is where coding agents fail most. In
+[Multi-Docker-Eval](https://aclanthology.org/2026.findings-acl.889.pdf) the best model gets at most
+37.7% of repositories right; failures in building the image are the largest group (36% on average),
+and the authors name system libraries and compiler toolchains as the reason C, C++, Java and Rust
+do worst. In [DeployBench](https://arxiv.org/abs/2606.05238), where agents set up research code on
+a bare Linux machine, pass rates go from 7.8% to 51.0%. pkgpls has not been run on either yet, nor
+on [SetupBench](https://github.com/microsoft/SetupBench); that is the first item of the plan below.
+
+## Coverage: one failure of everything
+
+`tools/blind_spots.py` holds one typical failure for each language, build system, runtime and
+virtualisation tool. They were written by hand in the words of each tool, so the count shows
+**where** pkgpls is blind, not how often users are. On the first 109, pkgpls went from 54 right to
+92 as this page was written, and none of its answers is wrong. What was missing was mostly not intelligence but data the
+distributions already publish: Perl, PHP, LaTeX, GObject, GStreamer, Fortran and Erlang modules.
+
+Still blind, with what each would need:
+
+| Failure | What it takes |
+|---|---|
+| Fonts, locales, codecs by MIME type | Fedora declares `font(...)` and codecs; Debian does not |
+| OpenCL, Vulkan, VA-API without a driver | reading the GPU of the machine (`/sys/bus/pci`), then the driver's package |
+| Kernel headers | the running kernel's version is part of the package name |
+| A service that is not running (D-Bus, libvirt) | a map from D-Bus names and sockets to packages |
+| Another program's data file (OVMF firmware) | asking `apt-file` or `dnf provides` on this machine |
+| 32-bit and Wine | the i386 indexes, and enabling the architecture first |
+| A Windows DLL under Wine | Fedora and openSUSE declare `mingw64(name.dll)`; Microsoft's own are not theirs to ship |
+
+## System One models: what they are good for here
+
+A System One model answers a typed question (one of these options, yes or no, a score) in one pass,
+with a probability. It writes no text, so it cannot invent a package. One rule for all uses: **the
+model chooses, sorts or stays silent; the answer comes from the index.**
+
+Measured, on this project's data. Jev runs at TypeSafe; Tev1 and d1-omni ran under Ollama on an
+old four-core desktop with no GPU, busy with other work, so read their times as an upper bound.
+
+| Job | Jev 1.14 | Tev1 0.8B | d1-omni 600M |
+|---|---|---|---|
+| Why did this build fail? (18 labelled logs, 4 causes) | 17 | not measured yet | 6 |
+| What kind of thing is missing? (109 messages, 6 kinds) | 100, 0.2 s | 87, 8.9 s | 72, 2.6 s |
+| Did the error happen, or was it only read? (81 firings of the hook) | silences 25 of 36 false ones and 0 of 45 real ones | not measured | not measured |
+| Which word of the message is missing, with no rules (109 messages, answers of 0.9 and up) | 34 of 40 | not measured | not measured |
+| The same, on 42 messages written afterwards | 9 of 10 | not measured | not measured |
+| Does this Python module come from the distribution or from PyPI? (499) | no use: said "distribution" to every one | not measured | not measured |
+
+What this says:
+
+- **As a reader of messages nobody wrote a rule for, it finds the gap but is not safe to quote.**
+  About one confident answer in ten was wrong. An agent takes an answer as a fact, so the reader is
+  a tool for the maintainer (`tools/blind_spots.py --mine`): it points to the log, a person writes
+  the rule and the test. The first time it ran, 29 everyday messages (Tesseract, Poppler, Graphviz,
+  ffmpeg, jq...) turned out to be read by no rule at all; 17 are now.
+- **A threshold has to be checked on new messages.** In a first version of the reader, answers of
+  0.9 and up were 31 of 31 right on the messages it was tried on, and 1 of 2 on new ones.
+- **A plain signal beats a model where there is one.** Whether a Debian package has Python metadata
+  told the two kinds of module apart; the model, told the package's name, did not.
+- **Small local models are not there yet for logs**, and are close for short questions. They matter
+  because nothing leaves the machine: a gate that works offline could be on by default.
+
+## The plan
+
+Ordered by what it could change for users against what it costs. Each one ends in a number.
+
+1. **Run an agent on SetupBench and DeployBench with and without pkgpls.** Both are public and start
+   from a bare system. Few of SetupBench's 93 tasks look as if they needed a system library
+   (pytesseract, TA-Lib, Servo, Monero...), so that part first. The only item that measures the goal.
+2. **Answer before the failure.** Read a repository's manifests (`Cargo.lock`, `package-lock.json`,
+   `requirements.txt`, `composer.json`, `cpanfile`, `DESCRIPTION`, `*.cabal`, `go.sum`) and say in
+   one call what the system needs, instead of one failed build at a time. The runs of
+   `tests/e2e/*-source.sh` already know which package needed what: they are the seed of the map.
+3. **Mine public build logs** for messages without a rule: Debian's build daemons, Fedora's Koji,
+   Alpine's and Void's builders. Jev sorts, the reader points, a person writes the rule.
+4. **Learn from what worked.** After the hook's advice, did the same command pass? Kept on the
+   user's machine, and sent by nobody but them, that is the measure of right answers in real use.
+5. **A gate that runs here.** Train or pick a small open model on the labelled firings, good enough
+   to replace the remote one. Tev1's 2,000 tokens are enough for the end of an output.
+6. **Images as an answer.** `where_runs` knows which releases can run a binary. The next step is the
+   smallest base image and the exact install line for it, for Docker, Dev Containers and Nix.
+7. **More systems, same names**: Gentoo, NixOS, Homebrew on Linux, FreeBSD's pkg, Conda. The names
+   in the middle (pkg-config modules, sonames, Perl modules) are the same there.
+8. **Watch the maps.** When the weekly refresh changes an answer that several releases agree on, a
+   model sorts it into rename, normal change or regression, and only the last needs a person.
+9. **`[external]` in `pyproject.toml`.** [PEP 725](https://peps.python.org/pep-0725/) proposes a way
+   for Python projects to declare system packages, and
+   [PEP 804](https://peps.python.org/pep-0804/), the mapping of names between distributions, was
+   deferred. pkgpls already has such a mapping, made from the indexes.
+
+## What we will not do
+
+- Let a model write a package name.
+- Install anything, or tell an agent to install from a repository the user did not choose.
+- Send an output anywhere without the user having turned it on.

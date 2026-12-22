@@ -51,17 +51,17 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Name the Linux package that provides what an error says is missing. Use it instead "
             "of guessing package names, apt-file, dnf provides or a web search, and before "
-            "writing apt-get, dnf, apk, pacman or zypper install lines. It reads loader errors "
-            "('libGL.so.1: cannot open shared object file'), compiler and linker errors "
-            "('fatal error: openssl/ssl.h', '-lz'), pkg-config, Meson, Cargo, CMake "
-            "('Could NOT find ZLIB') and configure output, and what a Python built from source "
-            "lacks. Give it the whole output or build log in one call: it reads every missing "
-            "name at once. It answers from the official "
-            "package indexes of 22 releases, with the install command for each. When the library "
-            "is installed with a version the build does not take, it says so instead. It "
-            "also takes package names the package manager does not find, such as libasound2 or "
-            "libssl-dev, and gives this release's name for the same files. For a file you have, "
-            "use scan_files or where_runs, not ldd output. Then verify_packages, once."
+            "writing apt-get, dnf, apk, pacman or zypper install lines. It reads loader, compiler "
+            "and linker errors ('libGL.so.1: cannot open shared object file', "
+            "'fatal error: openssl/ssl.h', '-lz'), pkg-config, Meson, Cargo, CMake and configure "
+            "output, and what languages load by name: Perl modules, PHP extensions, LaTeX styles, "
+            "GObject typelibs. Give it the whole output or build log in one call: it reads every "
+            "missing name at once. It answers from the official package indexes of 22 releases, "
+            "with the install command for each. When the library is installed with a version the "
+            "build does not take, it says so instead. It also takes package names the package "
+            "manager does not find, such as libasound2, and gives this release's name for the same "
+            "files. For a file you have, use scan_files or where_runs, not ldd output. Then "
+            "verify_packages, once."
         ),
         "inputSchema": {
             "type": "object",

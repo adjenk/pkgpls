@@ -1,0 +1,212 @@
+"""Rebuild src/pkgpls/needs.txt.gz: what projects of PyPI, crates.io, CPAN... need to be built.
+
+    PYTHONPATH=src python3 tools/build_needs.py
+
+Debian builds thousands of projects of each language from source, and each recipe declares the
+packages it needs. That is an answer before the first failure. The names are Debian's; for another
+distribution pkgpls looks up the package that has the same files there.
+
+A recipe also builds what is optional (Pillow with every image format), so the list can be longer
+than a build strictly needs. What is only for tests or documentation is left out.
+"""
+
+from __future__ import annotations
+
+import gzip
+import io
+import re
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping
+
+from build_index import _download, write
+from pkgpls.distro import find_distro
+from pkgpls.needs import NEEDS, normal
+from pkgpls.survey import provider
+
+RELEASE = "debian:13"
+BASE = "https://deb.debian.org/debian/dists/trixie/main"
+MINIMUM = 1000
+# Programs that a build runs and that the language's own tools do not bring
+TOOLS = {"cmake", "swig", "gfortran", "pkgconf", "bison", "flex", "nasm", "yasm", "gperf"}
+TOOLS |= {"protobuf-compiler", "autoconf", "automake", "libtool"}
+_SAME = {"pkg-config": "pkgconf"}
+# The language itself, and Debian's packages of its libraries, which pip or cargo bring
+_OWN = re.compile(
+    r"(?:lib)?python3?(?:\..*|-.*)?|.*python3?-.*|librust-.*|golang-.*|libghc-.*|ruby-.*|node-.*"
+    r"|r-.*|libnode-dev|perl-xs-dev|libperl-dev|ruby-dev|gir1\.2-.*|cython.*|pybind11-dev"
+    r"|libboost-python.*|debhelper.*|dh-.*|dpkg-dev|libc6-dev|linux-libc-dev|libgcc-.*|libstdc.*"
+    r"|autotools-dev|libpkgconf-dev"
+)
+_BINARIES = {
+    "gem": re.compile(r"ruby-(.+)"),
+    "npm": re.compile(r"node-(.+)"),
+    "cran": re.compile(r"r-(?:cran|bioc)-(.+)"),
+    "cpan": re.compile(r"lib(.+)-perl"),
+    "hackage": re.compile(r"libghc-(.+)-dev"),
+}
+_METADATA = re.compile(
+    r"usr/lib/python3(?:\.\d+)?/dist-packages/([\w.]+?)-[^/]*\.(?:egg|dist)-info(?:/.*)?"
+)
+
+
+def paragraphs(text: str) -> Iterator[dict[str, str]]:
+    for block in text.split("\n\n"):
+        fields = re.findall(r"^([\w-]+): ?(.*(?:\n[ \t].*)*)", block, re.MULTILINE)
+        if fields:
+            yield {name: value.replace("\n", " ") for name, value in fields}
+
+
+def native(declared: str, behind: Mapping[str, str], known: Mapping[str, str]) -> list[str]:
+    """The development packages and build tools of a Depends field, without the language's own."""
+    found = set()
+    for one in declared.split(","):
+        # The first of alternatives; nothing for tests, documentation or another system
+        first = one.partition("|")[0].strip()
+        match = re.match(r"[a-z0-9][a-z0-9.+-]+", first)
+        if not match or re.search(r"<!no(?:check|doc)|<cross>|\[(?!.*(?:amd64|any))[^!]", first):
+            continue
+        if re.search(r"\[[^\]]*!(?:linux|amd64)", first):
+            continue
+        name = _SAME.get(match[0], match[0])
+        name = behind.get(name, name)
+        if name in TOOLS:
+            found.add(name)
+        elif name in known and not _OWN.fullmatch(name):
+            found.add(known[name])
+    return sorted(found)
+
+
+def real(empty: Iterable[str], packages: Iterable[dict[str, str]]) -> dict[str, str]:
+    """Names that hold no files -> the package behind them: default-libmysqlclient-dev only
+    depends on libmariadb-dev, and libldap2-dev is a name that libldap-dev provides."""
+    wanted = set(empty)
+    behind: dict[str, str] = {}
+    there: dict[str, dict[str, str]] = {}
+    for package in packages:
+        own = package.get("Package", "")
+        there[own] = package
+        for provided in re.findall(
+            r"([a-z0-9][a-z0-9.+-]+)(?: \([^)]*\))?", package.get("Provides", "")
+        ):
+            if provided in wanted and provided.endswith("-dev"):
+                behind.setdefault(provided, own)
+    for name in wanted & set(there):
+        behind.pop(name, None)
+        depends = re.findall(
+            r"(?:^|, )([a-z0-9][a-z0-9.+-]+-dev)\b", there[name].get("Depends", "")
+        )
+        if len(depends) == 1:
+            behind[name] = depends[0]
+    return behind
+
+
+def python_projects(contents: Iterable[str]) -> dict[str, set[str]]:
+    """Debian package -> the PyPI projects it has, from their metadata: python3-pil is pillow."""
+    projects: dict[str, set[str]] = defaultdict(set)
+    for line in contents:
+        if "-info" in line:
+            path, _, owners = line.strip().rpartition(" ")
+            if match := _METADATA.fullmatch(path.strip()):
+                projects[owners.partition(",")[0].rpartition("/")[2]].add(match[1])
+    return projects
+
+
+def build(
+    sources: str,
+    packages: str,
+    projects: Mapping[str, set[str]],
+    behind: Mapping[str, str],
+    known: Mapping[str, str],
+) -> dict[str, str]:
+    index: dict[str, str] = {}
+    for source in paragraphs(sources):
+        if source.get("Package-List") is None and "Binary" not in source:
+            continue
+        declared = f"{source.get('Build-Depends', '')},{source.get('Build-Depends-Arch', '')}"
+        needs = native(declared, behind, known)
+        if not any(need not in TOOLS for need in needs):
+            continue
+        names = set()
+        for binary in re.split(r"[,\s]+", source.get("Binary", "")):
+            names |= {f"pypi:{normal(project)}" for project in projects.get(binary, ())}
+            for kind, pattern in _BINARIES.items():
+                if match := pattern.fullmatch(binary):
+                    names.add(f"{kind}:{normal(match[1])}")
+        for path in source.get("Go-Import-Path", "").split(","):
+            if path.strip():
+                names.add(f"go:{path.strip().lower()}")
+        for name in names:
+            # Several sources can have one project: the one that needs less has less of its own
+            if name not in index or len(needs) < len(index[name].split()):
+                index[name] = " ".join(needs)
+    for package in paragraphs(packages):
+        # A crate that wraps a C library depends on it: librust-openssl-sys-dev on libssl-dev
+        match = re.fullmatch(r"librust-(.+?)(?:-\d[\d.]*)?-dev", package.get("Package", ""))
+        if match and (needs := native(package.get("Depends", ""), behind, known)):
+            index[f"crate:{normal(match[1])}"] = " ".join(needs)
+    return index
+
+
+def _contents() -> Iterator[str]:
+    for part in ("amd64", "all"):
+        data = io.BytesIO(_download(f"{BASE}/Contents-{part}.gz"))
+        with gzip.open(data, "rt", encoding="utf-8") as lines:
+            yield from lines
+
+
+def read_contents(
+    lines: Iterable[str], names: set[str]
+) -> tuple[dict[str, set[str]], dict[str, list[str]]]:
+    """The PyPI projects of each package, and the headers of the packages in `names`."""
+    metadata: list[str] = []
+    headers: dict[str, list[str]] = defaultdict(list)
+    for line in lines:
+        if "-info" in line:
+            metadata.append(line)
+        elif line.startswith("usr/include/"):
+            path, _, owners = line.strip().rpartition(" ")
+            owner = owners.partition(",")[0].rpartition("/")[2]
+            if owner in names:
+                header = path.strip().removeprefix("usr/include/")
+                headers[owner].append(header.removeprefix("x86_64-linux-gnu/"))
+    return python_projects(metadata), headers
+
+
+def looked_up_by(names: Iterable[str], headers: Mapping[str, list[str]]) -> dict[str, str]:
+    """How another distribution is asked for each package: by its name, when pkg-config modules or
+    libraries tell what is in it, or as libleveldb-dev=leveldb/db.h, by a header of its own."""
+    distro = find_distro(RELEASE)
+    known = {}
+    for name in names:
+        if distro.files_of(name):
+            known[name] = name
+            continue
+        for header in sorted(headers.get(name, []), key=lambda path: (path.count("/"), path)):
+            if header.endswith(".h") and provider(header, distro) == name:
+                known[name] = f"{name}={header}"
+                break
+        else:
+            if headers.get(name):
+                known[name] = name  # known on Debian and Ubuntu only
+    return known
+
+
+def main() -> None:
+    packages = gzip.decompress(_download(f"{BASE}/binary-amd64/Packages.gz")).decode()
+    sources = gzip.decompress(_download(f"{BASE}/source/Sources.gz")).decode()
+    names = set(re.findall(r"\b[a-z0-9][a-z0-9.+-]+-dev\b", sources + packages))
+    projects, headers = read_contents(_contents(), names)
+    known = looked_up_by(names, headers)
+    behind = real(names - set(known), paragraphs(packages))
+    index = build(sources, packages, projects, behind, known)
+    if len(index) < MINIMUM:
+        raise SystemExit(f"needs: only {len(index)} projects found, refusing to write")
+    write(NEEDS, {}, index)
+    kinds: dict[str, int] = defaultdict(int)
+    for name in index:
+        kinds[name.partition(":")[0]] += 1
+    print(f"needs: {dict(sorted(kinds.items()))}, {NEEDS.stat().st_size // 1024} KiB")
+
+
+if __name__ == "__main__":
+    main()

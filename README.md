@@ -166,7 +166,7 @@ Better still, ask before it breaks:
 pipx install pkgpls
 ```
 
-Python 3.10 or newer, no dependencies, about 8 MB. It works offline, because the package maps ship
+Python 3.10 or newer, no dependencies, about 10 MB. It works offline, because the package maps ship
 with it. For Claude Code, add the plugin too: see [With an AI agent](#with-an-ai-agent).
 
 ## Why
@@ -223,6 +223,25 @@ On fedora:45:
 
 dnf install -y zlib-ng-compat-devel
 ```
+
+What a language or a framework loads by name is not a library or a header, and has a package too:
+
+```console
+$ pkgpls find --distro fedora:45 "Can't locate FindBin.pm in @INC"
+Perl module FindBin
+
+  fedora  45  perl-FindBin
+
+On fedora:45:
+
+dnf install -y perl-FindBin
+```
+
+The same for PHP extensions, LaTeX styles, GObject typelibs (`Namespace Gtk not available for
+version 4.0`), GStreamer elements, Fortran modules, Erlang applications, GSettings schemas and
+PostgreSQL extensions. Of Python modules, only those that come with the system (`gi`, `apt`,
+`tkinter`...): for `requests` the answer is pip, and pkgpls says nothing. Alpine, Wolfi and Void
+publish no list of files, so there it knows little more than Perl modules and PHP extensions.
 
 Names work too: `libGL.so.1`, `openssl/ssl.h`, `cairo.pc`, `-lz`, `pg_config`, `cmake:Qt6`,
 `GLIBC_2.38`, and a program as `bin:protoc`.
@@ -317,6 +336,27 @@ libssl.so.1.1
   ubuntu    20.04  libssl1.1
   void             libssl1.1
 ```
+
+### `needs`: what will this project want?
+
+Before the first failure: give it a manifest, a folder or names, and it says what to install to build
+them from source.
+
+```console
+$ pkgpls needs requirements.txt --distro fedora:45
+To build them from source on fedora:45:
+
+  pypi:psycopg2  libpq-devel
+  pypi:lxml      libxml2-devel libxslt-devel zlib-ng-compat-devel
+
+dnf install -y libpq-devel libxml2-devel libxslt-devel zlib-ng-compat-devel
+```
+
+It reads `requirements.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`, `Cargo.lock`,
+`Gemfile.lock`, `package.json`, `go.mod`, R's `DESCRIPTION`, `cpanfile` and `.cabal` files, and
+names such as `psycopg2` or `crate:openssl-sys`. The answers come from the recipes Debian builds
+those projects with, so they include optional parts, and a project Debian does not have is not known.
+With a ready wheel none of it is needed.
 
 ### `where`: will it run there?
 
@@ -742,7 +782,8 @@ Median of 5 runs on a 4-core machine in everyday use, against running `ldd` on e
 Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/pkgpls/discussions/8):
 
 - **0.6:** maps refreshed every week again.
-- **0.7:** devcontainer feature ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
+- **0.7:** the dev container feature on ghcr.io.
+- Further out, with what was measured so far: [docs/frontier.md](docs/frontier.md).
 
 New here? Four small first PRs, in shell only: run the build tests of [Python](https://github.com/lucas-gonzales-dev/pkgpls/issues/12), [npm](https://github.com/lucas-gonzales-dev/pkgpls/issues/13),
 [Ruby](https://github.com/lucas-gonzales-dev/pkgpls/issues/14) or [Go](https://github.com/lucas-gonzales-dev/pkgpls/issues/15) packages on Fedora or Alpine. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).

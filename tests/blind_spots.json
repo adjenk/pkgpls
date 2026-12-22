@@ -1,0 +1,930 @@
+[
+ {
+  "area": "languages",
+  "tool": "Python ctypes",
+  "text": "OSError: libGL.so.1: cannot open shared object file: No such file or directory",
+  "needs": "libgl1"
+ },
+ {
+  "area": "languages",
+  "tool": "Python tkinter",
+  "text": "ModuleNotFoundError: No module named 'tkinter'",
+  "needs": "python3-tk python3.13-tk"
+ },
+ {
+  "area": "languages",
+  "tool": "Python venv",
+  "text": "The virtual environment was not created successfully because ensurepip is not\navailable.  On Debian/Ubuntu systems, you need to install the python3-venv\npackage using the following command.\n\n    apt install python3.13-venv",
+  "needs": "python3.13-venv python3-venv"
+ },
+ {
+  "area": "languages",
+  "tool": "Python gi",
+  "text": "ModuleNotFoundError: No module named 'gi'",
+  "needs": "python3-gi"
+ },
+ {
+  "area": "languages",
+  "tool": "Python gi typelib",
+  "text": "ValueError: Namespace Gtk not available for version 4.0",
+  "needs": "gir1.2-gtk-4.0"
+ },
+ {
+  "area": "languages",
+  "tool": "Python distutils",
+  "text": "ModuleNotFoundError: No module named 'distutils'",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "languages",
+  "tool": "Node node-gyp",
+  "text": "gyp ERR! find Python Could not find any Python installation to use",
+  "needs": "python3 python3-minimal"
+ },
+ {
+  "area": "languages",
+  "tool": "Node canvas",
+  "text": "node: error while loading shared libraries: libpixman-1.so.0: cannot open shared object file: No such file or directory",
+  "needs": "libpixman-1-0"
+ },
+ {
+  "area": "languages",
+  "tool": "Rust openssl-sys",
+  "text": "Could not find directory of OpenSSL installation, and this `-sys` crate cannot\nproceed without this knowledge.",
+  "needs": "libssl-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Rust linker",
+  "text": "error: linker `cc` not found\n  |\n  = note: No such file or directory (os error 2)",
+  "needs": "gcc"
+ },
+ {
+  "area": "languages",
+  "tool": "Rust alsa",
+  "text": "The system library `alsa` required by crate `alsa-sys` was not found.",
+  "needs": "libasound2-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Go cgo",
+  "text": "# github.com/x/y\nfatal error: sqlite3.h: No such file or directory\ncompilation terminated.",
+  "needs": "libsqlite3-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Go no gcc",
+  "text": "cgo: C compiler \"gcc\" not found: exec: \"gcc\": executable file not found in $PATH",
+  "needs": "gcc"
+ },
+ {
+  "area": "languages",
+  "tool": "Java AWT",
+  "text": "java.lang.UnsatisfiedLinkError: /usr/lib/jvm/java-21-openjdk-amd64/lib/libawt_xawt.so: libXtst.so.6: cannot open shared object file: No such file or directory",
+  "needs": "libxtst6"
+ },
+ {
+  "area": "languages",
+  "tool": "Java no JDK",
+  "text": "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.",
+  "needs": "default-jre-headless openjdk-21-jre-headless openjdk-25-jre-headless"
+ },
+ {
+  "area": "languages",
+  "tool": "Java headless fonts",
+  "text": "java.lang.InternalError: java.lang.reflect.InvocationTargetException\nCaused by: java.lang.RuntimeException: Fontconfig head is null, check your fonts or fonts configuration",
+  "needs": "fontconfig libfontconfig1 fontconfig-config"
+ },
+ {
+  "area": "languages",
+  "tool": "Java JNA",
+  "text": "java.lang.UnsatisfiedLinkError: Unable to load library 'tesseract':\nlibtesseract.so: cannot open shared object file: No such file or directory",
+  "needs": "libtesseract-dev libtesseract5"
+ },
+ {
+  "area": "languages",
+  "tool": ".NET ICU",
+  "text": "Process terminated. Couldn't find a valid ICU package installed on the system.",
+  "needs": "libicu76"
+ },
+ {
+  "area": "languages",
+  "tool": ".NET gdiplus",
+  "text": "System.DllNotFoundException: Unable to load shared library 'libgdiplus' or one of its dependencies.",
+  "needs": "libgdiplus"
+ },
+ {
+  "area": "languages",
+  "tool": "Mono DllImport",
+  "text": "System.DllNotFoundException: libgdiplus.so",
+  "needs": "libgdiplus"
+ },
+ {
+  "area": "languages",
+  "tool": "Ruby mkmf",
+  "text": "mkmf.rb can't find header files for ruby at /usr/lib/ruby/include/ruby.h",
+  "needs": "ruby-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Ruby psych",
+  "text": "It seems your ruby installation is missing psych (for YAML output).\nyaml.h not found",
+  "needs": "libyaml-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "PHP ext-gd",
+  "text": "  - phpoffice/phpspreadsheet 2.0 requires ext-gd * -> it is missing from your system. Install or enable PHP's gd extension.",
+  "needs": "php-gd php8.4-gd"
+ },
+ {
+  "area": "languages",
+  "tool": "PHP call",
+  "text": "PHP Fatal error:  Uncaught Error: Call to undefined function mb_strlen()",
+  "needs": "php-mbstring php8.4-mbstring"
+ },
+ {
+  "area": "languages",
+  "tool": "PHP configure",
+  "text": "configure: error: Package requirements (oniguruma) were not met:\n\nPackage 'oniguruma', required by 'virtual:world', not found",
+  "needs": "libonig-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "PHP phpize",
+  "text": "Cannot find autoconf. Please check your autoconf installation and the\n$PHP_AUTOCONF environment variable. Then, rerun this script.",
+  "needs": "autoconf"
+ },
+ {
+  "area": "languages",
+  "tool": "Perl XS",
+  "text": "Can't locate XML/Parser.pm in @INC (you may need to install the XML::Parser module) (@INC entries checked: /etc/perl)",
+  "needs": "libxml-parser-perl"
+ },
+ {
+  "area": "languages",
+  "tool": "Perl expat",
+  "text": "Expat must be installed prior to building XML::Parser and I can't find\nit in the standard library directories.",
+  "needs": "libexpat1-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "R",
+  "text": "ERROR: configuration failed for package 'curl'\nConfiguration failed because libcurl was not found. Try installing:\n * deb: libcurl4-openssl-dev",
+  "needs": "libcurl4-openssl-dev libcurl4-gnutls-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "R gfortran",
+  "text": "/usr/bin/ld: cannot find -lgfortran: No such file or directory",
+  "needs": "gfortran libgfortran-14-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Haskell",
+  "text": "Missing (or bad) C library: gmp",
+  "needs": "libgmp-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Haskell cabal pkgconfig",
+  "text": "rejecting: cairo-0.13 (conflict: pkg-config package cairo-any, not found in the pkg-config database)",
+  "needs": "libcairo2-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "OCaml opam",
+  "text": "[ERROR] The compilation of conf-gmp.4 failed at \"sh -exc cc -c $CFLAGS -I/usr/local/include test.c\".\n# test.c:1:10: fatal error: gmp.h: No such file or directory",
+  "needs": "libgmp-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "OCaml depext",
+  "text": "The following system packages will first need to be installed:\n    libgmp-dev pkg-config",
+  "needs": "libgmp-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Erlang ODBC",
+  "text": "** (Mix) Could not start application odbc: could not find application file: odbc.app",
+  "needs": "erlang-odbc"
+ },
+ {
+  "area": "languages",
+  "tool": "Elixir make",
+  "text": "** (Mix) \"make\" not found in the path. If you have set the MAKE environment variable, please make sure it is correct.",
+  "needs": "make"
+ },
+ {
+  "area": "languages",
+  "tool": "Lua",
+  "text": "Error: Could not find header file for OPENSSL\n  No file openssl/ssl.h in /usr/local/include\n  No file openssl/ssl.h in /usr/include",
+  "needs": "libssl-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "LuaJIT ffi",
+  "text": "luajit: libsodium.so: cannot open shared object file: No such file or directory",
+  "needs": "libsodium-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Julia",
+  "text": "ERROR: LoadError: could not load library \"libhdf5\"\nlibhdf5.so: cannot open shared object file: No such file or directory",
+  "needs": "libhdf5-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Swift",
+  "text": "error: 'sqlite3.h' file not found",
+  "needs": "libsqlite3-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Swift pc",
+  "text": "warning: you may be able to install gtk4 using your system-packager:\n    apt-get install libgtk-4-dev",
+  "needs": "libgtk-4-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Zig",
+  "text": "error: unable to find dynamic system library 'raylib' using strategy 'paths_first'. searched paths:",
+  "needs": "libraylib-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Nim",
+  "text": "could not load: libssl.so(.3|.1.1|)",
+  "needs": "libssl3t64 libssl-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Nim pcre",
+  "text": "could not load: libpcre.so(.3|.1|)",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "languages",
+  "tool": "Crystal",
+  "text": "/usr/bin/ld: cannot find -levent (this usually means you need to install the development package for libevent): No such file or directory",
+  "needs": "libevent-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "D dub",
+  "text": "/usr/bin/ld: cannot find -lz: No such file or directory\nError: linker exited with status 1",
+  "needs": "zlib1g-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Fortran",
+  "text": "make: gfortran: No such file or directory",
+  "needs": "gfortran"
+ },
+ {
+  "area": "languages",
+  "tool": "Fortran mod",
+  "text": "Fatal Error: Cannot open module file 'mpi_f08.mod' for reading at (1): No such file or directory",
+  "needs": "libopenmpi-dev mpi-default-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Fortran netcdf",
+  "text": "Fatal Error: Cannot open module file 'netcdf.mod' for reading at (1): No such file or directory",
+  "needs": "libnetcdff-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Common Lisp",
+  "text": "Unable to load foreign library (LIBSSL).\n  Error opening shared object \"libssl.so.3\":\n  libssl.so.3: cannot open shared object file: No such file or directory.",
+  "needs": "libssl3t64"
+ },
+ {
+  "area": "languages",
+  "tool": "Racket",
+  "text": "ffi-lib: could not load foreign library\n  path: libcairo.so.2\n  system error: libcairo.so.2: cannot open shared object file: No such file or directory",
+  "needs": "libcairo2"
+ },
+ {
+  "area": "languages",
+  "tool": "Tcl",
+  "text": "can't find package Tk",
+  "needs": "tk"
+ },
+ {
+  "area": "languages",
+  "tool": "Ada",
+  "text": "gnatmake: command not found\nbash: gnatmake: command not found",
+  "needs": "gnat gnat-14"
+ },
+ {
+  "area": "languages",
+  "tool": "COBOL",
+  "text": "bash: cobc: command not found",
+  "needs": "gnucobol4 gnucobol3 gnucobol"
+ },
+ {
+  "area": "languages",
+  "tool": "Assembly",
+  "text": "/bin/sh: 1: nasm: not found",
+  "needs": "nasm"
+ },
+ {
+  "area": "languages",
+  "tool": "Dart/Flutter",
+  "text": "CMake Error: The following required packages were not found:\n\n - gtk+-3.0\n",
+  "needs": "libgtk-3-dev"
+ },
+ {
+  "area": "languages",
+  "tool": "Kotlin native",
+  "text": "/usr/bin/ld: cannot find -lcurl: No such file or directory",
+  "needs": "libcurl4-openssl-dev libcurl4-gnutls-dev libcurl4-nss-dev"
+ },
+ {
+  "area": "build systems",
+  "tool": "autotools m4",
+  "text": "configure.ac:12: error: possibly undefined macro: AC_PROG_LIBTOOL\n      If this token and others are legitimate, please use m4_pattern_allow.",
+  "needs": "libtool"
+ },
+ {
+  "area": "build systems",
+  "tool": "autotools PKG_CHECK",
+  "text": "./configure: line 4321: syntax error near unexpected token `FOO,'\n./configure: line 4321: `PKG_CHECK_MODULES(FOO, foo)'",
+  "needs": "pkgconf pkg-config"
+ },
+ {
+  "area": "build systems",
+  "tool": "CMake Qt",
+  "text": "CMake Error at CMakeLists.txt:5 (find_package):\n  By not providing \"FindQt6.cmake\" in CMAKE_MODULE_PATH this project has\n  asked CMake to find a package configuration file provided by \"Qt6\", but\n  CMake did not find one.",
+  "needs": "qt6-base-dev"
+ },
+ {
+  "area": "build systems",
+  "tool": "CMake find module",
+  "text": "-- Could NOT find ZLIB (missing: ZLIB_LIBRARY ZLIB_INCLUDE_DIR)",
+  "needs": "zlib1g-dev"
+ },
+ {
+  "area": "build systems",
+  "tool": "CMake pkgcheck",
+  "text": "-- Checking for module 'libsystemd'\n--   No package 'libsystemd' found",
+  "needs": "libsystemd-dev"
+ },
+ {
+  "area": "build systems",
+  "tool": "Bazel",
+  "text": "ERROR: Cannot find gcc or CC; either correct your path or set the CC environment variable",
+  "needs": "gcc"
+ },
+ {
+  "area": "build systems",
+  "tool": "qmake",
+  "text": "Project ERROR: Unknown module(s) in QT: webenginewidgets",
+  "needs": "qt6-webengine-dev qtwebengine5-dev"
+ },
+ {
+  "area": "build systems",
+  "tool": "Kernel module",
+  "text": "make[1]: *** /lib/modules/6.12.0-amd64/build: No such file or directory.  Stop.",
+  "needs": "linux-headers-amd64"
+ },
+ {
+  "area": "build systems",
+  "tool": "Kernel build",
+  "text": "  HOSTCC  scripts/sign-file\nscripts/sign-file.c:25:10: fatal error: openssl/opensslv.h: No such file or directory",
+  "needs": "libssl-dev"
+ },
+ {
+  "area": "build systems",
+  "tool": "Kernel libelf",
+  "text": "error: Cannot generate ORC metadata for CONFIG_UNWINDER_ORC=y, please install libelf-dev, libelf-devel or elfutils-libelf-devel",
+  "needs": "libelf-dev"
+ },
+ {
+  "area": "build systems",
+  "tool": "Buildroot/Yocto",
+  "text": "ERROR:  The following required tools (as specified by HOSTTOOLS) appear to be unavailable in PATH, please install them in order to proceed:\n  chrpath diffstat gawk lz4c",
+  "needs": "chrpath"
+ },
+ {
+  "area": "build systems",
+  "tool": "LaTeX sty",
+  "text": "! LaTeX Error: File `siunitx.sty' not found.",
+  "needs": "texlive-science"
+ },
+ {
+  "area": "build systems",
+  "tool": "Cross compile",
+  "text": "/bin/sh: 1: aarch64-linux-gnu-gcc: not found",
+  "needs": "gcc-aarch64-linux-gnu"
+ },
+ {
+  "area": "build systems",
+  "tool": "Static musl",
+  "text": "error: linker `musl-gcc` not found",
+  "needs": "musl-tools"
+ },
+ {
+  "area": "build systems",
+  "tool": "32-bit",
+  "text": "/usr/include/stdio.h:27:10: fatal error: bits/libc-header-start.h: No such file or directory",
+  "needs": "gcc-multilib libc6-dev-i386"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Playwright",
+  "text": "║ Host system is missing dependencies to run browsers. ║\n║ Missing libraries:                                   ║\n║     libgtk-4.so.1                                    ║\n║     libgraphene-1.0.so.0                             ║",
+  "needs": "libgtk-4-1"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Puppeteer",
+  "text": "/root/.cache/puppeteer/chrome/chrome: error while loading shared libraries: libnss3.so: cannot open shared object file: No such file or directory",
+  "needs": "libnss3"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Electron sandbox",
+  "text": "The SUID sandbox helper binary was found, but is not configured correctly. Rather than run without sandboxing I'm aborting now.",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Qt xcb",
+  "text": "qt.qpa.plugin: From 6.5.0, xcb-cursor0 or libxcb-cursor0 is needed to load the Qt xcb platform plugin.",
+  "needs": "libxcb-cursor0"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Qt plugin generic",
+  "text": "qt.qpa.plugin: Could not load the Qt platform plugin \"wayland\" in \"\" even though it was found.",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "AppImage",
+  "text": "dlopen(): error loading libfuse.so.2\n\nAppImages require FUSE to run.",
+  "needs": "libfuse2t64 libfuse2"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "GStreamer element",
+  "text": "WARNING: erroneous pipeline: no element \"x264enc\"",
+  "needs": "gstreamer1.0-plugins-ugly"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "GStreamer missing plugin",
+  "text": "Your GStreamer installation is missing a plug-in.\nmissing-plugin: gstreamer|1.0|gst|H.264 (High Profile) decoder",
+  "needs": "gstreamer1.0-libav"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Locale",
+  "text": "locale: Cannot set LC_ALL to default locale: No such file or directory\nunsupported locale setting: en_US.UTF-8",
+  "needs": "locales"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "CA certs",
+  "text": "x509: certificate signed by unknown authority\ntls: failed to verify certificate",
+  "needs": "ca-certificates"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "tzdata",
+  "text": "zoneinfo._common.ZoneInfoNotFoundError: 'No time zone found with key America/Sao_Paulo'",
+  "needs": "tzdata"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Fonts",
+  "text": "! fontspec error: \"font-not-found\"\n! The font \"DejaVu Sans\" cannot be found.",
+  "needs": "fonts-dejavu-core fonts-dejavu"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "OpenCL",
+  "text": "clGetPlatformIDs failed: PLATFORM_NOT_FOUND_KHR",
+  "needs": "ocl-icd-libopencl1 pocl-opencl-icd"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "Vulkan",
+  "text": "vkCreateInstance failed: VK_ERROR_INCOMPATIBLE_DRIVER",
+  "needs": "mesa-vulkan-drivers"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "VA-API",
+  "text": "libva error: /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so init failed\nlibva info: va_openDriver() returns -1",
+  "needs": "intel-media-va-driver"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "ODBC driver",
+  "text": "[unixODBC][Driver Manager]Can't open lib 'ODBC Driver 18 for SQL Server' : file not found",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "PostgreSQL extension",
+  "text": "ERROR:  extension \"postgis\" is not available\nDETAIL:  Could not open extension control file \"/usr/share/postgresql/17/extension/postgis.control\": No such file or directory.",
+  "needs": "postgresql-17-postgis-3"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "GLib schemas",
+  "text": "GLib-GIO-ERROR **: Settings schema 'org.gnome.desktop.interface' is not installed",
+  "needs": "gsettings-desktop-schemas"
+ },
+ {
+  "area": "runtimes and desktops",
+  "tool": "D-Bus service",
+  "text": "org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.secrets was not provided by any .service files",
+  "needs": "gnome-keyring"
+ },
+ {
+  "area": "GPU and HPC",
+  "tool": "CUDA pip",
+  "text": "OSError: libcudnn.so.9: cannot open shared object file: No such file or directory",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "GPU and HPC",
+  "tool": "CUDA driver",
+  "text": "ImportError: libcuda.so.1: cannot open shared object file: No such file or directory",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "GPU and HPC",
+  "tool": "nvcc",
+  "text": "error: [Errno 2] No such file or directory: '/usr/local/cuda/bin/nvcc'",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "GPU and HPC",
+  "tool": "MPI",
+  "text": "mpicc: command not found\n/bin/sh: 1: mpicc: not found",
+  "needs": "libopenmpi-dev mpi-default-dev openmpi-bin"
+ },
+ {
+  "area": "GPU and HPC",
+  "tool": "PyTorch libgomp",
+  "text": "OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+  "needs": "libgomp1"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "QEMU",
+  "text": "bash: qemu-system-x86_64: command not found",
+  "needs": "qemu-system-x86"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "QEMU firmware",
+  "text": "qemu-system-x86_64: -drive if=pflash,file=/usr/share/OVMF/OVMF_CODE_4M.fd: Could not open '/usr/share/OVMF/OVMF_CODE_4M.fd': No such file or directory",
+  "needs": "ovmf"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "libvirt",
+  "text": "error: failed to connect to the hypervisor\nerror: Failed to connect socket to '/var/run/libvirt/libvirt-sock': No such file or directory",
+  "needs": "libvirt-daemon-system"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "virt-install",
+  "text": "ERROR    Error: --network default: internal error: Failed to find dnsmasq: Cannot find 'dnsmasq' in path: No such file or directory",
+  "needs": "dnsmasq-base"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "Vagrant libvirt",
+  "text": "ERROR:  Error installing vagrant-libvirt:\nchecking for libvirt... no\n*** extconf.rb failed ***\nPackage libvirt was not found in the pkg-config search path.",
+  "needs": "libvirt-dev"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "Podman rootless",
+  "text": "Error: command required for rootless mode with multiple IDs: exec: \"newuidmap\": executable file not found in $PATH",
+  "needs": "uidmap"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "binfmt",
+  "text": "exec /bin/sh: exec format error",
+  "needs": "qemu-user-static qemu-user-binfmt"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "Wine 32-bit",
+  "text": "it looks like wine32 is missing, you should install it.\nmultiarch needs to be enabled first.",
+  "needs": "wine32"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "Wine DLL",
+  "text": "0024:err:module:import_dll Library MFC140.dll (which is needed by L\"C:\\\\app.exe\") not found",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "virtualisation",
+  "tool": "Wine host lib",
+  "text": "0024:err:winediag:gnutls_initialize failed to load libgnutls, no support for encryption",
+  "needs": "libgnutls30t64:i386 libgnutls30t64"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "FUSE",
+  "text": "fuse: failed to exec fusermount3: No such file or directory",
+  "needs": "fuse3"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "eBPF bcc",
+  "text": "ModuleNotFoundError: No module named 'bcc'",
+  "needs": "python3-bpfcc"
+ },
+ {
+  "area": "virtualisation",
+  "tool": "eBPF bpf header",
+  "text": "fatal error: 'bpf/bpf_helpers.h' file not found",
+  "needs": "libbpf-dev"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "ansible",
+  "text": "fatal: [host]: FAILED! => {\"msg\": \"to use the 'ssh' connection type with passwords or pkcs11_provider, you must install the sshpass program\"}",
+  "needs": "sshpass"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "git lfs",
+  "text": "git: 'lfs' is not a git command. See 'git --help'.\nThis repository is configured for Git LFS but 'git-lfs' was not found on your path.",
+  "needs": "git-lfs"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "pandoc",
+  "text": "pdflatex not found. Please select a different --pdf-engine or install pdflatex",
+  "needs": "texlive-latex-base"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "graphviz py",
+  "text": "graphviz.backend.execute.ExecutableNotFound: failed to execute PosixPath('dot'), make sure the Graphviz executables are on your systems' PATH",
+  "needs": "graphviz"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "pydub",
+  "text": "RuntimeWarning: Couldn't find ffmpeg or avconv - defaulting to ffmpeg, but may not work",
+  "needs": "ffmpeg"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "pytesseract",
+  "text": "pytesseract.pytesseract.TesseractNotFoundError: tesseract is not installed or it's not in your PATH. See README file for more information.",
+  "needs": "tesseract-ocr"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "pdf2image",
+  "text": "pdf2image.exceptions.PDFInfoNotInstalledError: Unable to get page count. Is poppler installed and in PATH?",
+  "needs": "poppler-utils"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "xvfb",
+  "text": "xvfb-run: error: xauth command not found",
+  "needs": "xauth"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "selenium",
+  "text": "selenium.common.exceptions.WebDriverException: Message: 'chromedriver' executable needs to be in PATH.",
+  "needs": "chromium-driver"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "doxygen",
+  "text": "error: problems opening map file for inclusion... sh: dot failed\nerror: Problems running dot: exit code=127, command='dot'",
+  "needs": "graphviz"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "ghostscript",
+  "text": "convert: no decode delegate for this image format `PDF' ... FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET'",
+  "needs": "ghostscript"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "sphinx",
+  "text": "! LaTeX Error: latexmk is required to build PDF documents\nNo latexmk program in PATH",
+  "needs": "latexmk"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "autogen",
+  "text": "You must have autoconf installed to compile this package.\nDownload the appropriate package for your distribution",
+  "needs": "autoconf"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "autogen gtkdoc",
+  "text": "You need to install gtk-doc... gtkdocize missing",
+  "needs": "gtk-doc-tools"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "intltool",
+  "text": "You must have 'intltool' installed to build this project",
+  "needs": "intltool"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "gperf",
+  "text": "configure: error: You need to install gperf",
+  "needs": "gperf"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "bison yacc",
+  "text": "configure: error: Your system does not have bison/yacc",
+  "needs": "bison"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "texinfo",
+  "text": "WARNING: 'makeinfo' is missing on your system.\n         You should only need it if you modified a '.texi' file",
+  "needs": "texinfo"
+ },
+ {
+  "area": "no package would help",
+  "tool": "dkms",
+  "text": "Error! Your kernel headers for kernel 6.12.0 cannot be found.",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "jq",
+  "text": "ERROR: jq is required but it's not installed. Aborting.",
+  "needs": "jq"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "rsync",
+  "text": "rsync: connection unexpectedly closed\nbash: line 1: rsync: this shell cannot find it",
+  "needs": "rsync"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "ninja py",
+  "text": "RuntimeError: Attempted to use ninja as the BuildExtension backend but we could not find ninja.",
+  "needs": "ninja-build"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "protoc py",
+  "text": "grpc: protoc is not on this machine, install the protobuf compiler",
+  "needs": "protobuf-compiler"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "sdl2 pysdl2",
+  "text": "sdl2.dll.DLLError: could not find any library for SDL2 (PYSDL2_DLL_PATH: unset)",
+  "needs": "libsdl2-2.0-0 libsdl2-dev"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "magic py",
+  "text": "ImportError: failed to find libmagic.  Check your installation",
+  "needs": "libmagic1t64 libmagic-dev"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "cairocffi",
+  "text": "OSError: no library called \"cairo-2\" could be reached",
+  "needs": "libcairo2 libcairo2-dev"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "weasyprint",
+  "text": "WeasyPrint could not import some external libraries. pango is required",
+  "needs": "libpango-1.0-0 libpangocairo-1.0-0 libpango1.0-dev"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "pyaudio",
+  "text": "Could not import the PyAudio C module 'pyaudio._portaudio'; portaudio is needed",
+  "needs": "libportaudio2 portaudio19-dev"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "zbar",
+  "text": "ImportError: Unable to find zbar shared library",
+  "needs": "libzbar0t64 libzbar-dev"
+ },
+ {
+  "area": "wrappers and scripts",
+  "tool": "usb",
+  "text": "usb.core.NoBackendError: No backend available, libusb-1.0 is needed",
+  "needs": "libusb-1.0-0 libusb-1.0-0-dev"
+ },
+ {
+  "area": "no package would help",
+  "tool": "syntax",
+  "text": "SyntaxError: invalid syntax (app.py, line 12)",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "port",
+  "text": "OSError: [Errno 98] Address already in use: python server on port 8000",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "perm",
+  "text": "make: *** [install] Error 1\ncp: cannot create regular file '/usr/local/bin/jq': Permission denied",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "test",
+  "text": "FAILED tests/test_git.py::test_curl - AssertionError: assert 'openssl' == 'gnutls'",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "segfault",
+  "text": "Segmentation fault (core dumped) ffmpeg -i in.mp4 out.webm",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "disk",
+  "text": "dpkg: error processing archive curl.deb: No space left on device",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "npm 404",
+  "text": "npm ERR! 404 Not Found - GET https://registry.npmjs.org/cairo-tools",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "rust type",
+  "text": "error[E0308]: mismatched types in src/ssl.rs, expected openssl::Error, found io::Error",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "py attr",
+  "text": "AttributeError: module 'magic' has no attribute 'from_file'",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "git auth",
+  "text": "fatal: Authentication failed for 'https://github.com/a/zlib.git/'",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "oom",
+  "text": "g++: fatal error: Killed signal terminated program cc1plus",
+  "needs": "",
+  "not_a_package": true
+ },
+ {
+  "area": "no package would help",
+  "tool": "timeout",
+  "text": "curl: (28) Operation timed out after 30000 milliseconds",
+  "needs": "",
+  "not_a_package": true
+ }
+]

@@ -117,18 +117,22 @@ def request_body(log: str, model: str = MODEL) -> dict[str, Any]:
 
 def ask(log: str, key: str, model: str = MODEL, url: str = URL) -> dict[str, Any]:
     """Jev's answer: choice, confidence, probabilities; plus the model and the seconds."""
+    return question(request_body(log, model), key, url)
+
+
+def question(body: dict[str, Any], key: str, url: str = URL) -> dict[str, Any]:
     if not url.startswith(("https://", "http://")):
         raise SystemExit(f"triage: not an http(s) URL: {url}")
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
     request = urllib.request.Request(  # noqa: S310 http(s) only, checked above
-        url, data=json.dumps(request_body(log, model)).encode(), headers=headers
+        url, data=json.dumps(body).encode(), headers=headers
     )
     start = time.monotonic()
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 http(s) only
+            with urllib.request.urlopen(request, timeout=300) as response:  # noqa: S310 http(s) only
                 reply: dict[str, Any] = json.load(response)
             break
         except urllib.error.HTTPError as error:
@@ -136,7 +140,7 @@ def ask(log: str, key: str, model: str = MODEL, url: str = URL) -> dict[str, Any
                 raise SystemExit(f"triage: {url} answered {error.code}") from None
             time.sleep(float(error.headers.get("retry-after") or 2))
     answer: dict[str, Any] = reply["answers"]["cause"]
-    answer["model"] = reply.get("model", model)
+    answer["model"] = reply.get("model", body["model"])
     answer["seconds"] = time.monotonic() - start
     return answer
 

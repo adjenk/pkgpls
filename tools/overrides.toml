@@ -54,7 +54,14 @@
 [amazonlinux]
 "libcurl.so.4" = "libcurl-minimal"
 
+[opensuse]
+# LibreSSL and AWS-LC have modules of the same names, and cannot be installed next to OpenSSL's.
+"pc:libssl" = "libopenssl-devel"
+"pc:libcrypto" = "libopenssl-devel"
+
 [tumbleweed]
+"pc:libssl" = "libopenssl-devel"
+"pc:libcrypto" = "libopenssl-devel"
 # primus is a wrapper for laptops with two graphics cards.
 "libGL.so.1" = "libglvnd"
 

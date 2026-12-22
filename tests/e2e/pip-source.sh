@@ -6,6 +6,7 @@
 #   docker run --rm -v "$PWD:/src:ro" fedora:45 sh /src/tests/e2e/pip-source.sh
 #   docker run --rm -v "$PWD:/src:ro" alpine:3.25 sh /src/tests/e2e/pip-source.sh
 #   docker run --rm -v "$PWD:/src:ro" opensuse/tumbleweed sh /src/tests/e2e/pip-source.sh
+# With PREDICT=1, what `pkgpls needs` says is installed before the first try.
 # Prints one line per package: OK and the rounds it took, or where it stopped.
 set -u
 logs=${LOGS:-/tmp} # where the log of a package with no answer is kept
@@ -47,6 +48,11 @@ pkgpls() { PYTHONPATH=/src/src python3 -m pkgpls "$@"; }
 for p in $packages; do
     got="" status=""
     rm -rf /tmp/venv && python3 -m venv /tmp/venv
+    if [ -n "${PREDICT:-}" ]; then
+        got=$(pkgpls needs "$p" --format packages 2>/dev/null | tr '\n' ' ')
+        # shellcheck disable=SC2086
+        [ -z "$got" ] || install $got || got="$got(refused)"
+    fi
     for round in 1 2 3 4 5; do
         # Only this package from source; its build tools come as wheels, as pip does by default
         /tmp/venv/bin/pip install -q --no-cache-dir --no-binary "$p" "$p" >/tmp/log 2>&1 &&

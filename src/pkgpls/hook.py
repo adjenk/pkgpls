@@ -28,6 +28,48 @@ SHELLS = {"Bash", "run_shell_command"}  # the second in Gemini CLI and Qwen Code
 # Words that every error the reader knows contains (a test holds them to that). Output without
 # any of them is answered before the package maps are loaded: most commands are fine.
 SIGNS = (
+    "Can't locate ",
+    "not in your PATH",
+    "Unable to get page count",
+    "failed to execute",
+    "Couldn't find ",
+    "failed to find ",
+    "Unable to find ",
+    "could not find any library",
+    "NoBackendError",
+    "needs to be in PATH",
+    "but it's not installed",
+    "but not installed",
+    "is required but",
+    "must have ",
+    "must install the ",
+    "FailedToExecuteCommand",
+    "ensurepip",
+    "introspection typelib",
+    " not available",
+    "Install the ",
+    "is missing",
+    "to undefined function",
+    "LaTeX Error: File",
+    "no element ",
+    "Cannot open module file",
+    "find application file",
+    "extension control file",
+    "find Python",
+    "command could be found",
+    "head is null",
+    "find header files for",
+    "Cannot find ",
+    "must be installed prior",
+    "undefined macro",
+    "unexpected token",
+    "required tools",
+    "please install ",
+    "required packages were",
+    "No time zone ",
+    "failed to exec",
+    "will first need to be installed",
+    "your system-packager",
     "locate package",
     "-E ended with return code",
     "no installation candidate",
@@ -233,6 +275,7 @@ def _quoted_in_sources(command: str, cwd: str) -> set[str]:
 
     from .survey import errors_in
 
+    command = _expanded(command)
     folders = [Path(cwd)]
     folders += [folders[0] / folder for folder in re.findall(r"\bcd ([^\s;|&\"']+)", command)]
     quoted: set[str] = set()
@@ -243,6 +286,16 @@ def _quoted_in_sources(command: str, cwd: str) -> set[str]:
                     with path.open(encoding="utf-8", errors="replace") as source:
                         quoted.update(errors_in(source.read(MAX_SOURCE_READ), probes=True))
     return quoted
+
+
+def _expanded(command: str) -> str:
+    """The command with the variables it sets itself: R=/some/dir; cd $R; cat test.py"""
+    values = dict(re.findall(r"(?:^|[\s;&])(\w{1,64})=([\w./~+-]{1,1000})(?=[\s;&]|$)", command))
+    return re.sub(
+        r"\$(?:\{(\w{1,64})\}|(\w{1,64}))",
+        lambda match: values.get(match[1] or match[2], match[0]),
+        command,
+    )
 
 
 def _output(payload: Mapping[str, Any]) -> str:
@@ -275,6 +328,7 @@ def _context(names: Sequence[str], command: str) -> str:
             " package and its install command for that system."
         )
     from .distro import find_distro
+    from .modules import VIRTUALENV, needs_system_python
     from .survey import (
         instead,
         is_symbol_version,
@@ -288,6 +342,7 @@ def _context(names: Sequence[str], command: str) -> str:
     names = one_of_each(names, distro)
     versions = [name for name in names if is_symbol_version(name)]
     names = [name for name in names if name not in versions]
+    system_python = any(needs_system_python(name) for name in names)
     found = {name: package for name in names if (package := provider(name, distro))}
     pip = {name: choices for name in names if name not in found and (choices := pip_packages(name))}
     renamed = [name for name in names if name.startswith("package:") and name not in found]
@@ -309,6 +364,8 @@ def _context(names: Sequence[str], command: str) -> str:
             + "."
         )
         lines += _verdict(distro.install_command(found.values(), unattended=True), found.values())
+    if found and system_python:
+        lines.append(VIRTUALENV)
     for name, choices in pip.items():
         lines.append(f"{name} comes from pip: {' or '.join(choices)}.")
     return _cut("\n".join(lines))
@@ -364,6 +421,10 @@ def _list(names: Sequence[str]) -> str:
 
 
 def _plain(name: str) -> str:
+    from .modules import in_words, is_module
+
+    if is_module(name):
+        return in_words(name)
     return name.removeprefix("package:").removeprefix("bin:")
 
 

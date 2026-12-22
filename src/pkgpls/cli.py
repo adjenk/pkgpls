@@ -23,6 +23,7 @@ from .distro import (
     library_directories,
     supported,
 )
+from .modules import VIRTUALENV, in_words, is_module, needs_system_python
 from .scan import ScanResult, find_missing, find_too_new, is_installed, scan
 from .survey import (
     DRIVER_ADVICE,
@@ -131,6 +132,68 @@ def _find(args: argparse.Namespace) -> int:
             print("\n" * bool(names or position) + textwrap.fill(_safe(item.advice), 96))
     answered = (found or pip_packages(n) or from_driver(n) for n, found in answers.items())
     return 0 if all(answered) and not wrong else 1
+
+
+def _needs(args: argparse.Namespace) -> int:
+    from .needs import is_manifest, named, needs_of, projects_in  # only this command needs it
+
+    projects: list[str] = []
+    for given in args.projects:
+        path = Path(given)
+        if path.is_dir() or (path.is_file() and is_manifest(path)):
+            projects += projects_in(path)
+        elif "/" in given and ":" not in given:
+            raise FileNotFoundError(f"no manifest pkgpls reads: {given}")
+        else:
+            projects.append(named(given))
+    wanted = args.distro or host_distro_id()
+    if not wanted:
+        raise UnknownDistro(
+            f"this system is not supported, pass --distro ({', '.join(supported())})"
+        )
+    distro = find_distro(wanted)
+    found = needs_of(projects, distro)
+    packages = {package for need in found.values() for package in need.values() if package}
+    unknown = sorted({name for need in found.values() for name in need if not need[name]})
+    command = distro.install_command(packages, unattended=bool(args.distro)) if packages else ""
+    if args.format == "json":
+        report = {
+            "distro": distro.id,
+            "read": len(set(projects)),
+            "projects": found,
+            "install": command or None,
+        }
+        print(json.dumps(report, indent=2))
+        return 0
+    if args.format == "packages":
+        for package in sorted(package.partition("@")[0] for package in packages):
+            print(package)
+    elif not found:
+        print(
+            f"Of {len(set(projects))} projects, none is known to need a system package to be built"
+            f" on {distro.id}."
+        )
+    else:
+        print(f"To build them from source on {distro.id}:\n")
+        width = max(len(project) for project in found)
+        for project, need in found.items():
+            names = sorted({_with_repository(package) for package in need.values() if package})
+            print(f"  {_safe(project):<{width}}  {' '.join(names) or '?'}")
+        if command:
+            print(f"\n{command}")
+        print("\n" + textwrap.fill(NEEDS_NOTE, 96))
+    if unknown:
+        print(
+            f"pkgpls: Debian also uses, unknown for {distro.id}: {' '.join(unknown)}",
+            file=sys.stderr,
+        )
+    return 0
+
+
+NEEDS_NOTE = (
+    "From the recipes Debian builds them with, optional parts included. With a wheel or another"
+    " ready binary, nothing here is needed: `pkgpls scan` reads what that one wants."
+)
 
 
 def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
@@ -256,7 +319,8 @@ def _print_answers(
     chosen: Distro | None,
 ) -> None:
     for position, (name, found) in enumerate(answers.items()):
-        print("\n" * bool(position) + _safe(name) + "\n")
+        title = in_words(name).removeprefix("the ") if is_module(name) else name
+        print("\n" * bool(position) + _safe(title) + "\n")
         # elsewhere first: _absent reads every release's map, only needed when this one lacks it
         if chosen and elsewhere.get(name) and (note := _absent(name, chosen, listing=False)):
             print(textwrap.indent(textwrap.fill(note, 96), "  ") + "\n")
@@ -293,6 +357,8 @@ def _print_command_for(wanted: str | None, names: Sequence[str], *, unattended: 
         if packages:
             command = distro.install_command(packages, unattended=unattended)
             print(f"\nOn {distro.id}:\n\n{command}")
+            if any(needs_system_python(name) for name in names):
+                print("\n" + textwrap.fill(VIRTUALENV, 96))
     missing = [name for name in names if not (wanted and provider(name, find_distro(wanted)))]
     _print_pip([pip for name in missing if (pip := pip_packages(name))])
 
@@ -563,6 +629,19 @@ def _parser() -> argparse.ArgumentParser:
     finder.add_argument("--distro", help="only this one, for example debian:13")
     finder.add_argument("--format", choices=("text", "packages", "json"), default="text")
     finder.set_defaults(run=_find)
+
+    needs = commands.add_parser(
+        "needs", help="tell what projects need from the system to be built, before they fail"
+    )
+    needs.add_argument(
+        "projects",
+        nargs="+",
+        help="a manifest or its folder (requirements.txt, Cargo.lock, Gemfile...), or names such as"
+        " psycopg2 and crate:openssl-sys",
+    )
+    needs.add_argument("--distro", help="for example debian:13 (default: this system)")
+    needs.add_argument("--format", choices=("text", "packages", "json"), default="text")
+    needs.set_defaults(run=_needs)
 
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("paths", nargs="+", type=Path, help="files or directories to read")

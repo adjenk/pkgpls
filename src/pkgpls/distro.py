@@ -15,6 +15,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .elf import ElfError, read_elf
+from .modules import is_module
 from .scan import parse_version
 
 DATA = Path(__file__).parent / "data"
@@ -99,15 +100,22 @@ class Table(Mapping[str, str]):
     """A map that is searched as text, because parsing it would take far longer."""
 
     def __init__(
-        self, lines: bytes, valid: re.Pattern[str] = PACKAGE, programs: Path | None = None
+        self,
+        lines: bytes,
+        valid: re.Pattern[str] = PACKAGE,
+        programs: Path | None = None,
+        modules: Path | None = None,
     ) -> None:
         self._lines = lines
         self._valid = valid
         self._programs_path = programs
+        self._modules_path = modules
 
     def __getitem__(self, name: str) -> str:
         if name.startswith("bin:") and self._programs_path:
             return self._programs[name]
+        if self._modules_path and is_module(name):
+            return self._modules[name]
         key = f"\n{name}\t".encode("utf-8", "surrogateescape")
         start = self._lines.find(key)
         if start < 0 or "\n" in name or "\t" in name:
@@ -120,6 +128,8 @@ class Table(Mapping[str, str]):
 
     def starting_with(self, prefix: str) -> list[str]:
         """The names that begin like this, without parsing the others."""
+        if self._modules_path and is_module(prefix):
+            return self._modules.starting_with(prefix)
         start = self._lines.find(f"\n{prefix}".encode("utf-8", "surrogateescape"))
         names = []
         while start >= 0 and self._lines.startswith(prefix.encode(), start + 1):
@@ -129,7 +139,8 @@ class Table(Mapping[str, str]):
         return [name for name in names if name in self]
 
     def names_of(self, package: str) -> list[str]:
-        """What the package has, without parsing the rest: libraries, or programs if it has none."""
+        """What the package has, without parsing the rest: libraries, or programs if it has none,
+        or else what a language loads."""
         names = []
         for ending in ("\n", "@"):  # name, or name@repository
             value = f"\t{package}{ending}".encode()
@@ -138,15 +149,24 @@ class Table(Mapping[str, str]):
                 start = self._lines.rfind(b"\n", 0, end) + 1
                 names.append(self._lines[start:end].decode(errors="replace"))
                 end = self._lines.find(value, end + 1)
-        return names or (self._programs.names_of(package) if self._programs_path else [])
+        if not names and self._programs_path:
+            names = self._programs.names_of(package)
+        if not names and self._modules_path:
+            names = self._modules.names_of(package)
+        return names
 
     @cached_property
     def _programs(self) -> Table:
         """Three times the size of the rest, so read only when a program is missing."""
-        assert self._programs_path  # noqa: S101
-        if not self._programs_path.exists():
-            return Table(b"\n")
-        return read_table(self._programs_path, self._valid)[0]
+        return self._read(self._programs_path)
+
+    @cached_property
+    def _modules(self) -> Table:
+        """What languages load by name, perl:XML::Parser, read only when one is missing."""
+        return self._read(self._modules_path)
+
+    def _read(self, path: Path | None) -> Table:
+        return read_table(path, self._valid)[0] if path and path.exists() else Table(b"\n")
 
     @cached_property
     def _all(self) -> dict[str, str]:
@@ -307,9 +327,8 @@ def find_distro(wanted: str, arch: str | None = None) -> Distro:
             not version or version == release or version.startswith(release + ".")
         ):
             file = f"{candidate.replace(':', '-')}.txt.gz"
-            programs = DATA / "programs" / file
             changed = (DATA / file).stat().st_mtime_ns
-            table, versions = _read_map(DATA / file, programs, changed)
+            table, versions = _read_map(DATA, file, changed)
             cpu = arch or machine_arch()
             port = DATA / cpu / file
             if re.fullmatch(r"\w+", cpu) and port.is_file():
@@ -320,18 +339,25 @@ def find_distro(wanted: str, arch: str | None = None) -> Distro:
 
 
 def read_table(
-    path: Path, valid: re.Pattern[str] = PACKAGE, *, programs: Path | None = None
+    path: Path,
+    valid: re.Pattern[str] = PACKAGE,
+    *,
+    programs: Path | None = None,
+    modules: Path | None = None,
 ) -> tuple[Table, dict[str, str]]:
-    """With `programs`, the file of bin: names, read the first time one is looked up."""
+    """With `programs`, the file of bin: names, read the first time one is looked up. The same for
+    `modules` and what languages load."""
     header, _, lines = gzip.decompress(path.read_bytes()).partition(b"\n")
-    table = Table(b"\n" + lines, valid, programs)
+    table = Table(b"\n" + lines, valid, programs, modules)
     return table, dict(item.split("=") for item in header.decode().split())
 
 
 @functools.cache
-def _read_map(path: Path, programs: Path, changed: int) -> tuple[Table, dict[str, str]]:
+def _read_map(data: Path, file: str, changed: int) -> tuple[Table, dict[str, str]]:
     """Once per process, as one missing library is looked up in every release."""
-    table, versions = read_table(path, programs=programs)
+    table, versions = read_table(
+        data / file, programs=data / "programs" / file, modules=data / "modules" / file
+    )
     return table, _with_gcc(versions)
 
 

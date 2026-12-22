@@ -260,7 +260,14 @@ def success(command, stdout, **more):
 
 
 @pytest.mark.parametrize(
-    "command", ["cat app.py", "cd sub && sed -n 1,9p app.py; python3 x", "head {root}/sub/app.py"]
+    "command",
+    [
+        "cat app.py",
+        "cd sub && sed -n 1,9p app.py; python3 x",
+        "head {root}/sub/app.py",
+        "R={root}/sub; cd $R; cat app.py",
+        "R={root}; cat ${{R}}/sub/app.py",
+    ],
 )
 def test_an_error_written_in_a_source_file_was_read_not_hit(tmp_path, capsys, command):
     """A session that read this project's own source was told to install libgl1."""

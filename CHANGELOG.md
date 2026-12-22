@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+`pkgpls needs` answers before anything fails. It reads `requirements.txt`, `pyproject.toml`,
+`uv.lock`, `Cargo.lock`, `Gemfile.lock`, `package.json`, `go.mod`, `DESCRIPTION`, `cpanfile` or a
+`.cabal` file, or takes names, and gives the packages to install before building those projects from
+source, on any of the 22 releases. The knowledge is Debian's: its recipes build over 1,300 projects of
+these languages that need a system library, and `tools/build_needs.py` reads what each one declares.
+
+On openSUSE Leap 16 and Tumbleweed, `libssl.pc` and `libcrypto.pc` are OpenSSL's (`libopenssl-devel`),
+not LibreSSL's or AWS-LC's, whose modules have the same names.
+
+What languages and frameworks load by name now has an answer. `tools/build_modules.py` reads the
+distributions' lists of files into a new map, `data/modules`, opened only when such a name is
+missing: Perl modules (`Can't locate XML/Parser.pm`; on Fedora also Perl's own, `perl-FindBin`), PHP
+extensions, LaTeX styles, GObject typelibs, GStreamer elements, Fortran modules, Erlang applications,
+GSettings schemas, PostgreSQL extensions, and the Python modules that come with the system and not
+from PyPI (`gi`, `tkinter`, `ensurepip`, `apt`, `bcc`...). `No module named 'requests'` still names
+nothing. A package that has only such files is found by another release's name too:
+`python3-gi` on Fedora is `python3-gobject-base`.
+
+- Programs and libraries that a Python package or a script asks for in its own words: Tesseract,
+  Poppler, Graphviz, ffmpeg, libmagic, ZBar, SDL2, libusb, Git LFS, xauth, Ghostscript, `jq is
+  required but it's not installed`.
+- Messages of phpize, Elixir's Mix, Cabal, opam, SwiftPM, Bazel, Yocto, Flutter's CMake, autoconf's
+  undefined macros, Linux's Makefile, libvirt, FUSE, node-gyp without Python, Gradle without Java.
+- On Debian and Ubuntu, `java`, `javac` and the MPI compilers, which `update-alternatives` names and
+  no index lists, and `gcc-multilib` for a 32-bit build.
+- The hook follows variables the command sets (`R=/repo; cd $R; cat test.py`), so an error quoted in
+  that file is no longer taken for one that happened.
+- A Dev Container Feature, by Epic-Drytu ([#24](https://github.com/lucas-gonzales-dev/pkgpls/pull/24)).
+- `tools/blind_spots.py` lists what pkgpls cannot read yet, and mines build logs for more with a
+  System One model. [docs/architecture.md](docs/architecture.md) and
+  [docs/frontier.md](docs/frontier.md) say how it all works and where it can go.
+
 A wider run of `tests/e2e/pip-source.sh`: 28 more PyPI packages with native code, on Fedora 45
 and Debian 13, the failures sorted by `tools/triage.py` (Jev). On Fedora, pkgpls got 13 of the 19
 builds that needed a system package through; with these fixes, 18 (the last is mpi4py, whose MPI

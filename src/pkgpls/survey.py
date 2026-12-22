@@ -10,8 +10,18 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import distro as distro_module
-from .distro import HEADERS, PACKAGES, Distro, Table, find_distro, read_table, supported
+from .distro import (
+    HEADERS,
+    PACKAGES,
+    Distro,
+    Table,
+    find_distro,
+    names_starting_with,
+    read_table,
+    supported,
+)
 from .english import in_english
+from .modules import KINDS, SYSTEM_PYTHON, is_module
 from .scan import ScanResult, find_too_new, parse_version, scan
 
 # Any dotted name. Whether it is a library is decided by _is_library, because a pattern that
@@ -22,6 +32,7 @@ _HEADER = r"[\w./+-]+\.(?:h|hh|hpp|hxx)"
 _MODULE = r"[\w.+-]+"
 _CONFIG = r"[\w.+-]+?[-_]config"  # gsl-config, mysql_config
 _PROGRAM = r"[\w+-]+"
+_PATH = r"\w+(?:/\w+){0,8}"
 _PACKAGE = r"[A-Za-z0-9][\w.+-]*(?<![.])"
 _LOOKS_PACKAGED = re.compile(r"^lib|[-\d]")  # libasound2, zlib1g-dev, openssl-devel
 _QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
@@ -94,6 +105,56 @@ def _linked(names: str) -> str:
 
 def _package_names(names: str) -> str:
     return " ".join(f"package:{name}" for name in names.split())
+
+
+def _perl_module(path: str) -> str:
+    return "perl:" + path.replace("/", "::")
+
+
+def _python_part(name: str) -> str:
+    return f"python:{name}" if name in SYSTEM_PYTHON else ""
+
+
+# PHP calls a function that an extension has, and does not say which
+_PHP_FUNCTIONS = {
+    "mb_": "mbstring",
+    "curl_": "curl",
+    "simplexml_": "simplexml",
+    "xml_parser_": "xml",
+    "gmp_": "gmp",
+    "bcadd": "bcmath",
+    "bcsub": "bcmath",
+    "bcmul": "bcmath",
+    "bcdiv": "bcmath",
+    "bccomp": "bcmath",
+    "ldap_": "ldap",
+    "mysqli_": "mysqli",
+    "pg_": "pgsql",
+    "imagecreate": "gd",
+    "imagettf": "gd",
+    "gd_info": "gd",
+    "sodium_": "sodium",
+    "pcntl_": "pcntl",
+    "posix_": "posix",
+    "iconv_": "iconv",
+    "ctype_": "ctype",
+    "snmp": "snmp",
+    "imap_": "imap",
+}
+
+
+def _php_function(name: str) -> str:
+    found = (ext for start, ext in _PHP_FUNCTIONS.items() if name.startswith(start))
+    return next((f"php:{extension}" for extension in found), "")
+
+
+def _tools(names: str) -> str:
+    return " ".join(f"bin:{name}" for name in names.split())
+
+
+def _pc_list(names: str) -> str:
+    """CMake's pkg_check_modules writes one module per line: " - gtk+-3.0"."""
+    return " ".join(f"{name.strip(' -')}.pc" for name in names.split("\n") if name.strip(" -"))
 
 
 # How loaders, compilers, linkers and pkg-config say that something is missing.
@@ -280,6 +341,88 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"(?<![\w.+-])({_PACKAGE}) \(no such package\):", "package:{}"),  # apk
         (rf"target not found: ({_PACKAGE})", "package:{}"),  # pacman
         (rf"Package '({_PACKAGE})' not found in repository pool", "package:{}"),  # xbps
+        # What languages and frameworks load by name, see modules.py
+        (rf"Can't locate ({_PATH})\.pm in @INC", _perl_module),
+        (rf"No module named {_QUOTE}(\w+){_QUOTE}", _python_part),
+        (r"because (ensurepip) is not\s+available", _python_part),  # Debian's python3 -m venv
+        (r"requires (?:PHP extension )?ext-(\w+) [^\n]{1,60}?\bis missing", "php:{}"),  # Composer
+        (r"Call to undefined function \\?(\w+)\(\)", _php_function),
+        (  # PyGObject and GJS
+            r"(?:Namespace|namespace) '?(\w+)'?(?: not available for|,) version '?([\d.]+?)'?"
+            r"(?=\.?(?:\s|$)| not found)",
+            "typelib:{}-{}",
+        ),
+        (r"ValueError: Namespace (\w+) not available(?! for)", "typelib:{}"),
+        # Fedora's Python, for the parts it splits off
+        (rf"Install the ({_PACKAGE}) RPM package to use", "package:{}"),
+        (r"cannot import name '?(\w+)'?, introspection typelib not found", "typelib:{}"),
+        (r"LaTeX Error: File `([\w.+-]+\.(?:sty|cls))' not found", "tex:{}"),
+        (r"no element \"([\w-]+)\"", "gst:{}"),  # gst-launch
+        (rf"Cannot open module file {_QUOTE}([\w.-]+\.mod){_QUOTE}", "fortran:{}"),  # gfortran
+        (r"Settings schema '([\w.-]+)' is not installed", "schema:{}"),
+        (r"could not find application file: (\w+)\.app\b", "erlang:{}"),
+        (
+            r"open extension control file \"/usr/share/(?:postgresql|pgsql)/(\d+/)?extension/"
+            r"([\w-]+)\.control\"",
+            "pgext:{}{}",
+        ),
+        # Tools that say it in their own words
+        (r"gyp ERR! find (Python) Could not find any Python", "bin:python3"),
+        (r"no '(java)' command could be found", "bin:java"),  # Gradle, Maven
+        (r"(Fontconfig) head is null", "libfontconfig.so.1"),  # OpenJDK's AWT without a screen
+        (r"can't find header files for (ruby) at", "ruby.h"),
+        (r"Cannot find (autoconf)\. Please check your autoconf", "bin:autoconf"),  # phpize
+        (r"(Expat) must be installed prior to building XML::Parser", "expat.h"),
+        (r"pkg-config package ([\w.+-]+?)-(?:any|[<>=^][^\n,]{0,40}), not found", "{}.pc"),  # Cabal
+        (r"\(Mix\) \"(\w+)\" not found in the path", "bin:{}"),
+        (r"possibly undefined macro: (AC_PROG_LIBTOOL|LT_INIT|AM_PROG_LIBTOOL)", "bin:libtoolize"),
+        (
+            r"syntax error near unexpected token `[^\n]{1,200}\n[^\n]{1,200}`(PKG_)",
+            "bin:pkg-config",
+        ),
+        (r"Cannot find (gcc) or CC; either correct your path", "bin:gcc"),  # Bazel
+        (r"required tools \(as specified by HOSTTOOLS\)[^\n]{1,120}:\n +([\w +.-]+)", _tools),
+        (r"please install (libelf)-dev, libelf-devel", "libelf.pc"),  # Linux's Makefile
+        (
+            r"The following required packages were not found:\n\n((?: - [\w.+-]+\n?){1,20})",
+            _pc_list,
+        ),
+        (r"No time zone (found) with key", "tzdata"),
+        (r"failed to exec (fusermount3?):", "bin:{}"),
+        (r"Cannot find '([\w-]+)' in path", "bin:{}"),  # libvirt
+        # Python packages that run a program or open a library of the system
+        (
+            rf"(?<![\w./+-])({_PROGRAM}) is not installed or it's not in your PATH",
+            "bin:{}",
+        ),  # pytesseract
+        (r"Unable to get page count\. Is (poppler) installed", "bin:pdfinfo"),  # pdf2image
+        (rf"failed to execute (?:PosixPath\()?{_QUOTE}({_PROGRAM}){_QUOTE}", "bin:{}"),  # graphviz
+        (r"Couldn't find (ffmpeg) or avconv", "bin:ffmpeg"),  # pydub
+        (r"Couldn't find (ffprobe) or avprobe", "bin:ffprobe"),
+        (r"failed to find (libmagic)\b", "libmagic.so.1"),  # python-magic
+        (r"Unable to find (zbar) shared library", "libzbar.so.0"),  # pyzbar
+        (r"could not find any library for (SDL2) ", "libSDL2-2.0.so.0"),  # PySDL2
+        (r"usb\.core\.(NoBackendError)", "libusb-1.0.so.0"),  # PyUSB
+        # Scripts that look for a program before they start
+        (rf"{_QUOTE}({_PROGRAM}){_QUOTE} executable needs to be in PATH", "bin:{}"),  # Selenium
+        (rf"{_QUOTE}({_PROGRAM}){_QUOTE} was not found on your path", "bin:{}"),  # Git LFS
+        (rf"(?<![\w./+-])({_PROGRAM}) is required but (?:it's )?not installed", "bin:{}"),
+        (rf"must have {_QUOTE}?({_PROGRAM}){_QUOTE}? installed to (?:compile|build)", "bin:{}"),
+        (rf"must install the ({_PROGRAM}) program", "bin:{}"),  # Ansible, sshpass
+        (rf"WARNING: {_QUOTE}({_PROGRAM}){_QUOTE} is missing on your system", "bin:{}"),  # automake
+        (
+            rf"(?<![\w./+-])({_PROGRAM}) not found\. Please select a different --pdf-engine",
+            "bin:{}",
+        ),
+        (rf"FailedToExecuteCommand [`'\"]+({_PROGRAM})", "bin:{}"),  # ImageMagick's delegates
+        (r"error: (xauth) command not found", "bin:xauth"),  # xvfb-run
+        # opam's depext, SwiftPM and R packages, which name the package of one distribution
+        (
+            r"system packages will first need to be installed:"
+            rf"\n +({_PACKAGE}(?: {_PACKAGE}){{0,30}})",
+            _package_names,
+        ),
+        (rf"using your system-packager:\n +apt-get install ({_PACKAGE})", "package:{}"),
         (rf"cannot load library {_QUOTE}({_DOTTED}){_QUOTE}", _library_file),
         (rf"no library called {_QUOTE}({_DOTTED}){_QUOTE} was found", _library_file),
     )
@@ -369,7 +512,7 @@ _PKG_CONFIG_PROBE = re.compile(rf"checking for pkg-config for ({_MODULE})\.\.\. 
 # the library it lacks.
 _NAMES = re.compile(
     rf"(?<![^\s\"'`<]){_HEADER}(?![^\s\"'`>:,])|(?<!\S){_MODULE}\.pc(?!\S)|(?<!\S)-l{_MODULE}(?<!\.)(?!\S)"
-    rf"|(?<!\S)\w+-?_?config(?!\S)|(?<!\S)cmake:{_MODULE}(?!\S)|(?<![\w./+-])(?P<library>{_DOTTED})"
+    rf"|(?<!\S)\w+-?_?config(?!\S)|(?<!\S)cmake:{_MODULE}(?!\S)|(?<!\S)(?:{'|'.join(KINDS)})[\w.:/+-]+(?!\S)|(?<![\w./+-])(?P<library>{_DOTTED})"
 )
 
 
@@ -430,6 +573,11 @@ def names_in(text: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def _written(kind: str, name: str, match: re.Match[str]) -> str:
+    """The kind with what was found in its braces: two for typelib:{}-{}, Gtk and 4.0."""
+    return kind.format(name) if kind.count("{}") < 2 else kind.format(*match.groups(default=""))
+
+
 def errors_in(text: str, *, probes: bool) -> list[str]:
     """What error messages in the text say is missing, without the plain names of names_in.
 
@@ -443,7 +591,7 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
         for match in error.finditer(text)
         if (name := next(group for group in match.groups() if group))
         and (not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(name))
-        for missing in (kind(name) if callable(kind) else kind.format(name)).split()
+        for missing in (kind(name) if callable(kind) else _written(kind, name, match)).split()
     ]
     if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
@@ -536,6 +684,17 @@ _FREETDS = {
     "arch": "freetds",
     "void": "freetds-devel",
 }
+_INSTALLABLE = (
+    "debian",
+    "ubuntu",
+    "fedora",
+    "rhel",
+    "amazonlinux",
+    "alpine",
+    "wolfi",
+    "arch",
+    "void",
+)
 _DEVELOPMENT = {
     "stdc++": {
         "debian": "g++",
@@ -589,6 +748,49 @@ _DEVELOPMENT = {
             )
         }
         for part, library in (("rados", "librados"), ("rbd", "librbd"), ("cephfs", "libcephfs"))
+    },
+    # Python's zoneinfo without the time zones of the system
+    "tzdata": dict.fromkeys(_INSTALLABLE, "tzdata")
+    | {"opensuse": "timezone", "tumbleweed": "timezone"},
+    # The file that a 32-bit build needs is in both, and only the 32-bit one helps
+    "bits/libc-header-start.h": {"debian": "gcc-multilib", "ubuntu": "gcc-multilib"},
+    "ruby.h": {
+        "debian": "ruby-dev",
+        "ubuntu": "ruby-dev",
+        "fedora": "ruby-devel",
+        "rhel": "ruby-devel",
+        "opensuse": "ruby-devel",
+        "tumbleweed": "ruby-devel",
+        "alpine": "ruby-dev",
+        "arch": "ruby",
+        "void": "ruby-devel",
+    },
+    # Debian names them for the implementation, and update-alternatives makes the plain names
+    **{
+        f"bin:{program}": {
+            "debian": "mpi-default-dev",
+            "ubuntu": "mpi-default-dev",
+        }
+        for program in ("mpicc", "mpic++", "mpicxx", "mpif90", "mpifort")
+    },
+    **{
+        f"bin:{program}": {"debian": package, "ubuntu": package}
+        for program, package in (
+            ("java", "default-jre-headless"),
+            ("javac", "default-jdk-headless"),
+        )
+    },
+    "gfortran": {
+        "debian": "gfortran",
+        "ubuntu": "gfortran",
+        "fedora": "gcc-gfortran",
+        "rhel": "gcc-gfortran",
+        "amazonlinux": "gcc-gfortran",
+        "opensuse": "gcc-fortran",
+        "tumbleweed": "gcc-fortran",
+        "alpine": "gfortran",
+        "arch": "gcc-fortran",
+        "void": "gcc-fortran",
     },
     # psycopg2: on openSUSE pg_config is not with libpq's headers, but this requires them
     "pg_config": {"opensuse": "postgresql-server-devel", "tumbleweed": "postgresql-server-devel"},
@@ -688,6 +890,8 @@ def provider(name: str, distro: Distro) -> str | None:
         return f"{family} {offered}" if enough else None
     if name.startswith("package:"):
         return _same_files(name.removeprefix("package:"), distro)
+    if is_module(name):
+        return _module_package(name, distro)
     if name in distro.packages:
         return distro.packages[name]
     if name in _IN_SUBDIRECTORY:  # winscard.h for pcsclite, in /usr/include/PCSC
@@ -718,6 +922,17 @@ def provider(name: str, distro: Distro) -> str | None:
         # -lgdbm, which has neither: the package with the header of the same name
         package = package or (provider(f"{own}.h", distro) if own.isidentifier() else None)
     return package if package or _is_library(name) else distro.packages.get(f"bin:{name}")
+
+
+def _module_package(name: str, distro: Distro) -> str | None:
+    if found := distro.packages.get(name):
+        return found
+    if name.startswith("typelib:") and "-" not in name:  # the import did not ask for a version
+        versions = names_starting_with(distro.packages, f"{name}-")
+        numbers = [version for version in versions if re.fullmatch(r".*-[\d.]+", version)]
+        newest = max(numbers, key=lambda n: parse_version(n.rpartition("-")[2]), default=None)
+        return distro.packages[newest] if newest else None
+    return None
 
 
 @dataclass(frozen=True)

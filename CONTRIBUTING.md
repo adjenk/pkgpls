@@ -17,6 +17,11 @@ pytest && ruff check . && ruff format --check . && mypy
 | `tests/test_faults.py` | Races, permissions, odd encodings, full disks, hostile files |
 | `tests/e2e/run.sh` | Runs in clean containers: import fails, install, import works, unit tests |
 | `tools/local_ci.py` | Runs all of the above on every supported distro, without Docker or GitHub |
+| `src/pkgpls/modules.py` | Names of what a language loads: Perl, PHP, LaTeX, GObject... |
+| `src/pkgpls/needs.py` | What projects need to be built, from their manifests |
+| `tools/build_needs.py` | Builds that map from Debian's recipes |
+| `tools/build_modules.py` | Builds their maps from the lists of files |
+| `tools/blind_spots.py` | Shows what pkgpls cannot read yet, and mines logs for more |
 | `tools/triage.py` | Sorts the builds an e2e run could not finish by cause, with TypeSafe's Jev (optional) |
 
 On Linux x86-64 with bubblewrap, this is the whole CI on your machine. It downloads about 1 GB of
@@ -26,6 +31,9 @@ official images the first time:
 python tools/local_ci.py                  # everything
 python tools/local_ci.py debian:13        # one distro
 ```
+
+[docs/architecture.md](docs/architecture.md) explains how the parts fit and what must stay true, and
+[docs/frontier.md](docs/frontier.md) what was measured and what comes next.
 
 Tests build their own ELF files (`tests/elfbuilder.py`), so no compiler is needed. Write the
 failing test first.

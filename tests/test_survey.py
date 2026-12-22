@@ -282,8 +282,26 @@ def test_check_uses_the_versions_of_this_machine(tmp_path, capsys, monkeypatch):
         "cannot load library '" + "a-1" * 50_000,
         ("pkg-config" + " " * 19) * 10_000,
         "/" + "a/" * 50_000 + "mkmf.lo",
+        "Can't locate " + "a/" * 50_000,
+        "'a" * 50_000,
+        "a+1-" * 50_000,
+        "The following required packages were not found:\n\n" + " - a\n" * 20_000,
     ],
-    ids=["dotted", "loader", "ldd", "header", "pkg-config", "dots", "cffi", "spaces", "mkmf"],
+    ids=[
+        "dotted",
+        "loader",
+        "ldd",
+        "header",
+        "pkg-config",
+        "dots",
+        "cffi",
+        "spaces",
+        "mkmf",
+        "perl",
+        "quotes",
+        "programs",
+        "cmake",
+    ],
 )
 def test_hostile_logs_take_linear_time(text):
     # A log comes from a build that anybody can write. These took minutes with the first patterns.
