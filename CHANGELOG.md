@@ -70,6 +70,15 @@ which also makes `tests/e2e/r-packages.sh` run on Fedora and Alpine (24 of its 2
 built on Fedora): `libudunits2.so was not found` (units) names udunits2's development package on
 Fedora, RHEL (EPEL), openSUSE and Alpine, where only its runtime library was known.
 
+And of `tests/e2e/go-source.sh`: 20 more cgo packages (PortAudio, libvirt, libusb, seccomp,
+OpenGL, ImageMagick, libvips, Tesseract, CZMQ, LXC, MuPDF, FFmpeg, ODBC, PAM and others) on
+Fedora 45 and Debian 13. pkgpls named the right packages for every one that needed them but
+go-ceph, which Jev agreed was a missing package:
+
+- Ceph's client headers, `rados/librados.h`, `rbd/librbd.h` and `cephfs/libcephfs.h`, name
+  their development packages on Debian, Ubuntu, Fedora and openSUSE, where only the runtime
+  libraries were known.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

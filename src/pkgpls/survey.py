@@ -536,6 +536,20 @@ _DEVELOPMENT = {
         "arch": "leveldb",
         "void": "leveldb-devel",
     },
+    # Ceph's client headers (go-ceph): rados/librados.h, rbd/librbd.h, cephfs/libcephfs.h
+    **{
+        f"{part}/": {
+            family: f"{library}-{suffix}"
+            for family, suffix in (
+                ("debian", "dev"),
+                ("ubuntu", "dev"),
+                ("fedora", "devel"),
+                ("opensuse", "devel"),
+                ("tumbleweed", "devel"),
+            )
+        }
+        for part, library in (("rados", "librados"), ("rbd", "librbd"), ("cephfs", "libcephfs"))
+    },
     # R's units: "libudunits2.so was not found"; elsewhere only the runtime library is indexed
     "udunits2": {
         "fedora": "udunits2-devel",
