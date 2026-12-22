@@ -107,6 +107,10 @@ Void answers 100 and Wolfi 93.
   list theirs under the plain name. 24 more programs have an answer on Void (`pkg-config`, `clang`,
   `cargo`, `go`, `meson`, `m4`, `pg_config` and others), and 5 on Wolfi (`pkg-config`, `clang`,
   `go`, `npm`, `protoc`). Each name was checked against the distro's own repository.
+- Void's index declares pkg-config modules only for some packages. The map builder now reads the
+  list of files at the start of the other development packages: of the 1963 modules that Debian,
+  Ubuntu, Fedora, Tumbleweed, Arch and Alpine all have, Void went from 1203 to 1816. Among the new
+  ones are `libcrypto`, `jansson`, `libssh2`, `fmt` and `gtest`.
 - On Void, the development packages for augeas, Avahi's `dns_sd.h`, libgpg-error, czmq, libedit,
   libmagic and libseccomp. On Wolfi, FreeTDS and udunits2.
 

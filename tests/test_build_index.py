@@ -2,6 +2,8 @@ import gzip
 import io
 import plistlib
 import tarfile
+import urllib.error
+from types import SimpleNamespace
 
 import pytest
 
@@ -406,3 +408,48 @@ def test_shipped_arm64_ports_are_small_and_sound(path):
     pairs = dict(line.split("\t") for line in lines)
     assert all(package == "-" or PACKAGE.fullmatch(package) for package in pairs.values())
     assert "ld-linux-x86-64.so.2" not in pairs or pairs["ld-linux-x86-64.so.2"] == "-"
+
+
+def test_void_packages_whose_modules_are_only_in_their_files(monkeypatch, tmp_path):
+    fields = {"architecture": "x86_64", "installed_size": 1}
+    plist = {
+        "jansson": {"pkgver": "jansson-2_1", **fields},
+        "jansson-devel": {"pkgver": "jansson-devel-2_1", **fields},
+        "gtk-devel": {"pkgver": "gtk-devel-1_1", "provides": ["pc:gtk-1_1"], **fields},
+        "old-devel": {"pkgver": "old-devel-1_1", **fields, "installed_size": 0},
+        "apr-devel": {"pkgver": "apr-devel-1_1", **fields},
+    }
+    paths = ["/usr/lib/pkgconfig/jansson.pc", "/usr/bin/jansson-config", "/usr/include/jansson.h"]
+    files = {"files": [{"file": path} for path in paths[:2]], "links": [{"file": paths[2]}]}
+    package = tgz({"./props.plist": "", "./files.plist": plistlib.dumps(files).decode()}).read()
+    asked, refusals = [], [True]
+
+    def download(url, byte_range=None):
+        if refusals:  # Void's server allows few requests at a time
+            refusals.pop()
+            raise urllib.error.HTTPError(url, 429, "", {"Retry-After": "7"}, None)
+        asked.append(url)
+        return package
+
+    waits = []
+    monkeypatch.setattr(bi.time, "sleep", waits.append)
+    monkeypatch.setattr(bi, "_unzstd", gzip.decompress)
+    monkeypatch.setattr(bi, "_download", download)
+    monkeypatch.setattr(
+        bi.subprocess,
+        "run",
+        lambda _, input, **__: SimpleNamespace(stdout=gzip.decompress(input)),
+    )
+    known = tmp_path / "void_files.txt"
+    known.write_text("apr-devel\tbin:apr-1-config pc:apr-1\n")
+    expected = {
+        ("pc:jansson", "jansson-devel"),
+        ("bin:jansson-config", "jansson-devel"),
+        ("pc:apr-1", "apr-devel"),
+        ("bin:apr-1-config", "apr-devel"),
+    }
+    for _ in range(2):  # the second time nothing is asked
+        index = tgz({"index.plist": plistlib.dumps(plist).decode()})
+        assert set(bi.read_xbps_files(index, "https://void/current", known)) == expected
+    assert asked == ["https://void/current/jansson-devel-2_1.x86_64.xbps"]
+    assert 7 in waits

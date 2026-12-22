@@ -18,6 +18,11 @@ from pkgpls.survey import provider
         ("void", "bin:pg_config", "postgresql-libs-devel"),
         ("void", "bin:Magick++-config", "libmagick-devel"),
         ("void", "augeas.pc", "augeas-devel"),
+        # Only the packages' lists of files have these
+        ("void", "libcrypto.pc", "openssl-devel"),
+        ("void", "jansson.h", "jansson-devel"),
+        ("void", "libssh2.pc", "libssh2-devel"),
+        ("void", "bin:apr-1-config", "apr-devel"),
         ("void", "dns_sd.h", "avahi-compat-libs-devel"),
         ("void", "libmagic.pc", "file-devel"),
         ("wolfi", "bin:pkg-config", "pkgconf"),

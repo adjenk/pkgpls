@@ -13,6 +13,7 @@ import re
 import struct
 import subprocess
 import tarfile
+import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
@@ -21,6 +22,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import IO, Any
 from xml.etree import ElementTree
+from xml.parsers.expat import ExpatError
 
 import tomllib
 
@@ -177,18 +179,88 @@ def parse_apk(source: IO[bytes]) -> Pairs:
                 yield f"bin:{name}", package
 
 
-def parse_xbps(source: IO[bytes]) -> Pairs:
+def _xbps_index(source: IO[bytes]) -> dict[str, dict[str, Any]]:
     with tarfile.open(fileobj=io.BytesIO(_unzstd(source.read()))) as tar:
         index = tar.extractfile("index.plist")
         assert index is not None  # noqa: S101
-        for package, fields in plistlib.load(index).items():
-            if package == "glibc":
-                yield _glibc(fields["pkgver"].removeprefix("glibc-")), package
-            for library in fields.get("shlib-provides", []):
-                yield library, package
-            for provide in fields.get("provides", []):
-                if provide.startswith("pc:"):
-                    yield provide.rpartition("-")[0], package
+        packages: dict[str, dict[str, Any]] = plistlib.load(index)
+        return packages
+
+
+def parse_xbps(source: IO[bytes]) -> Pairs:
+    for package, fields in _xbps_index(source).items():
+        if package == "glibc":
+            yield _glibc(fields["pkgver"].removeprefix("glibc-")), package
+        for library in fields.get("shlib-provides", []):
+            yield library, package
+        for provide in fields.get("provides", []):
+            if provide.startswith("pc:"):
+                yield provide.rpartition("-")[0], package
+
+
+def read_xbps_files(source: IO[bytes], base: str, known: Path) -> Pairs:
+    """Modules and programs of Void's development packages that the index has no modules for: only
+    the packages built in the last years declare them. The list of files is at the start of a
+    package, so a few kilobytes are enough. `known` keeps what was read, a package per line, so
+    that a rebuild asks the server only for packages that are new. Without the file, it reads all."""
+    wanted = {
+        package: f"{base}/{fields['pkgver']}.{fields['architecture']}.xbps"
+        for package, fields in _xbps_index(source).items()
+        if package.endswith("-devel")
+        and fields.get("installed_size")
+        and not any(provide.startswith("pc:") for provide in fields.get("provides", []))
+    }
+    lines = known.read_text().splitlines() if known.exists() else []
+    names = {
+        package: found.split() for package, _, found in (line.partition("\t") for line in lines)
+    }
+    try:
+        for package in sorted(wanted.keys() - names.keys()):
+            files = _xbps_files(wanted[package])
+            modules = {f"pc:{match[1]}" for match in map(_PC_FILE.fullmatch, files) if match}
+            programs = {f"bin:{match[1]}" for match in map(_PROGRAM.fullmatch, files) if match}
+            names[package] = sorted(modules | programs)
+    finally:  # also when the server stops answering: the next run goes on from there
+        rows = (f"{package}\t{' '.join(found)}\n" for package, found in sorted(names.items()))
+        known.write_text("".join(rows))
+    for package in wanted:
+        for name in names[package]:
+            yield name, package
+
+
+def _slowly(url: str, byte_range: str) -> bytes:
+    """Void's server allows few requests, and says how long to wait after too many."""
+    for attempt in range(6):
+        time.sleep(0.4)
+        try:
+            return _download(url, byte_range)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or attempt == 5:
+                raise
+            wait = error.headers.get("Retry-After", "")
+            time.sleep(min(int(wait), 600) if wait.isdigit() else 30 * 2**attempt)
+    raise AssertionError
+
+
+def _xbps_files(url: str) -> list[str]:
+    """The files of a package, as usr/bin/name."""
+    for last in (1 << 15, 1 << 20):
+        start = _slowly(url, f"0-{last - 1}")
+        # The rest is missing, so zstd fails after it unpacked what is there
+        command = ["zstd", "-dc"]
+        unpacked = subprocess.run(command, input=start, capture_output=True).stdout  # noqa: S603
+        try:
+            with tarfile.open(fileobj=io.BytesIO(unpacked), mode="r|") as tar:
+                for member in tar:
+                    if member.name.endswith("files.plist"):
+                        file = tar.extractfile(member)
+                        assert file is not None  # noqa: S101
+                        found = plistlib.loads(file.read())
+                        entries = found.get("files", []) + found.get("links", [])
+                        return [entry["file"].lstrip("/") for entry in entries]
+        except (tarfile.TarError, plistlib.InvalidFileException, ExpatError):
+            continue
+    raise SystemExit(f"no list of files in {url}")
 
 
 def parse_arch(source: IO[bytes]) -> Pairs:
@@ -415,6 +487,9 @@ def read_pairs(distro: Mapping[str, Any], arch: str = "x86_64") -> list[tuple[st
         is_rpm = distro["format"] == "rpm"
         source = _open_rpm(url) if is_rpm else io.BytesIO(_download(url))
         pairs += parse(source)
+        if distro["format"] == "xbps":
+            source.seek(0)
+            pairs += read_xbps_files(source, url.rpartition("/")[0], TOOLS / "void_files.txt")
         for component in distro.get("components", []):
             packages = (
                 f"{url.rpartition('/')[0]}/{component}/binary-{_DEBIAN_ARCH[arch]}/Packages.gz"

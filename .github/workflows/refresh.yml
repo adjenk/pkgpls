@@ -27,7 +27,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           gh auth setup-git
           git switch -C refresh-package-maps
-          git commit -m "Refresh package maps" -- src/pkgpls/data src/pkgpls/headers.txt.gz src/pkgpls/pypi.txt.gz
+          git commit -m "Refresh package maps" -- src/pkgpls/data src/pkgpls/headers.txt.gz src/pkgpls/pypi.txt.gz tools/void_files.txt
           git push -f origin refresh-package-maps
           gh pr view refresh-package-maps --json state --jq .state | grep -q OPEN ||
             gh pr create --head refresh-package-maps --title "Refresh package maps" \

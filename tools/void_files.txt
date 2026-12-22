@@ -1,0 +1,1526 @@
+66-devel	
+AppStream-qt-devel	
+CSFML-devel	
+CUnit-devel	pc:cunit
+Chipmunk2D-devel	
+DirectXShaderCompiler-devel	bin:dxc
+Field3D-devel	
+FreeRADIUS-devel	
+Haru-devel	
+Ice-devel	
+KDSoap-devel	
+LimeSuite-devel	pc:LimeSuite
+LuaJIT-devel	pc:luajit
+Lucene++-devel	pc:liblucene++ pc:liblucene++-contrib
+MEGAsdk-devel	pc:libmega
+ORBit2-devel	bin:orbit2-config pc:ORBit-2.0 pc:ORBit-CosNaming-2.0 pc:ORBit-idl-2.0 pc:ORBit-imodule-2.0
+OpenSubdiv-devel	
+OpenTimelineIO-devel	
+QMPlay2-devel	
+ROCm-SMI-devel	
+SDL2_Pango-devel	pc:SDL2_Pango
+SDL2_gfx-devel	pc:SDL2_gfx
+SDL2_ttf-devel	pc:SDL2_ttf
+SDL3_ttf-devel	pc:sdl3-ttf
+SDL_image-devel	pc:SDL_image
+SDL_mixer-devel	pc:SDL_mixer
+SDL_net-devel	pc:SDL_net
+SDL_sound-devel	
+SDL_ttf-devel	pc:SDL_ttf
+SFML-devel	pc:sfml-all pc:sfml-audio pc:sfml-graphics pc:sfml-network pc:sfml-system pc:sfml-window
+SPIRV-Cross-devel	pc:spirv-cross-c pc:spirv-cross-c-shared
+SPIRV-Reflect-devel	
+SPIRV-Tools-devel	pc:SPIRV-Tools pc:SPIRV-Tools-shared
+SoapySDR-devel	pc:SoapySDR
+SuiteSparse-devel	pc:AMD pc:BTF pc:CAMD pc:CCOLAMD pc:CHOLMOD pc:COLAMD pc:CXSparse pc:GraphBLAS pc:KLU pc:KLU_CHOLMOD pc:LAGraph pc:LDL pc:ParU pc:RBio pc:SPEX pc:SPQR pc:SuiteSparse_Mongoose pc:SuiteSparse_config pc:UMFPACK
+VirtualGL-devel	
+WindowMaker-devel	pc:WINGs pc:WUtil pc:wmlib pc:wrlib
+XQilla-devel	
+ZMusic-devel	
+aalib-devel	bin:aalib-config
+acl-devel	pc:libacl
+ada-devel	pc:ada
+afflib-devel	pc:afflib
+akonadi-calendar-devel	
+akonadi-contacts-devel	
+akonadi-import-wizard-devel	
+akonadi-mime-devel	
+akonadi-search-devel	
+alembic-devel	
+allegro4-devel	bin:allegro-config pc:allegro pc:allegrogl pc:jpgalleg pc:loadpng pc:logg
+alsa-tools-devel	
+alure-devel	pc:alure pc:alure-static
+aml-devel	pc:aml
+amtk-devel	pc:amtk-5
+anjuta-devel	pc:libanjuta-3.0
+anthy-unicode-devel	pc:anthy-unicode
+apache-devel	bin:apxs
+appstream-glib-devel	pc:appstream-glib
+apr-devel	bin:apr-1-config pc:apr-1
+apr-util-devel	bin:apu-1-config pc:apr-util-1
+apt-devel	
+argtable-devel	pc:argtable2
+arpack-ng-devel	pc:arpack pc:parpack
+asignify-devel	
+aspell-devel	bin:pspell-config
+atf-devel	pc:atf-c pc:atf-c++ pc:atf-sh
+atkmm-devel	pc:atkmm-1.6
+attica-devel	pc:libKF5Attica
+attr-devel	pc:libattr
+aubio-devel	pc:aubio
+augeas-devel	pc:augeas
+avahi-compat-libs-devel	pc:avahi-compat-howl pc:avahi-compat-libdns_sd
+avahi-libs-devel	pc:avahi-client pc:avahi-core
+babeltrace-devel	pc:babeltrace pc:babeltrace-ctf
+baloo-widgets-devel	
+bamf-devel	pc:libbamf3
+bash-devel	pc:bash
+basu-devel	pc:basu
+bcc-devel	pc:libbcc
+bcg729-devel	
+bcmatroska2-devel	
+bctoolbox-devel	pc:bctoolbox
+bcunit-devel	pc:bcunit
+bearssl-devel	
+belcard-devel	bin:belcard-folder bin:belcard-parser bin:belcard-unfolder
+belle-sip-devel	pc:belle-sip
+belr-devel	bin:belr-compiler bin:belr-parse
+bemenu-devel	pc:bemenu
+benchmark-devel	pc:benchmark pc:benchmark_main
+bento4-devel	
+bglibs-devel	
+biblesync-devel	pc:biblesync
+bind-devel	
+binutils-devel	
+bitcoin-devel	pc:libbitcoinconsensus
+bitlbee-devel	pc:bitlbee
+blackboxwm-devel	pc:libbt
+blas-devel	pc:blas
+boinc-devel	
+boost-devel	
+botan-devel	pc:botan-3
+box2d-devel	pc:box2d
+brltty-devel	
+brotli-devel	pc:libbrotlicommon pc:libbrotlidec pc:libbrotlienc
+bullet-devel	pc:bullet pc:bullet_robotics pc:bullet_robotics_gui
+bzip2-devel	pc:bzip2
+bzrtp-devel	
+c-ares-devel	pc:libcares
+c-blosc-devel	pc:blosc
+c-capnproto-devel	bin:capnpc-c pc:c-capnproto
+c-client-devel	
+cJSON-devel	pc:libcjson
+cairomm1.16-devel	pc:cairomm-1.16 pc:cairomm-ft-1.16 pc:cairomm-pdf-1.16 pc:cairomm-png-1.16 pc:cairomm-ps-1.16 pc:cairomm-svg-1.16 pc:cairomm-xlib-1.16 pc:cairomm-xlib-xrender-1.16
+calendarsupport-devel	
+capnproto-devel	pc:capnp pc:capnp-json pc:capnp-rpc pc:capnp-websocket pc:capnpc pc:kj pc:kj-async pc:kj-gzip pc:kj-http pc:kj-test pc:kj-tls
+capstone-devel	pc:capstone
+cbang-devel	
+cblas-devel	pc:cblas
+cddlib-devel	bin:testcdd1 bin:testcdd1_gmp bin:testcdd2 bin:testcdd2_gmp bin:testlp1 bin:testlp1_gmp bin:testlp2 bin:testlp2_gmp bin:testlp3 bin:testlp3_gmp bin:testshoot bin:testshoot_gmp pc:cddlib
+celt-devel	pc:celt
+ceres-solver-devel	
+cfitsio-devel	pc:cfitsio
+cgif-devel	pc:cgif
+check-devel	pc:check
+chibi-scheme-devel	bin:chibi-ffi pc:chibi-scheme
+chicken-devel	
+chromaprint-devel	pc:libchromaprint
+chrono-date-devel	pc:date
+ck-devel	pc:ck
+clang18-devel	
+clang19-devel	
+clang21-devel	
+clang22-devel	
+clang23-devel	
+cld2-devel	
+clipper-devel	pc:polyclipping
+cliquer-devel	pc:libcliquer
+cln-devel	pc:cln
+cloog-devel	pc:cloog-isl pc:osl
+clthreads-devel	
+clutter-devel	pc:cally-1.0 pc:clutter-1.0 pc:clutter-cogl-1.0 pc:clutter-egl-1.0 pc:clutter-gdk-1.0 pc:clutter-glx-1.0 pc:clutter-wayland-1.0 pc:clutter-wayland-compositor-1.0 pc:clutter-x11-1.0
+clutter-gst3-devel	pc:clutter-gst-3.0
+clutter-gtk-devel	pc:clutter-gtk-1.0
+clxclient-devel	
+cmark-devel	pc:libcmark
+cmark-gfm-devel	pc:libcmark-gfm
+cmocka-devel	pc:cmocka
+codeblocks-devel	
+codec2-devel	pc:codec2
+coin3-devel	pc:Coin
+colord-gtk-devel	pc:colord-gtk pc:colord-gtk4
+commoncpp2-devel	bin:ccgnu2-config pc:libccext2 pc:libccgnu2
+compiz-core-devel	pc:compiz pc:compiz-cube pc:compiz-scale pc:libdecoration
+compiz-plugins-experimental-devel	
+compiz-plugins-extra-devel	pc:compiz-animationaddon
+compiz-plugins-main-devel	pc:compiz-animation pc:compiz-focuspoll pc:compiz-mousepoll pc:compiz-text
+confuse-devel	pc:libconfuse
+corecollector-devel	pc:corecollector-0
+coturn-devel	
+courier-unicode-devel	
+cppdap-devel	
+cppdb-devel	
+cpptest-devel	pc:libcpptest
+cpptrace-devel	
+cpu_features-devel	
+cracklib-devel	
+cri-o-devel	bin:crio-config
+crypto++-devel	pc:libcryptopp
+curlpp-devel	bin:curlpp-config pc:curlpp
+cutter-devel	
+cvm-devel	
+cxx-rust-cssparser-devel	
+czmq-devel	pc:libczmq
+db-devel	
+dbus-glib-devel	bin:dbus-binding-tool pc:dbus-glib-1
+dbus-test-runner-devel	pc:dbustest-1
+dcadec-devel	pc:dcadec
+dconf-devel	pc:dconf
+deadbeef-devel	
+devhelp-devel	pc:libdevhelp-3.0
+dieharder-devel	
+ding-libs-devel	pc:basicobjects pc:collection pc:dhash pc:ini_config pc:path_utils pc:ref_array
+discount-devel	pc:libmarkdown
+dmraid-devel	
+docopt.cpp-devel	pc:docopt
+doctest-devel	
+dotconf-devel	pc:dotconf
+dotherside-devel	
+double-conversion-devel	pc:double-conversion
+dovecot-devel	
+dovecot-plugin-pigeonhole-devel	
+dpp-devel	pc:dpp
+dqlite-devel	pc:dqlite
+dragon-media-backend-devel	
+drumstick-devel	pc:drumstick-alsa pc:drumstick-file pc:drumstick-rt
+dtc-devel	
+duckdb-devel	
+duktape-devel	pc:duktape
+dumb-devel	pc:dumb
+e2fsprogs-devel	bin:compile_et bin:mk_cmds pc:com_err pc:e2p pc:ext2fs pc:ss
+ebook-tools-devel	
+eclib-devel	pc:eclib
+ecm-devel	
+editline-devel	pc:libeditline
+editorconfig-devel	pc:editorconfig
+electron35-devel	
+ell-devel	pc:ell
+embb-devel	
+embree-devel	
+emerald-devel	pc:emeraldengine
+enlightenment-devel	pc:enlightenment pc:everything
+eudev-libudev-devel	pc:libudev pc:udev
+eventviews-devel	
+execline-devel	
+exempi-devel	pc:exempi-2.0
+exiv2-devel	pc:exiv2
+exo-devel	pc:exo-2
+expat-devel	pc:expat
+expect-devel	
+f3d-devel	pc:f3d
+faac-devel	
+faad2-devel	pc:faad2
+fann-devel	pc:fann
+farstream-devel	pc:farstream-0.2
+fasttext-devel	pc:fasttext
+fcgi-devel	pc:fcgi pc:fcgi++
+fcitx5-chinese-addons-devel	
+fcitx5-lua-devel	
+fcitx5-qt5-devel	
+fcitx5-qt6-devel	
+fdk-aac-devel	pc:fdk-aac
+ffcall-devel	
+fftw-devel	pc:fftw3 pc:fftw3f pc:fftw3l
+fifechan-devel	
+file-devel	pc:libmagic
+filter_audio-devel	pc:filteraudio
+flang18-devel	bin:bbc bin:f18-parse-demo bin:fir-opt bin:tco
+flang19-devel	
+flang21-devel	
+flang22-devel	
+flang23-devel	
+flann-devel	pc:flann
+flatbuffers-devel	
+flintlib-devel	pc:flint
+flite-devel	
+fltk-devel	bin:fltk-config
+fmt-devel	pc:fmt
+fox-devel	bin:fox-config pc:fox
+fplll-devel	pc:fplll
+frame-devel	pc:frame pc:frame-x11
+frameworkintegration-devel	
+freealut-devel	bin:freealut-config pc:freealut
+freeimage-devel	
+freeimage-plus-devel	
+freetds-devel	
+freexl-devel	pc:freexl
+frobby-devel	
+frr-devel	
+fstrm-devel	pc:libfstrm
+ftgl-devel	pc:ftgl
+fuse-devel	pc:fuse
+futuresql-devel	
+gamin-devel	pc:gamin
+gammaray-devel	
+gammu-devel	pc:gammu pc:gammu-smsd
+ganv-devel	pc:ganv-1
+gap-devel	pc:libgap
+garcon-devel	pc:garcon-1 pc:garcon-gtk3-1
+gavl-devel	pc:gavl
+gcab-devel	pc:libgcab-1.0
+gcr-devel	pc:gck-1 pc:gcr-3 pc:gcr-base-3 pc:gcr-ui-3
+gdbm-devel	
+gdk-pixbuf-xlib-devel	pc:gdk-pixbuf-xlib-2.0
+gdl-devel	pc:gdl-3.0
+geocode-glib-devel	pc:geocode-glib-2.0
+geoip-devel	pc:geoip
+geos-devel	bin:geos-config pc:geos
+gettext-devel	
+gettext-stub-devel	
+gettext-tiny-devel	
+gf2x-devel	pc:gf2x
+gflags-devel	pc:gflags
+ggml-devel	pc:ggml
+ghc-devel	
+giac-devel	
+giblib-devel	bin:giblib-config pc:giblib
+giflib-devel	
+giggle-devel	
+givaro-devel	bin:givaro-config pc:givaro
+gl2ps-devel	
+glew-devel	pc:glew
+glfw-devel	pc:glfw3
+glib-devel	bin:gdbus-codegen bin:gi-compile-repository bin:gi-compile-repository.wrapped bin:gi-decompile-typelib bin:gi-decompile-typelib.wrapped bin:gi-inspect-typelib bin:gi-inspect-typelib.wrapped bin:gi-xbps-qemuwrapper bin:glib-compile-resources bin:glib-genmarshal bin:glib-gettextize bin:glib-mkenums bin:gtester bin:gtester-report
+glibc-devel	
+glog-devel	pc:libglog
+gloox-devel	bin:gloox-config pc:gloox
+glpk-devel	
+glslang-devel	
+glu-devel	pc:glu
+glyphy-devel	pc:glyphy
+glyr-devel	pc:libglyr
+gmic-devel	
+gmio-devel	
+gmp-devel	pc:gmp
+gmpxx-devel	pc:gmpxx
+gmtk-devel	pc:gmlib pc:gmtk
+gnome-autoar-devel	pc:gnome-autoar-0 pc:gnome-autoar-gtk-0
+gnome-bluetooth1-devel	pc:gnome-bluetooth-1.0
+gnome-panel-devel	pc:libgnome-panel
+gnucash-devel	
+gnunet-devel	bin:gnunet-config pc:gnunetarm pc:gnunetats pc:gnunetblock pc:gnunetcadet pc:gnunetconsensus pc:gnunetconversation pc:gnunetcore pc:gnunetdatacache pc:gnunetdatastore pc:gnunetdht pc:gnunetdns pc:gnunetenv pc:gnunetfragmentation pc:gnunetfs pc:gnunetgns pc:gnunethello pc:gnunetidentity pc:gnunetmicrophone pc:gnunetmysql pc:gnunetnamestore pc:gnunetnat pc:gnunetnse pc:gnunetpeerinfo pc:gnunetregex pc:gnunetrevocation pc:gnunetrps pc:gnunetscalarproduct pc:gnunetset pc:gnunetspeaker pc:gnunetstatistics pc:gnunettestbed pc:gnunettesting pc:gnunettransport pc:gnunetutil pc:gnunetvpn
+gnuradio-nrsc5-devel	
+gnuradio-osmosdr-devel	
+gnuradio-rds-devel	
+gnustep-base-devel	
+gnustep-gui-devel	
+goffice-devel	pc:libgoffice-0.10
+goocanvas-devel	pc:goocanvas-2.0
+gosu-devel	pc:gosu
+gperftools-devel	pc:libprofiler pc:libtcmalloc pc:libtcmalloc_debug pc:libtcmalloc_minimal pc:libtcmalloc_minimal_debug
+gpgme-qt6-devel	
+gpgmeqt-devel	
+gpm-devel	
+gpsim-devel	
+grail-devel	pc:grail
+granite-devel	pc:granite
+grantlee5-devel	
+graphene-devel	pc:graphene-1.0 pc:graphene-gobject-1.0
+graphite-devel	pc:graphite2
+gsl-devel	bin:gsl-config pc:gsl
+gsoap-devel	pc:gsoap pc:gsoap++ pc:gsoapck pc:gsoapck++ pc:gsoapssl pc:gsoapssl++
+gsound-devel	pc:gsound
+gssdp-devel	pc:gssdp-1.6
+gstreamermm-devel	pc:gstreamermm-1.0
+gtest-devel	pc:gmock pc:gmock_main pc:gtest pc:gtest_main
+gtk+-devel	pc:gail pc:gdk-2.0 pc:gdk-x11-2.0 pc:gtk+-2.0 pc:gtk+-unix-print-2.0 pc:gtk+-x11-2.0
+gtk-session-lock-devel	pc:gtk-session-lock-0
+gtk-vnc-devel	pc:gtk-vnc-2.0 pc:gvnc-1.0 pc:gvncpulse-1.0
+gtkdatabox3-devel	pc:gtkdatabox
+gtkglarea-devel	pc:gtkgl-2.0
+gtkglext-devel	pc:gdkglext-1.0 pc:gdkglext-x11-1.0 pc:gtkglext-1.0 pc:gtkglext-x11-1.0
+gtkimageview-devel	pc:gtkimageview
+gtkmm-devel	pc:gdkmm-3.0 pc:gtkmm-3.0
+gtkmm2-devel	pc:gdkmm-2.4 pc:gtkmm-2.4
+gtksourceview-devel	pc:gtksourceview-3.0
+gtksourceview2-devel	pc:gtksourceview-2.0
+gtksourceview4-devel	pc:gtksourceview-4
+gtksourceviewmm-devel	pc:gtksourceviewmm-3.0
+gtkspell-devel	pc:gtkspell-2.0
+gtkspell3-devel	pc:gtkspell3-3.0
+gts-devel	pc:gts
+gucharmap-devel	pc:gucharmap-2.90
+gupnp-av-devel	pc:gupnp-av-1.0
+gupnp-dlna-devel	pc:gupnp-dlna-2.0 pc:gupnp-dlna-gst-2.0 pc:gupnp-dlna-metadata-2.0
+gupnp-igd-devel	pc:gupnp-igd-1.6
+gxml-devel	pc:gxml-0.20
+h2o-devel	pc:libh2o pc:libh2o-evloop
+hdf5-devel	
+hidrd-devel	
+highway-devel	pc:libhwy pc:libhwy-contrib pc:libhwy-test
+hiredis-devel	pc:hiredis
+htmlcxx-devel	pc:htmlcxx
+http-parser-devel	
+httrack-devel	
+hwinfo-devel	pc:hwinfo
+hyphen-devel	
+i2c-tools-devel	
+i2pd-devel	
+i3-devel	
+i3ipc-glib-devel	pc:i3ipc-glib-1.0
+id3lib-devel	
+igraph-devel	pc:igraph
+imath-devel	pc:Imath
+imath-python3-devel	pc:PyImath
+iml-devel	
+incidenceeditor-devel	
+inih-devel	pc:INIReader pc:inih
+iniparser-devel	pc:iniparser
+injeqt-devel	pc:injeqt
+inotify-tools-devel	
+intel-gmmlib-devel	pc:igdgmm
+ipe-devel	
+iperf3-devel	
+ipmiutil-devel	
+irrlicht-devel	
+irssi-devel	
+isl-devel	pc:isl
+isl15-devel	pc:isl
+ivykis-devel	pc:ivykis
+j4status-devel	pc:libj4status-plugin
+jack-devel	pc:jack
+janet-devel	pc:janet
+jansson-devel	pc:jansson
+jasper-devel	pc:jasper
+jbig2dec-devel	pc:jbig2dec
+jbig2enc-devel	
+jbigkit-devel	pc:jbigkit pc:jbigkit85
+jemalloc-devel	bin:jemalloc-config bin:jemalloc.sh bin:jeprof pc:jemalloc
+jimtcl-devel	bin:build-jim-ext pc:jimtcl
+jitterentropy-devel	
+jose-devel	pc:jose
+jq-devel	pc:libjq
+jreen-devel	pc:libjreen-qt5
+json-c-devel	pc:json-c
+jsoncpp-devel	pc:jsoncpp
+jsonnet-devel	
+jsonrpc-glib-devel	pc:jsonrpc-glib-1.0
+judy-devel	
+jxrlib-devel	
+kColorPicker-devel	
+kColorPicker-qt5-devel	
+kImageAnnotator-devel	
+kImageAnnotator-qt5-devel	
+kactivities5-devel	pc:libKActivities
+kaddressbook-devel	
+karchive-devel	
+kauth-devel	
+kbookmarks-devel	
+kcmutils-devel	
+kcodecs-devel	
+kcompletion-devel	
+kconfig-devel	
+kconfigwidgets-devel	
+kcoreaddons-devel	
+kcrash-devel	
+kdbusaddons-devel	
+kddockwidgets-devel	
+kdeclarative-devel	
+kdevelop-devel	
+kdiagram-devel	
+kdiagram6-devel	
+kdoctools-devel	
+kdsoap-ws-discovery-client-devel	
+keyutils-devel	pc:libkeyutils
+kf6-akonadi-devel	
+kf6-attica-devel	pc:KF6Attica
+kf6-baloo-devel	pc:KF6Baloo
+kf6-bluez-qt-devel	pc:KF6BluezQt
+kf6-frameworkintegration-devel	
+kf6-grantleetheme-devel	
+kf6-kaccounts-integration-devel	
+kf6-karchive-devel	
+kf6-kauth-devel	
+kf6-kbookmarks-devel	
+kf6-kcalendarcore-devel	pc:KF6CalendarCore
+kf6-kcmutils-devel	
+kf6-kcodecs-devel	
+kf6-kcolorscheme-devel	
+kf6-kcompletion-devel	
+kf6-kconfig-devel	
+kf6-kconfigwidgets-devel	
+kf6-kcontacts-devel	
+kf6-kcoreaddons-devel	pc:KF6CoreAddons
+kf6-kcrash-devel	
+kf6-kdav-devel	
+kf6-kdbusaddons-devel	
+kf6-kdeclarative-devel	
+kf6-kdecoration-devel	
+kf6-kded-devel	
+kf6-kdesu-devel	
+kf6-kdnssd-devel	
+kf6-kdoctools-devel	
+kf6-kfilemetadata-devel	
+kf6-kglobalaccel-devel	
+kf6-kholidays-devel	
+kf6-ki18n-devel	
+kf6-kiconthemes-devel	
+kf6-kidletime-devel	
+kf6-kio-devel	
+kf6-kirigami-devel	
+kf6-kitemmodels-devel	
+kf6-kitemviews-devel	
+kf6-kjobwidgets-devel	
+kf6-kmime-devel	
+kf6-knewstuff-devel	
+kf6-knotifications-devel	
+kf6-knotifyconfig-devel	
+kf6-kpackage-devel	
+kf6-kparts-devel	
+kf6-kpeople-devel	
+kf6-kplotting-devel	
+kf6-kpty-devel	
+kf6-kquickcharts-devel	
+kf6-krunner-devel	
+kf6-kservice-devel	
+kf6-kstatusnotifieritem-devel	
+kf6-ksvg-devel	
+kf6-ktexteditor-devel	
+kf6-ktexttemplate-devel	
+kf6-ktextwidgets-devel	
+kf6-kunitconversion-devel	
+kf6-kuserfeedback-devel	
+kf6-kwallet-devel	
+kf6-kwayland-devel	
+kf6-kweathercore-devel	
+kf6-kwidgetsaddons-devel	
+kf6-kxmlgui-devel	
+kf6-modemmanager-qt-devel	
+kf6-networkmanager-qt-devel	
+kf6-prison-devel	
+kf6-purpose-devel	
+kf6-qqc2-desktop-style-devel	
+kf6-solid-devel	
+kf6-sonnet-devel	
+kf6-syndication-devel	
+kf6-syntax-highlighting-devel	
+kf6-threadweaver-devel	
+kglobalaccel-devel	
+kglobalacceld-devel	
+kgraphviewer-devel	
+kguiaddons-devel	
+kholidays-devel	
+ki18n-devel	
+kiconthemes-devel	
+kidentitymanagement-devel	
+kimap-devel	
+kinit-devel	
+kio-devel	
+kirigami-addons-devel	
+kirigami-app-components-devel	
+kirigami2-devel	
+kitemviews-devel	
+kitinerary-devel	
+kjobwidgets-devel	
+kjs-devel	
+kldap-devel	
+klibc-devel	bin:klcc bin:x86_64-linux-gnu-klcc
+kmailtransport-devel	
+kmbox-devel	
+kmymoney-devel	
+knewstuff-devel	
+knighttime-devel	
+knotifications-devel	
+kodi-devel	
+kodi-platform-devel	pc:kodiplatform
+konqueror-devel	
+kontactinterface-devel	
+kpackage-devel	
+kparts-devel	
+kpimtextedit-devel	
+kpipewire-devel	
+kpkpass-devel	
+kpmcore-devel	
+kproperty-devel	pc:KPropertyCore3 pc:KPropertyWidgets3
+kqtquickcharts-devel	
+kquickimageeditor-devel	
+krdc-devel	
+kreport-devel	pc:KReport3
+krita-devel	
+ksanecore6-devel	
+kscreenlocker-devel	
+kservice-devel	
+ksh-devel	
+ksmtp-devel	
+ksolid-devel	
+ktextaddons-devel	
+ktexteditor-devel	
+ktextwidgets-devel	
+ktnef-devel	
+kunifiedpush-devel	
+kwallet-devel	
+kwidgetsaddons-devel	
+kwin-devel	
+kwindowsystem-devel	
+kxmlgui-devel	
+lame-devel	
+lapack-devel	pc:lapack
+lapacke-devel	pc:lapacke
+layer-shell-qt-devel	
+lcalc-devel	pc:lcalc
+lcms-devel	pc:lcms
+ldacBT-devel	pc:ldacBT-abr pc:ldacBT-enc
+ldc-runtime-devel	
+leveldb-devel	
+lhasa-devel	pc:liblhasa
+lib2geom-devel	pc:2geom
+libHX-devel	pc:libHX
+libICE-devel	pc:ice
+libIDL-devel	bin:libIDL-config-2 pc:libIDL-2.0
+libQuotient-devel	pc:QuotientQt6
+libXaw-devel	pc:xaw6 pc:xaw7
+libXdmcp-devel	pc:xdmcp
+libXp-devel	pc:xp
+libXxf86dga-devel	pc:xxf86dga
+liba52-devel	
+libaal-devel	
+libaccounts-qt6-devel	pc:accounts-qt6
+libada-devel	
+libaio-devel	
+libairspy-devel	pc:libairspy
+libairspyhf-devel	pc:libairspyhf
+libaom-devel	pc:aom
+libargon2-devel	pc:libargon2
+libaria2-devel	pc:libaria2
+libart-devel	bin:libart2-config pc:libart-2.0
+libassuan-devel	bin:libassuan-config pc:libassuan
+libasyncns-devel	pc:libasyncns
+libatasmart-devel	pc:libatasmart
+libatomic-devel	
+libatomic_ops-devel	pc:atomic_ops
+libauplugin-devel	
+libavc1394-devel	pc:libavc1394
+libax25-devel	
+libb2-devel	pc:libb2
+libb64-devel	
+libbaseencode-devel	pc:baseencode
+libbfb-devel	
+libblake3-devel	pc:libblake3
+libblend2d-devel	
+libbraiding-devel	pc:libbraiding
+libbreeze-icons-devel	bin:generate-symbolic-dark bin:qrcAlias
+libbs2b-devel	pc:libbs2b
+libbsd-devel	pc:libbsd pc:libbsd-ctor pc:libbsd-overlay
+libbtrfs-devel	
+libburn-devel	pc:libburn-1
+libcaca-devel	bin:caca-config pc:caca pc:caca++
+libcaja-devel	pc:libcaja-extension
+libcalc-devel	
+libcanberra-devel	pc:libcanberra pc:libcanberra-gtk3
+libcap-devel	pc:libcap pc:libpsx
+libcbor-devel	pc:libcbor
+libcddb-devel	pc:libcddb
+libcdparanoia-devel	
+libcgroup-devel	pc:libcgroup
+libchamplain-devel	pc:champlain-0.12 pc:champlain-gtk-0.12
+libchardet-devel	bin:chardet-config pc:chardet
+libchewing-devel	pc:chewing
+libchipcard-devel	bin:chipcard-config
+libchmlib-devel	
+libcli-devel	
+libcmuclmtk-devel	
+libcommuni-devel	
+libconfig++-devel	pc:libconfig++
+libconfig-devel	pc:libconfig
+libcppunit-devel	bin:DllPlugInTester pc:cppunit
+libcpufreq-devel	
+libcpuid-devel	pc:libcpuid
+libcpupower-devel	
+libcroco-devel	bin:croco-0.6-config pc:libcroco-0.6
+libcss-devel	pc:libcss
+libcue-devel	pc:libcue
+libcxx-devel	
+libcxxabi-devel	
+libdaemon-devel	pc:libdaemon
+libdatachannel-devel	
+libdatrie-devel	pc:datrie-0.2
+libdav1d-devel	pc:dav1d
+libdaxctl-devel	pc:libdaxctl
+libdazzle-devel	pc:libdazzle-1.0
+libdbi-devel	pc:dbi
+libdbi-drivers-devel	
+libdbus-c++-devel	pc:dbus-c++-1 pc:dbus-c++-glib-1
+libdbusmenu-glib-devel	pc:dbusmenu-glib-0.4
+libdbusmenu-gtk3-devel	pc:dbusmenu-gtk3-0.4
+libdbusmenu-qt5-devel	pc:dbusmenu-qt5
+libdca-devel	pc:libdca pc:libdts
+libdeflate-devel	pc:libdeflate
+libdill-devel	pc:libdill
+libdiscid-devel	pc:libdiscid
+libdispatch-devel	
+libdisplay-info-devel	pc:libdisplay-info
+libdmapsharing-devel	pc:libdmapsharing-4.0
+libdmtx-devel	pc:libdmtx
+libdnet-devel	bin:dnet-config
+libdom-devel	pc:libdom
+libdshconfig-devel	
+libdsk-devel	
+libdvbpsi-devel	pc:libdvbpsi
+libdvdcss-devel	pc:libdvdcss
+libdwarf-devel	pc:libdwarf pc:libdwarfp
+libeb-devel	
+libebml-devel	pc:libebml
+libebur128-devel	pc:libebur128
+libedac-devel	
+libedit-devel	pc:libedit
+libee-devel	pc:libee
+libefivar-devel	pc:efiboot pc:efisec pc:efivar
+libenet-devel	pc:libenet
+libeot-devel	pc:libeot
+libepoxy-devel	pc:epoxy
+libesmtp-devel	bin:libesmtp-config
+libestr-devel	pc:libestr
+libetpan-devel	bin:libetpan-config
+libev-devel	
+libevdevPlus-devel	pc:evdevPlus
+libevent-devel	bin:event_rpcgen.py pc:libevent pc:libevent_core pc:libevent_extra pc:libevent_openssl pc:libevent_pthreads
+libexif-devel	pc:libexif
+libexttextcat-devel	pc:libexttextcat
+libfakekey-devel	pc:libfakekey
+libfastjson-devel	pc:libfastjson
+libfbclient3-devel	bin:fb_config
+libfetch-devel	
+libffi-devel	pc:libffi
+libffms2-devel	pc:ffms2
+libfirm-devel	
+libfixposix-devel	pc:libfixposix
+libfko-devel	
+libfl-devel	
+libfm-qt5-devel	pc:libfm-qt
+libfreeaptx-devel	pc:libfreeaptx
+libfreecell-solver-devel	pc:libfreecell-solver
+libfreeglut-devel	pc:glut
+libfrr-devel	
+libfrrospfapiclient-devel	
+libfstrcmp-devel	pc:fstrcmp
+libfswatch-devel	
+libftdi1-devel	bin:libftdi1-config pc:libftdi1 pc:libftdipp1
+libfuzzy-devel	
+libgadu-devel	pc:libgadu
+libgamemode-devel	pc:gamemode pc:libgamemodeauto
+libgaminggear-devel	pc:gaminggear-0
+libgcc-devel	
+libgccjit-devel	
+libgcroots-devel	pc:gcroots
+libgcrypt-devel	bin:libgcrypt-config pc:libgcrypt
+libgdlmm-devel	pc:gdlmm-3.0
+libgdruntime-devel	
+libgepub-devel	pc:libgepub-0.7
+libgfortran-devel	
+libgfshare-devel	pc:libgfshare
+libgit2-devel	pc:libgit2
+libglabels30-devel	pc:libglabels-3.0 pc:libglbarcode-3.0
+libgme-devel	pc:libgme
+libgnome-games-support-devel	pc:libgnome-games-support-1
+libgnomecanvas-devel	pc:libgnomecanvas-2.0
+libgnomecanvasmm-devel	pc:libgnomecanvasmm-2.6
+libgnomekbd-devel	pc:libgnomekbd pc:libgnomekbdui
+libgo-devel	
+libgomp-devel	
+libgpg-error-devel	bin:gpg-error-config bin:gpgrt-config pc:gpg-error
+libgphobos-devel	
+libgravatar-devel	
+libgsm-devel	
+libgssglue-devel	pc:libgssglue
+libgta-devel	pc:gta
+libgtop-devel	pc:libgtop-2.0
+libgudev-devel	pc:gudev-1.0
+libguess-devel	pc:libguess
+libgusb-devel	pc:gusb
+libgweather-devel	pc:gweather4
+libgxps-devel	pc:libgxps
+libhandy-devel	pc:libhandy-0.0
+libhandy1-devel	pc:libhandy-1
+libhaveged-devel	
+libhomfly-devel	pc:libhomfly
+libhtp-devel	pc:htp
+libhubbub-devel	pc:libhubbub
+libhugetlbfs-devel	
+libiberty-devel	
+libicns-devel	pc:libicns
+libiconv-devel	
+libidn-devel	pc:libidn
+libiec61883-devel	pc:libiec61883
+libieee1284-devel	
+libiir1-devel	pc:iir
+libilbc-devel	bin:ilbc_test pc:libilbc
+libimagequant-devel	pc:imagequant
+libime-devel	
+libime-jyutping-devel	
+libinstpatch-devel	pc:libinstpatch-1.0
+libio.elementary.calendar-devel	pc:elementary-calendar
+libio.elementary.files-devel	pc:pantheon-files-core
+libiodbc-devel	bin:iodbc-config pc:libiodbc
+libiptcdata-devel	pc:libiptcdata
+libircclient-devel	pc:libircclient
+libiscsi-devel	pc:libiscsi
+libisns-devel	pc:libisns
+libisofs-devel	pc:libisofs-1
+libite-devel	pc:libite
+libitm-devel	
+libjodycode-devel	
+libjpeg-turbo-devel	pc:libjpeg pc:libturbojpeg
+libkcddb6-devel	
+libkdcraw-qt6-devel	
+libkdcraw5-devel	
+libkdegames-devel	
+libkdepim-devel	
+libkexiv2-devel	
+libkeybinder3-devel	pc:keybinder-3.0
+libkeyfinder-devel	pc:libkeyfinder
+libkgapi-devel	
+libkleo-devel	
+libkmahjongg-devel	
+libknet1-devel	pc:libknet
+libkomparediff2-devel	
+libksane6-devel	
+libksba-devel	bin:ksba-config pc:ksba
+libkshark-devel	pc:libkshark
+libksieve-devel	
+libksysguard-devel	
+libktorrent-devel	
+liblangtag-devel	pc:liblangtag pc:liblangtag-gobject
+liblastfm-qt5-devel	
+liblc3-devel	pc:lc3
+liblcf-devel	
+libldap-devel	
+libldns-devel	bin:ldns-config pc:ldns
+libledger-devel	
+liblo-devel	pc:liblo
+liblogging-devel	pc:liblogging-stdlog
+liblqr-devel	pc:lqr-1
+liblrdf-devel	pc:lrdf
+liblsmash-devel	pc:liblsmash
+libltc-devel	pc:ltc
+libltdl-devel	
+libluv-devel	pc:libluv
+liblz4-devel	pc:liblz4
+liblzf-devel	
+liblzma-devel	pc:liblzma
+libmaa-devel	
+libmad-devel	pc:mad
+libmanette-devel	pc:manette-0.2
+libmarco-devel	pc:libmarco-private
+libmarkdown2-devel	pc:libmarkdown
+libmatekbd-devel	pc:libmatekbd pc:libmatekbdui
+libmatemixer-devel	pc:libmatemixer
+libmatroska-devel	pc:libmatroska
+libmaxminddb-devel	
+libmcrypt-devel	bin:libmcrypt-config
+libmd-devel	pc:libmd
+libmd4c-devel	pc:md4c pc:md4c-html
+libmdnsd-devel	
+libmed-devel	
+libmediaart-devel	pc:libmediaart-2.0
+libmemcached-devel	pc:libmemcached
+libmgba-devel	
+libmicrodns-devel	pc:microdns
+libmikmod-devel	bin:libmikmod-config pc:libmikmod
+libmill-devel	pc:libmill
+libmilter-devel	
+libmitlm-devel	
+libmj-devel	
+libmms-devel	pc:libmms
+libmng-devel	pc:libmng
+libmnl-devel	pc:libmnl
+libmodplug-devel	pc:libmodplug
+libmodule-devel	pc:libmodule
+libmosquitto-devel	pc:libmosquitto
+libmosquittopp-devel	pc:libmosquittopp
+libmowgli-devel	pc:libmowgli-2
+libmp4v2-devel	
+libmpack-devel	pc:mpack
+libmpc-devel	
+libmpcdec-devel	
+libmpdclient-devel	pc:libmpdclient
+libmrss-devel	pc:mrss
+libmspack-devel	pc:libmspack
+libmt32emu-devel	pc:mt32emu
+libmulticobex-devel	
+libmusicbrainz5-devel	pc:libmusicbrainz5
+libmygpo-qt-devel	pc:libmygpo-qt5
+libmysofa-devel	pc:libmysofa
+libnatpmp-devel	
+libndctl-devel	pc:libndctl
+libndp-devel	pc:libndp
+libnest2d-devel	
+libnet-devel	bin:libnet-config pc:libnet
+libnetfilter_acct-devel	pc:libnetfilter_acct
+libnetfilter_cthelper-devel	pc:libnetfilter_cthelper
+libnetfilter_cttimeout-devel	pc:libnetfilter_cttimeout
+libnetfilter_log-devel	pc:libnetfilter_log pc:libnetfilter_log_libipulog
+libnetfilter_queue-devel	pc:libnetfilter_queue
+libnetpbm-devel	
+libnetpgp-devel	
+libnfc-devel	pc:libnfc
+libnfnetlink-devel	pc:libnfnetlink
+libnih-devel	pc:libnih pc:libnih-dbus
+libnitrokey-devel	pc:libnitrokey-1
+libnma-devel	pc:libnma pc:libnma-gtk4
+libnotmuch-devel	
+libnova-devel	bin:libnovaconfig
+libnozzle1-devel	pc:libnozzle
+libnsbmp-devel	pc:libnsbmp
+libnsgif-devel	pc:libnsgif
+libnsl-devel	pc:libnsl
+libnsutils-devel	pc:libnsutils
+libnuma-devel	pc:numa
+libnumbertext-devel	pc:libnumbertext
+libnuspell-devel	pc:nuspell
+libnxml-devel	pc:nxml
+liboauth-devel	pc:oauth
+libobexftp-devel	pc:obexftp
+libobjc-devel	
+libode-devel	bin:ode-config pc:ode
+libogdf-devel	
+libogg-devel	pc:ogg
+liboggz-devel	pc:oggz
+libogre-devel	bin:OgreMeshUpgrader bin:OgreXMLConverter bin:SampleBrowser bin:VRMLConverter pc:OGRE pc:OGRE-Bites pc:OGRE-MeshLodGenerator pc:OGRE-Overlay pc:OGRE-PCZ pc:OGRE-Paging pc:OGRE-Property pc:OGRE-RTShaderSystem pc:OGRE-Terrain pc:OGRE-Volume
+liboil-devel	pc:liboil-0.3
+libokular-devel	
+libomp18-devel	bin:llvm-omp-device-info bin:llvm-omp-kernel-replay
+libomp19-devel	
+libomp21-devel	
+libomp22-devel	
+libomp23-devel	
+libomxil-bellagio-devel	pc:libomxil-bellagio
+libopenaptx-devel	pc:libopenaptx
+libopenglrecorder-devel	
+libopenjpeg-devel	pc:libopenjpeg1
+libopenjpeg2-devel	pc:libopenjp2
+libopenraw-devel	pc:libopenraw-0.1 pc:libopenraw-gnome-0.1
+libopenrazer-devel	pc:libopenrazer
+libopenshot-audio-devel	
+libopenshot-devel	
+libopensmtpd-devel	
+liboping-devel	pc:liboping
+libopkg-devel	pc:libopkg
+libopusenc-devel	pc:libopusenc
+libosmgpsmap-devel	pc:osmgpsmap-1.0
+libosmocore-devel	pc:libosmocodec pc:libosmocoding pc:libosmocore pc:libosmoctrl pc:libosmogb pc:libosmogsm pc:libosmosim pc:libosmovty
+libotf-devel	bin:libotf-config pc:libotf
+libotr-devel	pc:libotr
+libpanel-devel	pc:libpanel-1
+libpaper-devel	
+libpar2-devel	
+libparserutils-devel	pc:libparserutils
+libpciaccess-devel	pc:pciaccess
+libpfm4-devel	
+libpgf-devel	pc:libpgf
+libphonenumber-devel	
+libphorward-devel	
+libpinyin-common-devel	
+libpipeline-devel	pc:libpipeline
+libplasma-devel	
+libpng-devel	bin:libpng-config bin:libpng16-config pc:libpng pc:libpng16
+libpocketsphinx-devel	pc:pocketsphinx
+libpodofo0.9.7-devel	pc:libpodofo
+libpqxx-devel	pc:libpqxx
+libprotoc-devel	
+libpst-devel	pc:libpst
+libptytty-devel	pc:libptytty
+libpwquality-devel	pc:pwquality
+libpyside6-devel	pc:pyside6
+libqaccessibilityclient-devel	
+libqhull-devel	pc:qhull pc:qhull_r pc:qhullcpp pc:qhullstatic pc:qhullstatic_r
+libqmobipocket6-devel	
+libqrtr-glib-devel	pc:qrtr-glib
+libqt5xdg-devel	pc:Qt5Xdg pc:Qt5XdgIconLoader
+libquadmath-devel	
+libratbag-devel	pc:liblur
+libraw1394-devel	pc:libraw1394
+librdkafka-devel	pc:rdkafka pc:rdkafka++ pc:rdkafka++-static pc:rdkafka-static
+librec-devel	
+librefl-devel	
+libresvg-devel	pc:resvg
+librist-devel	pc:librist
+librlog-devel	pc:librlog
+librsync-devel	
+librtmp-devel	pc:librtmp
+librttopo-devel	pc:rttopo
+libsamplerate-devel	pc:samplerate
+libsanitizer-devel	
+libsass-devel	pc:libsass
+libscanmem-devel	
+libscfg-devel	pc:scfg
+libscrypt-devel	
+libseccomp-devel	pc:libseccomp
+libsensors-devel	
+libsepol-devel	pc:libsepol
+libserialport-devel	pc:libserialport
+libsfdo-devel	pc:libsfdo-basedir pc:libsfdo-desktop pc:libsfdo-desktop-file pc:libsfdo-icon
+libshiboken6-devel	pc:shiboken6
+libshout-devel	pc:shout
+libsidplayfp-devel	pc:libsidplayfp pc:libstilview
+libsigc++-devel	pc:sigc++-2.0
+libsigc++3-devel	pc:sigc++-3.0
+libsignal-protocol-c-devel	pc:libsignal-protocol-c
+libsigrok-devel	pc:libsigrok pc:libsigrokcxx
+libsigsegv-devel	
+libsixel-devel	bin:libsixel-config pc:libsixel
+libskk-devel	pc:libskk
+libsmi-devel	pc:libsmi
+libsodium-devel	pc:libsodium
+libsonic-devel	
+libsoxr-devel	pc:soxr pc:soxr-lsr
+libspatialindex-devel	
+libspatialite-devel	pc:spatialite
+libspectre-devel	pc:libspectre
+libspiro-devel	pc:libspiro
+libspnav-devel	pc:spnav
+libssh2-devel	pc:libssh2
+libstaroffice-devel	
+libstatgrab-devel	bin:statgrab-make-mrtg-config bin:statgrab-make-mrtg-index pc:libstatgrab
+libstdc++-devel	
+libstemmer-devel	
+libstk-devel	pc:stk
+libsubid-devel	
+libsunpinyin-devel	pc:sunpinyin-2.0
+libsvt-av1-devel	pc:SvtAv1Enc
+libswtpm-devel	
+libsysfs-devel	
+libt3config-devel	pc:libt3config
+libt3highlight-devel	pc:libt3highlight
+libt3key-devel	pc:libt3key
+libt3widget-devel	pc:libt3widget
+libtar-devel	
+libtasn1-devel	pc:libtasn1
+libtcd-devel	
+libtd-devel	pc:tdactor pc:tdapi pc:tdclient pc:tdcore pc:tddb pc:tde2e pc:tdjson pc:tdjson_private pc:tdjson_static pc:tdmtproto pc:tdnet pc:tdsqlite pc:tdutils
+libteckit-devel	pc:teckit
+libtecla-devel	
+libtermkey-devel	pc:termkey
+libtermrec-devel	
+libtexpdf-devel	
+libticables2-devel	pc:ticables2
+libticalcs2-devel	pc:ticalcs2
+libticonv-devel	pc:ticonv
+libtidy5-devel	pc:tidy
+libtifiles2-devel	pc:tifiles2
+libtimezonemap-devel	pc:timezonemap
+libtls-devel	pc:libtls
+libtomcrypt-devel	pc:libtomcrypt
+libtommath-devel	pc:libtommath
+libtracefs-devel	pc:libtracefs
+libtranscript-devel	pc:libtranscript
+libu2f-host-devel	pc:u2f-host
+libu2f-server-devel	pc:u2f-server
+libuInputPlus-devel	pc:uInputPlus
+libuecc-devel	pc:libuecc
+libuev-devel	pc:libuev
+libui-devel	
+libumockdev-devel	pc:umockdev-1.0
+libunarr-devel	pc:libunarr
+libunibreak-devel	pc:libunibreak
+libunicode-devel	
+libuninameslist-devel	pc:libuninameslist
+libuninum-devel	
+libunistring-devel	
+libunwind-devel	pc:libunwind pc:libunwind-coredump pc:libunwind-generic pc:libunwind-ptrace pc:libunwind-setjmp
+libupstart-devel	pc:libupstart
+liburcu-devel	pc:liburcu pc:liburcu-bp pc:liburcu-cds pc:liburcu-mb pc:liburcu-memb pc:liburcu-qsbr
+liburing-devel	pc:liburing pc:liburing-ffi
+libusb-compat-devel	bin:libusb-config pc:libusb
+libusbip-devel	
+libusbmuxd-devel	pc:libusbmuxd-2.0
+libutempter-devel	
+libutf8proc-devel	pc:libutf8proc
+libvarlink-devel	pc:libvarlink
+libvarnishapi-devel	pc:varnishapi
+libvdpau-devel	pc:vdpau
+libvdt-devel	
+libversion-devel	pc:libversion
+libvidstab-devel	pc:vidstab
+libvirt-glib-devel	pc:libvirt-gconfig-1.0 pc:libvirt-glib-1.0 pc:libvirt-gobject-1.0
+libvisual-devel	pc:libvisual-0.4
+libvoikko-devel	pc:libvoikko
+libvorbis-devel	pc:vorbis pc:vorbisenc pc:vorbisfile
+libvpx-devel	pc:vpx
+libvterm-devel	pc:vterm
+libvtv-devel	
+libwapcaplet-devel	pc:libwapcaplet
+libwaylandpp-devel	pc:wayland-client++ pc:wayland-client-extra++ pc:wayland-client-unstable++ pc:wayland-cursor++ pc:wayland-egl++ pc:wayland-server++ pc:wayland-server-extra++ pc:wayland-server-unstable++
+libwebsockets-devel	bin:libwebsockets-test-client bin:libwebsockets-test-lejp bin:libwebsockets-test-server bin:libwebsockets-test-server-extpoll pc:libwebsockets pc:libwebsockets_static
+libwpd-devel	pc:libwpd-0.10
+libx86-devel	
+libx86emu-devel	
+libxcrypt-devel	pc:libcrypt pc:libxcrypt
+libxcvt-devel	pc:libxcvt
+libxdg-basedir-devel	pc:libxdg-basedir
+libxkbui-devel	pc:xkbui
+libxklavier-devel	pc:libxklavier
+libxls-devel	pc:libxls
+libxlsxwriter-devel	pc:xlsxwriter
+libxml++-devel	pc:libxml++-2.6
+libxml++3.0-devel	pc:libxml++-3.0
+libxmp-devel	pc:libxmp
+libxo-devel	bin:libxo-config pc:libxo
+libyaml-devel	pc:yaml-0.1
+libyang-devel	pc:libyang
+libykneomgr-devel	pc:ykneomgr
+libykpers-devel	pc:ykpers-1
+libyubikey-devel	
+libyuv-devel	
+libzeitgeist-devel	pc:zeitgeist-1.0
+libzinnia-devel	pc:zinnia
+libzstd-devel	pc:libzstd
+lily-devel	
+linphone-devel	
+linux-driver-management-devel	pc:ldm-1.0
+liquid-dsp-devel	pc:liquid-dsp
+live555-devel	
+lksctp-tools-devel	pc:libsctp
+lld18-devel	
+lld19-devel	
+lld21-devel	
+lld22-devel	
+lld23-devel	
+lldb18-devel	
+lldb19-devel	
+lldb21-devel	
+lldb22-devel	
+lldb23-devel	
+llhttp-devel	pc:libllhttp
+llvm-libunwind-devel	
+llvm18-devel	
+llvm19-devel	
+llvm21-devel	
+llvm22-devel	
+llvm23-devel	
+lmdb-devel	
+log4c-devel	bin:log4c-config pc:log4c
+log4cpp-devel	bin:log4cpp-config pc:log4cpp
+loudmouth-devel	pc:loudmouth-1.0
+lowdown-devel	pc:lowdown
+lpsolve-devel	
+lrcalc-devel	
+lttng-tools-devel	pc:lttng-ctl
+lttng-ust-devel	pc:lttng-ust pc:lttng-ust-ctl
+lua51-devel	pc:lua5.1
+lua52-devel	pc:lua5.2
+lua53-devel	pc:lua5.3
+lua54-devel	pc:lua5.4
+lua55-devel	pc:lua5.5
+luksmeta-devel	pc:luksmeta
+lwipv6-devel	
+lxqt-globalkeys-devel	pc:lxqt-globalkeys pc:lxqt-globalkeys-ui
+lxqt-menu-data-devel	
+lzfse-devel	
+lzlib-devel	
+lzo-devel	pc:lzo2
+mailcommon-devel	
+mailimporter-devel	
+maliit-framework-devel	pc:maliit-framework pc:maliit-glib pc:maliit-plugins pc:maliit-server
+man-pages-devel	
+marble-devel	
+mash-devel	pc:mash-0.2
+mate-desktop-devel	pc:mate-desktop-2.0
+mate-menus-devel	pc:libmate-menu
+mate-settings-daemon-devel	pc:mate-settings-daemon
+matio-devel	pc:matio
+mbedtls-devel	pc:mbedcrypto pc:mbedtls pc:mbedx509
+mbedtls2-devel	pc:mbedcrypto pc:mbedtls pc:mbedx509
+mcpp-devel	
+md4qt-devel	
+mediastreamer-devel	bin:mediastreamer2-mediastream bin:mediastreamer2-mkvstream
+memcached-devel	
+messagelib-devel	
+mhash-devel	
+mimalloc-devel	pc:mimalloc
+mimetreeparser-devel	
+mimic-devel	pc:mimic
+miniupnpc-devel	pc:miniupnpc
+minizip-devel	pc:minizip
+mit-krb5-devel	bin:krb5-config pc:gssrpc pc:kadm-client pc:kadm-server pc:kdb pc:krb5 pc:krb5-gssapi pc:mit-krb5 pc:mit-krb5-gssapi
+mlir18-devel	bin:mlir-cpu-runner bin:mlir-linalg-ods-yaml-gen bin:mlir-lsp-server bin:mlir-opt bin:mlir-pdll bin:mlir-pdll-lsp-server bin:mlir-reduce bin:mlir-tblgen bin:mlir-translate bin:tblgen-lsp-server
+mlir19-devel	
+mlir21-devel	
+mlir22-devel	
+mlir23-devel	
+mongoose-devel	
+monkey-devel	
+mono-devel	pc:aspnetwebstack pc:cecil pc:dotnet pc:dotnet35 pc:mono pc:mono-2 pc:mono-cairo pc:mono-lineeditor pc:mono-options pc:monodoc pc:monosgen-2 pc:reactive pc:system.web.extensions.design_1.0 pc:system.web.extensions_1.0 pc:system.web.mvc pc:system.web.mvc2 pc:system.web.mvc3 pc:wcf pc:xbuild12
+monocypher-devel	pc:monocypher
+motif-devel	bin:uil
+movit-devel	pc:movit
+mpfi-devel	
+mpfr-devel	pc:mpfr
+mpvqt-devel	
+msgpack-devel	pc:msgpack-c
+msrc_base-devel	bin:explode bin:mkcmd
+mtdev-devel	pc:mtdev
+mtxclient-devel	
+mujs-devel	pc:mujs
+munge-devel	
+muparser-devel	pc:muparser
+musikcube-devel	
+musl-rpmatch-devel	pc:musl-rpmatch
+mxml-devel	pc:mxml
+mysql++-devel	
+nanomsg-devel	pc:nanomsg
+nauty-devel	pc:libnauty pc:libnauty1 pc:libnautyL pc:libnautyL1 pc:libnautyQ pc:libnautyQ1 pc:libnautyS pc:libnautyS1 pc:libnautyW pc:libnautyW1
+ncurses-devel	bin:ncursesw6-config pc:formw pc:menuw pc:ncurses++w pc:ncursesw pc:panelw
+neard-devel	pc:neard
+netbsd-rumpkernel-devel	
+netcdf-devel	bin:nc-config pc:netcdf
+nettle-devel	pc:hogweed pc:nettle
+newt-devel	pc:libnewt
+nextcloud-client-devel	
+nghttp3-devel	pc:libnghttp3
+ngspice-devel	pc:ngspice
+nih-devel	bin:nih-dbus-tool
+nilfs-utils-devel	
+nlopt-devel	pc:nlopt
+nng-devel	
+nodejs-devel	
+npth-devel	bin:npth-config pc:npth
+nspr-devel	bin:nspr-config pc:mozilla-nspr pc:nspr
+nss-devel	bin:nss-config pc:mozilla-nss pc:nss
+ntl-devel	pc:ntl
+nx-libs-devel	pc:nx-x11 pc:nxcomp pc:nxcompshad
+oath-toolkit-devel	pc:liboath pc:libpskc
+oblibs-devel	
+occt-devel	
+ocl-icd-devel	pc:OpenCL pc:ocl-icd
+ofono-devel	pc:ofono
+ois-devel	pc:OIS
+okteta-devel	pc:OktetaCore pc:OktetaGui
+olm-devel	pc:olm
+oniguruma-devel	bin:onig-config pc:oniguruma
+openblas-devel	pc:openblas
+openbox-devel	pc:obrender-3.5 pc:obt-3.5
+opencamlib-devel	
+opencc-devel	pc:opencc
+opencollada-devel	
+opencore-amr-devel	pc:opencore-amrnb pc:opencore-amrwb
+opencsg-devel	
+opendkim-devel	pc:opendkim
+openfst-devel	
+openimagedenoise-devel	
+openobex-devel	pc:openobex
+openpgl-devel	bin:openpgl_check
+opensm-devel	
+opensp-devel	
+openssl-devel	pc:libcrypto pc:libssl pc:openssl
+openvdb-devel	
+opus-devel	pc:opus
+opusfile-devel	pc:opusfile pc:opusurl
+orocos-kdl-devel	pc:orocos-kdl pc:orocos_kdl
+ortp-devel	pc:ortp
+owncloudclient-devel	
+p8-platform-devel	pc:p8-platform
+pahole-devel	
+pam-devel	pc:pam pc:pam_misc pc:pamc
+pangomm-devel	pc:pangomm-1.4
+pangomm2.48-devel	pc:pangomm-2.48
+papi-devel	pc:papi pc:papi-7.0 pc:papi-7.0.1.0
+par2cmdline-devel	
+pari-devel	
+parrot-devel	
+passwdqc-devel	pc:passwdqc
+pcaudiolib-devel	
+pcre-devel	bin:pcre-config pc:libpcre pc:libpcrecpp pc:libpcreposix
+pcre2-devel	bin:pcre2-config pc:libpcre2-16 pc:libpcre2-32 pc:libpcre2-8 pc:libpcre2-posix
+phodav-devel	pc:libphodav-3.0
+phonon-devel	pc:phonon4qt6
+phonon-qt5-devel	pc:phonon4qt5
+php8.2-devel	bin:php-config8.2 bin:phpize8.2
+php8.3-devel	bin:php-config8.3 bin:phpize8.3
+php8.4-devel	bin:php-config8.4 bin:phpize8.4
+php8.5-devel	bin:php-config8.5 bin:phpize8.5
+physfs-devel	pc:physfs
+picosat-devel	
+pilot-link-devel	pc:pilot-link
+pimcommon-devel	
+pjproject-devel	pc:libpjproject
+pkcs11-helper-devel	pc:libpkcs11-helper-1
+pkgconf-devel	pc:libpkgconf
+planarity-devel	pc:libplanarity
+plank-devel	pc:plank
+plasma-activities-devel	pc:PlasmaActivities
+plasma-activities-stats-devel	pc:PlasmaActivitiesStats
+plasma-framework-devel	
+plasma-workspace-devel	
+plasma5support-devel	
+playerctl-devel	pc:playerctl
+plib-devel	
+plotutils-devel	
+plymouth-devel	pc:ply-boot-client pc:ply-splash-core pc:ply-splash-graphics
+poco-devel	bin:cpspc bin:f2cpsp bin:poco-arc
+popt-devel	pc:popt
+portaudio-cpp-devel	pc:portaudiocpp
+portaudio-devel	pc:portaudio-2.0
+portmidi-devel	pc:portmidi
+potrace-devel	
+ppl-devel	bin:ppl-config bin:ppl_lcdd bin:ppl_pips
+ppp-devel	pc:pppd
+pps-tools-devel	
+pragha-devel	
+primecount-devel	pc:primecount
+primesieve-devel	pc:primesieve
+proftpd-devel	pc:proftpd
+proj-devel	pc:proj
+projectM-devel	pc:libprojectM
+prometheus-client-c-devel	
+proplib-devel	pc:proplib
+psftools-devel	
+pstoedit-devel	pc:pstoedit
+ptex-devel	
+pugixml-devel	pc:pugixml
+pystring-devel	pc:pystring
+python3-PyQt5-devel	
+python3-PyQt5-networkauth-devel	
+python3-PyQt5-webengine-devel	
+python3-greenlet-devel	
+python3-pyqt6-3d-devel	
+python3-pyqt6-charts-devel	
+python3-pyqt6-networkauth-devel	
+python3-pyqt6-qsci-devel	
+python3-pyqt6-webengine-devel	
+qca-qt6-devel	
+qcoro-qt6-devel	
+qhttpengine-devel	pc:qhttpengine
+qlementine-devel	
+qmdnsengine-devel	
+qoauth-qt5-devel	pc:qoauth
+qqwing-devel	pc:qqwing
+qrencode-devel	pc:libqrencode
+qrtr-ns-devel	
+qscintilla-qt5-devel	
+qscintilla-qt6-devel	
+qt-advanced-docking-system-devel	
+qt5-lottie-devel	
+qt5-speech-devel	pc:Qt5TextToSpeech
+qt5-styleplugins-devel	
+qt5-webglplugin-devel	
+qt5-webview-devel	pc:Qt5WebView
+qt5pas-devel	
+qt6-3d-devel	
+qt6-3d-private-devel	
+qt6-base-private-devel	
+qt6-charts-devel	pc:Qt6Charts pc:Qt6ChartsQml
+qt6-charts-private-devel	
+qt6-datavis3d-devel	pc:Qt6DataVisualization pc:Qt6DataVisualizationQml
+qt6-datavis3d-private-devel	
+qt6-declarative-private-devel	
+qt6-graphs-devel	pc:Qt6Graphs pc:Qt6GraphsWidgets
+qt6-httpserver-devel	pc:Qt6HttpServer
+qt6-languageserver-devel	
+qt6-languageserver-private-devel	
+qt6-location-devel	pc:Qt6Location
+qt6-lottie-devel	pc:Qt6Lottie pc:Qt6LottieVectorImageHelpers
+qt6-lottie-private-devel	
+qt6-multimedia-private-devel	
+qt6-networkauth-devel	pc:Qt6NetworkAuth
+qt6-position-devel	pc:Qt6Positioning pc:Qt6PositioningQuick
+qt6-quick3d-devel	pc:Qt6Quick3D pc:Qt6Quick3DAssetImport pc:Qt6Quick3DAssetUtils pc:Qt6Quick3DEffects pc:Qt6Quick3DHelpers pc:Qt6Quick3DHelpersImpl pc:Qt6Quick3DIblBaker pc:Qt6Quick3DParticleEffects pc:Qt6Quick3DParticles pc:Qt6Quick3DRuntimeRender pc:Qt6Quick3DUtils pc:Qt6Quick3DXr
+qt6-quick3d-private-devel	
+qt6-quick3dphysics-devel	pc:Qt6Quick3DPhysics pc:Qt6Quick3DPhysicsHelpers
+qt6-scxml-devel	pc:Qt6Scxml pc:Qt6ScxmlQml pc:Qt6StateMachine pc:Qt6StateMachineQml
+qt6-serialbus-devel	pc:Qt6SerialBus
+qt6-shadertools-devel	pc:Qt6ShaderTools
+qt6-svg-devel	pc:Qt6Svg pc:Qt6SvgWidgets
+qt6-tools-devel	pc:Qt6Designer pc:Qt6Help pc:Qt6Linguist pc:Qt6UiPlugin pc:Qt6UiTools
+qt6-tools-private-devel	
+qt6-wayland-private-devel	
+qt6-webchannel-devel	pc:Qt6WebChannel pc:Qt6WebChannelQuick
+qt6-websockets-devel	pc:Qt6WebSockets
+qt6-webview-devel	pc:Qt6WebView pc:Qt6WebViewQuick
+qtermwidget-devel	pc:qtermwidget5
+qtermwidget-qt6-devel	pc:qtermwidget6
+qtforkawesome-devel	pc:qtforkawesome pc:qtforkawesomeiconengine pc:qtquickforkawesome
+qtkeychain-qt5-devel	
+qtkeychain-qt6-devel	
+qtutilities-devel	pc:qtutilities
+qtxdg-tools-devel	
+quazip-devel	pc:quazip1-qt5
+quazip-qt6-devel	pc:quazip1-qt6
+quickjs-devel	bin:qjs-qjsc
+quickjs-ng-devel	pc:quickjs-ng
+qwt-devel	pc:Qt5Qwt6
+qwt-qt6-devel	pc:Qt6Qwt6
+qxmledit-devel	
+rabbitmq-c-devel	pc:librabbitmq
+rankwidth-devel	
+rarian-devel	pc:rarian
+rasqal-devel	bin:rasqal-config pc:rasqal
+rav1e-devel	pc:rav1e
+re-devel	pc:libre
+readline-devel	pc:history pc:readline
+readosm-devel	pc:readosm
+recode-devel	
+redland-devel	bin:redland-config pc:redland
+reiser4-devel	
+rest-devel	pc:rest-1.0 pc:rest-extras-1.0
+retro-gtk-devel	pc:retro-gtk-1
+rhash-devel	
+rlottie-devel	pc:rlottie
+rnnoise-devel	pc:rnnoise
+rocksdb-devel	pc:rocksdb
+rtaudio-devel	pc:rtaudio
+rtl_433-devel	
+rtmidi-devel	pc:rtmidi
+s6-devel	
+s6-dns-devel	
+s6-linux-init-devel	
+s6-networking-devel	
+s6-rc-devel	
+sdl12-compat-devel	bin:sdl-config pc:sdl pc:sdl12_compat
+seexpr-krita-devel	pc:kseexpr
+sentry-native-devel	
+serd-devel	pc:serd-0
+serf-devel	pc:serf-1
+sfsexp-devel	pc:sfsexp
+sg3_utils-devel	
+shadowsocks-libev-devel	pc:shadowsocks-libev
+shapelib-devel	
+silc-toolkit-devel	pc:silc pc:silcclient
+silly-devel	pc:SILLY
+simavr-devel	pc:simavr pc:simavr-avr pc:simavrparts
+simgear-devel	
+skalibs-devel	
+slang-devel	pc:slang
+sleuthkit-devel	pc:tsk
+slop-devel	
+smpeg-devel	bin:smpeg-config
+smpeg2-devel	bin:smpeg2-config
+snapper-devel	
+snappy-devel	
+sndio-devel	pc:sndio
+snorenotify-devel	
+soci-devel	
+solarus-devel	
+sombok-devel	pc:sombok
+sonnet-devel	
+source-highlight-devel	pc:source-highlight
+spandsp-devel	pc:spandsp
+speex-devel	pc:speex
+speexdsp-devel	pc:speexdsp
+sphinxbase-devel	pc:sphinxbase
+spice-gtk-devel	pc:spice-client-glib-2.0 pc:spice-client-gtk-3.0
+sqlcipher-devel	pc:sqlcipher
+sqlite-devel	pc:sqlite3
+squashfs-tools-ng-devel	pc:libsquashfs1
+squirrel-devel	
+startup-notification-devel	pc:libstartup-notification-1.0
+stfl-devel	pc:stfl
+stlink-devel	
+stoken-devel	pc:stoken
+supercollider-devel	
+superlu-devel	pc:superlu
+surgescript-devel	pc:surgescript pc:surgescript-static
+swiften-devel	bin:swiften-config
+switchboard-devel	pc:switchboard-2.0
+sydbox-devel	
+synfigstudio-devel	
+syntax-highlighting-devel	
+sysprof-devel	pc:sysprof-6 pc:sysprof-capture-4
+systemtap-devel	
+t1lib-devel	
+tacacs-devel	
+tbb-devel	pc:tbb
+tcl-devel	pc:tcl
+telepathy-farstream-devel	pc:telepathy-farstream
+telepathy-glib-devel	pc:telepathy-glib
+telepathy-logger-devel	pc:telepathy-logger-0.2
+telepathy-mission-control-devel	pc:mission-control-plugins
+termbox-devel	
+thrift-devel	pc:thrift pc:thrift-nb pc:thrift-z
+tiff-devel	pc:libtiff-4
+tinyclipboard-devel	
+tinyxml-devel	pc:tinyxml
+tinyxml2-devel	pc:tinyxml2
+tlsh-devel	
+tokyocabinet-devel	pc:tokyocabinet
+tolua-devel	
+toluapp-devel	
+tomlplusplus-devel	pc:tomlplusplus
+totem-pl-parser-devel	pc:totem-plparser pc:totem-plparser-mini
+tpm2-totp-devel	pc:tpm2-totp
+tre-devel	pc:tre
+tree-sitter-devel	pc:tree-sitter
+trousers-devel	
+tslib-devel	pc:tslib
+twaindsm-devel	
+twolame-devel	pc:twolame
+uchardet-devel	pc:uchardet
+ucommon-devel	bin:commoncpp-config bin:ucommon-config pc:commoncpp pc:ucommon
+ucspi-ssl-devel	
+udis86-devel	
+udns-devel	
+uhttpmock-devel	pc:libuhttpmock-1.0
+umockdev-devel	
+unbound-devel	pc:libunbound
+unibilium-devel	pc:unibilium
+unicorn-devel	pc:unicorn
+union-devel	
+unixodbc-devel	pc:odbc pc:odbccr pc:odbcinst
+usbredir-devel	pc:libusbredirhost pc:libusbredirparser-0.5
+vala-panel-devel	pc:vala-panel
+vamp-plugin-sdk-devel	pc:vamp pc:vamp-hostsdk pc:vamp-sdk
+vde2-devel	pc:vdehist pc:vdemgmt pc:vdeplug pc:vdesnmp
+vectorscan-devel	pc:libhs
+vigra-devel	bin:vigra-config
+vmaf-devel	pc:libvmaf
+volume_key-devel	
+vtk-devel	
+wavpack-devel	pc:wavpack
+wcslib-devel	pc:wcslib
+webrtc-audio-processing-devel	pc:webrtc-audio-coding-1 pc:webrtc-audio-processing-1
+wine-devel	
+wireless_tools-devel	
+wkhtmltopdf-devel	
+woff2-devel	pc:libwoff2common pc:libwoff2dec pc:libwoff2enc
+wt-devel	
+wv-devel	pc:wv-1.0
+wvstreams-devel	pc:libuniconf pc:libwvbase pc:libwvdbus pc:libwvqt pc:libwvstreams pc:libwvtest pc:libwvutils
+wxWidgets-common-devel	bin:wxrc bin:wxrc-3.2
+wxWidgets-gtk3-devel	bin:wx-config-gtk3
+x264-devel	pc:x264
+x265-devel	pc:x265
+xapian-core-devel	bin:xapian-config pc:xapian-core
+xar-devel	
+xcb-imdkit-devel	pc:xcb-imdkit
+xcb-util-devel	pc:xcb-atom pc:xcb-aux pc:xcb-event pc:xcb-util
+xcb-util-errors-devel	pc:xcb-errors
+xcb-util-image-devel	pc:xcb-image
+xcb-util-keysyms-devel	pc:xcb-keysyms
+xcb-util-renderutil-devel	pc:xcb-renderutil
+xcb-util-wm-devel	pc:xcb-ewmh pc:xcb-icccm
+xcb-util-xrm-devel	pc:xcb-xrm
+xfconf-devel	pc:libxfconf-0
+xforms-devel	bin:fd2ps bin:fdesign
+xfsprogs-devel	
+xmlrpc-c-devel	bin:xmlrpc-c-config
+xvidcore-devel	
+xxHash-devel	pc:libxxhash
+yajl-devel	pc:yajl
+yambar-devel	
+yaml-cpp-devel	pc:yaml-cpp
+yascreen-devel	pc:yascreen
+yelp-devel	
+ykclient-devel	
+ytnef-devel	pc:libytnef
+yyjson-devel	pc:yyjson
+z3-devel	pc:z3
+z80ex-devel	
+zeek-devel	bin:zeek-config
+zimg-devel	pc:zimg
+zint-devel	
+zita-alsa-pcmi-devel	
+zita-convolver-devel	
+zita-resampler-devel	
+zix-devel	pc:zix-0
+zlib-devel	pc:zlib
+zopfli-devel	
+zxcvbn-c-devel	bin:zxcvbn-dictgen
