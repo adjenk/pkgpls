@@ -410,11 +410,11 @@ MKMF_LOGS = [
     (
         "checking for pkg-config for icu-i18n... not found\n"
         "checking for pkg-config for icu-uc... not found\nchecking for -licui18n... no\n",
-        ["icu-i18n.pc", "icu-uc.pc", "-licui18n"],
+        ["icu-i18n.pc", "icu-uc.pc", "bin:pkg-config", "-licui18n"],
     ),
     (
         "checking for pkg-config for libidn... not found\nchecking for -lidn... no\n",
-        ["libidn.pc", "-lidn"],
+        ["libidn.pc", "bin:pkg-config", "-lidn"],
     ),
     (
         "checking for rb_enc_interned_str() in ruby.h... yes\nchecking for zlib.h... no\n",

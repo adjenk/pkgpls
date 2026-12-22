@@ -79,6 +79,21 @@ go-ceph, which Jev agreed was a missing package:
   their development packages on Debian, Ubuntu, Fedora and openSUSE, where only the runtime
   libraries were known.
 
+And of `tests/e2e/gem-source.sh`: 18 more gems with native code (libxml-ruby, ruby-libvirt,
+pcaprub, ruby-augeas, tiny_tds, gdbm, psych, readline-ext, ruby-odbc, taglib-ruby, cairo and
+others) on Fedora 45 and Debian 13. Jev put 4 of the Fedora failures and 5 of the Debian ones down
+to a missing package that pkgpls had no answer for; with these fixes all five gems build on both
+(libxslt-ruby wants a libxml2 function that 2.14 removed, and ruby-jq clones and builds its own jq).
+
+- ruby-gnome's `checking for cairo version (>= 1.2.0)... no (nonexistent)` (cairo, and glib2,
+  gtk3 and the rest of them) names the module.
+- mkmf's `checking for pkg-config for augeas... not found` also names `pkg-config`: mkmf says the
+  same when the program is missing, as it is next to Debian's ruby-dev, and then it went on asking
+  for a library that was already there (ruby-augeas, ruby-libvirt).
+- `-lgdbm`, which has no pkg-config module, names the package with `gdbm.h`. A library with no
+  other answer gets the package of the header with its name.
+- FreeTDS's `sybfront.h` (tiny_tds).
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

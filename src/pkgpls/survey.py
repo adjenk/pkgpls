@@ -184,6 +184,11 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Error: not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # node-gyp
         (rf"(?<![\w+-])({_PROGRAM}) executable not found\. Please set", "bin:{}"),  # pyproj
         (r"(CMake) executable is not found\. Please use", "bin:cmake"),  # cmake-js (taglib3)
+        # ruby-gnome's gems (cairo): "checking for cairo version (>= 1.2.0)... no (nonexistent)"
+        (
+            rf"checking for ({_MODULE}) version \(>= [\w.]{{1,20}}\)\.\.\. no \(nonexistent\)",
+            "{}.pc",
+        ),
         # ffmpeg-sys-next asks pkg-config for one library at a time and needs them all
         (r"error: (FFmpeg) not found\.", " ".join(f"{lib}.pc" for lib in _FFMPEG)),
         (r"(Unable) to locate HDF5 root directory and/or headers", "hdf5.h"),  # hdf5-sys
@@ -415,7 +420,9 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     ]
     if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
-        found += [f"{match[1]}.pc" for match in _PKG_CONFIG_PROBE.finditer(text)]
+        modules = [f"{match[1]}.pc" for match in _PKG_CONFIG_PROBE.finditer(text)]
+        # mkmf says the same when there is no pkg-config program at all (Debian's ruby-dev)
+        found += modules + ["bin:pkg-config"] * bool(modules)
         found += [f"-l{match[1]}" for match in _LIBRARY_PROBE.finditer(text)]
         found += [match[1] for match in _CONFIG_PROBE.finditer(text)]
         found += [f"bin:{match[1]}" for match in _PROGRAM_PROBE.finditer(text)]
@@ -573,6 +580,7 @@ _DEVELOPMENT = {
     },
     # FreeTDS's DB-Library, for pymssql
     "sqlfront": _FREETDS,
+    "sybfront": _FREETDS,  # tiny_tds
     "sybdb": _FREETDS,
     "ltdl": {
         "debian": "libltdl-dev",
@@ -667,6 +675,8 @@ def provider(name: str, distro: Distro) -> str | None:
     if not package and name.startswith("-l"):  # -lhdf5, whose module is hdf5; -lpcre, libpcre
         own = name[2:]
         package = distro.packages.get(f"pc:{own}") or distro.packages.get(f"pc:lib{own}")
+        # -lgdbm, which has neither: the package with the header of the same name
+        package = package or (provider(f"{own}.h", distro) if own.isidentifier() else None)
     return package if package or _is_library(name) else distro.packages.get(f"bin:{name}")
 
 
