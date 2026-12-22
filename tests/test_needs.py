@@ -107,7 +107,7 @@ def test_command(tmp_path, capsys):
 
 def test_recipes():
     known = {"libpq-dev": "libpq-dev", "libleveldb-dev": "libleveldb-dev=leveldb/db.h"}
-    behind = {"libldap2-dev": "libpq-dev"}
+    behind = {"libldap2-dev": ["libpq-dev"]}
     declared = (
         "debhelper (>= 9), libpq-dev | postgresql, python3-dev, libleveldb-dev <!nocheck>,"
         " libldap2-dev, pkg-config, libleveldb-dev [!linux-any]"
@@ -117,6 +117,23 @@ def test_recipes():
     line = "usr/lib/python3/dist-packages/pillow-11.1.dist-info/METADATA python/python3-pil"
     assert build_needs.python_projects([line]) == {"python3-pil": {"pillow"}}
     assert normal("DBD::Pg") == "dbd-pg" and normal("Py_YAML") == "py-yaml"
+
+
+def test_names_without_files():
+    packages = [
+        {"Package": "libhdf5-mpi-dev", "Depends": "libhdf5-openmpi-dev, mpi-default-dev"},
+        {"Package": "libldap-dev", "Provides": "libldap2-dev (= 2.6)"},
+        {"Package": "libmysql-dev", "Depends": "libmariadb-dev-compat, libc6"},
+    ]
+    known = {name: name for name in ("libhdf5-openmpi-dev", "mpi-default-dev", "libldap-dev")}
+    known["libmariadb-dev-compat"] = "libmariadb-dev-compat"
+    empty = ["libhdf5-mpi-dev", "libldap2-dev", "libmysql-dev", "libboost-thread-dev", "gone-dev"]
+    assert build_needs.behind_names(empty, packages, known) == {
+        "libhdf5-mpi-dev": ["libhdf5-openmpi-dev", "mpi-default-dev"],
+        "libldap2-dev": ["libldap-dev"],
+        "libmysql-dev": ["libmariadb-dev-compat"],
+        "libboost-thread-dev": ["libboost-thread-dev=boost/version.hpp"],
+    }
 
 
 def test_mcp_tool(tmp_path):

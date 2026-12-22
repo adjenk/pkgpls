@@ -128,7 +128,10 @@ def needs_of(projects: Sequence[str], distro: Distro) -> dict[str, dict[str, str
 def _package(need: str, distro: Distro) -> str | None:
     """The package here for libpq-dev, or for libleveldb-dev=leveldb/db.h."""
     name, _, header = need.partition("=")
-    return provider(header or f"package:{name}", distro)
+    found = provider(header or f"package:{name}", distro)
+    if header and found and distro.name in ("debian", "ubuntu") and not re.search(r"\d", name):
+        return name  # libboost-thread-dev, where the header is in libboost-dev
+    return found
 
 
 @lru_cache(maxsize=1)

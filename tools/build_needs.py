@@ -29,8 +29,15 @@ MINIMUM = 1000
 # Programs that a build runs and that the language's own tools do not bring
 TOOLS = {"cmake", "swig", "gfortran", "pkgconf", "bison", "flex", "nasm", "yasm", "gperf"}
 TOOLS |= {"protobuf-compiler", "autoconf", "automake", "libtool"}
-# Releases on PyPI that ask for something else than the version Debian 13 has
-_NEWER = {"pypi:pygobject": "libcairo2-dev libffi-dev libgirepository-2.0-dev"}
+# What the release on PyPI asks for and the recipe does not say, each seen in a build from source
+_ALSO = {
+    "pypi:pygobject": "libcairo2-dev libffi-dev libgirepository-2.0-dev",
+    "pypi:dbus-python": "libdbus-1-dev libgio-2.0-dev",
+    "pypi:pygraphviz": "graphviz libgraphviz-dev pkgconf",
+}
+_DEVELOPMENT = re.compile(r"[a-z0-9][a-z0-9.+-]+-dev(?:-compat)?(?![\w-])")
+_BOOST = re.compile(r"libboost-(?!numpy|python)[a-z-]+-dev")
+MAX_BEHIND = 4  # one that stands for more is a whole desktop, not what a project needs
 _SAME = {"pkg-config": "pkgconf"}
 # The language itself, and Debian's packages of its libraries, which pip or cargo bring
 _OWN = re.compile(
@@ -58,7 +65,7 @@ def paragraphs(text: str) -> Iterator[dict[str, str]]:
             yield {name: value.replace("\n", " ") for name, value in fields}
 
 
-def native(declared: str, behind: Mapping[str, str], known: Mapping[str, str]) -> list[str]:
+def native(declared: str, behind: Mapping[str, list[str]], known: Mapping[str, str]) -> list[str]:
     """The development packages and build tools of a Depends field, without the language's own."""
     found = set()
     for one in declared.split(","):
@@ -70,36 +77,46 @@ def native(declared: str, behind: Mapping[str, str], known: Mapping[str, str]) -
         if re.search(r"\[[^\]]*!(?:linux|amd64)", first):
             continue
         name = _SAME.get(match[0], match[0])
-        name = behind.get(name, name)
         if name in TOOLS:
             found.add(name)
         elif name in known and not _OWN.fullmatch(name):
             found.add(known[name])
+        elif not _OWN.fullmatch(name):
+            found.update(behind.get(name, ()))
     return sorted(found)
 
 
-def real(empty: Iterable[str], packages: Iterable[dict[str, str]]) -> dict[str, str]:
-    """Names that hold no files -> the package behind them: default-libmysqlclient-dev only
-    depends on libmariadb-dev, and libldap2-dev is a name that libldap-dev provides."""
+def behind_names(
+    empty: Iterable[str], packages: Iterable[dict[str, str]], known: Mapping[str, str]
+) -> dict[str, list[str]]:
+    """Names that hold no files -> the packages behind them, as they are looked up: libhdf5-mpi-dev
+    only depends on others, and libldap2-dev is a name that libldap-dev provides."""
     wanted = set(empty)
-    behind: dict[str, str] = {}
     there: dict[str, dict[str, str]] = {}
+    provided: dict[str, str] = {}
     for package in packages:
         own = package.get("Package", "")
         there[own] = package
-        for provided in re.findall(
-            r"([a-z0-9][a-z0-9.+-]+)(?: \([^)]*\))?", package.get("Provides", "")
-        ):
-            if provided in wanted and provided.endswith("-dev"):
-                behind.setdefault(provided, own)
-    for name in wanted & set(there):
-        behind.pop(name, None)
-        depends = re.findall(
-            r"(?:^|, )([a-z0-9][a-z0-9.+-]+-dev(?:-compat)?)(?![\w-])",
-            there[name].get("Depends", ""),
-        )
-        if len(depends) == 1:
-            behind[name] = depends[0]
+        for name in re.findall(r"[a-z0-9][a-z0-9.+-]+-dev(?![\w-])", package.get("Provides", "")):
+            provided.setdefault(name, own)
+
+    def follow(name: str, depth: int) -> list[str]:
+        if name in known:
+            return [known[name]]
+        if depth == 0:
+            return []
+        if name not in there:
+            return follow(provided[name], depth - 1) if name in provided else []
+        first = [one.partition("|")[0].strip() for one in there[name].get("Depends", "").split(",")]
+        needed = [match[0] for one in first if (match := _DEVELOPMENT.match(one))]
+        return [found for one in needed for found in follow(one, depth - 1)]
+
+    behind = {}
+    for name in wanted:
+        if _BOOST.fullmatch(name):  # one package on Debian for each part, elsewhere one for all
+            behind[name] = [f"{name}=boost/version.hpp"]
+        elif 0 < len(found := follow(name, 3)) <= MAX_BEHIND:
+            behind[name] = found
     return behind
 
 
@@ -118,7 +135,7 @@ def build(
     sources: str,
     packages: str,
     projects: Mapping[str, set[str]],
-    behind: Mapping[str, str],
+    behind: Mapping[str, list[str]],
     known: Mapping[str, str],
 ) -> dict[str, str]:
     index: dict[str, str] = {}
@@ -197,11 +214,11 @@ def looked_up_by(names: Iterable[str], headers: Mapping[str, list[str]]) -> dict
 def main() -> None:
     packages = gzip.decompress(_download(f"{BASE}/binary-amd64/Packages.gz")).decode()
     sources = gzip.decompress(_download(f"{BASE}/source/Sources.gz")).decode()
-    names = set(re.findall(r"\b[a-z0-9][a-z0-9.+-]+-dev(?:-compat)?(?![\w-])", sources + packages))
+    names = set(_DEVELOPMENT.findall(sources + packages))
     projects, headers = read_contents(_contents(), names)
     known = looked_up_by(names, headers)
-    behind = real(names - set(known), paragraphs(packages))
-    index = build(sources, packages, projects, behind, known) | _NEWER
+    behind = behind_names(names - set(known), paragraphs(packages), known)
+    index = build(sources, packages, projects, behind, known) | _ALSO
     if len(index) < MINIMUM:
         raise SystemExit(f"needs: only {len(index)} projects found, refusing to write")
     write(NEEDS, {}, index)
