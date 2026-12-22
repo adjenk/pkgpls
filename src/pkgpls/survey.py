@@ -331,6 +331,11 @@ _WRONG_VERSIONS = [
             r"#error \"[\w-]{1,60} requires (?P<name>lib[\w+-]+) (?P<needs>>= ?\d[\d.]{0,30})\"",
             "{}",
         ),
+        (  # GDAL's Python bindings
+            r"requires? at least (?P<name>[\w+-]{1,40}) (?P<needs>\d[\d.]{0,30}),"
+            r" but (?P<found>\d[\d.]{0,30}) was found",
+            ">= {}",
+        ),
         # pygit2
         (r"You need a compatible (?P<name>libgit2) version \((?P<needs>[\d.x]{1,20})\)", "{}"),
         (  # pyproj

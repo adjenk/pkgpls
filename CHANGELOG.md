@@ -117,13 +117,17 @@ first (`dnf install -y spal-release && dnf install -y portaudio-devel`), and `pk
 its key. With the headers from that command, pyaudio and h5py build on Amazon Linux. FreeTDS,
 udunits2 and `ruby`, from the main repository, have an answer too.
 
-And of `tests/e2e/pip-source.sh` on Ubuntu 22.04 and 24.04:
+And of `tests/e2e/pip-source.sh` on Ubuntu 22.04 and 24.04, 42 packages with native code: 35 build
+on 22.04 and 36 on 24.04. The rest want a newer library than Ubuntu has (pygit2, gdal, pillow-heif,
+confluent-kafka, and on 22.04 pyproj and PyGObject), a header that Python 3.11 removed (sasl), or
+a header that the installed TagLib lacks (pytaglib).
 
 - Meson with no pkg-config program (`Dependency lookup for geos with method 'pkg-config' failed:
   Pkg-config for machine host machine not found`, shapely) names `pkg-config` and the module.
 - pyproj's `Minimum supported PROJ version is 9.2.0, installed version is 8.2.1` and pygit2's
   `You need a compatible libgit2 version (1.9.x)`: pkgpls says that the installed library has the
-  wrong version, instead of nothing. For pillow-heif's `requires libheif >= 1.23.4` it no longer
+  wrong version, instead of nothing. The same for GDAL's `require at least libgdal 3.13.4, but
+  3.4.1 was found`. For pillow-heif's `requires libheif >= 1.23.4` it no longer
   says to install the package that is already there.
 
 ## 0.5.7 (2026-12-21)

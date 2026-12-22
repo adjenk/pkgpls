@@ -39,3 +39,14 @@ def test_libraries_that_are_too_old() -> None:
         assert names_in(log) == []
         assert [(w.name, w.needs, w.found) for w in wrong_versions(log)] == [expected]
         assert might_be_missing(log)
+
+
+def test_gdals_bindings_and_an_older_gdal() -> None:
+    log = (
+        "Exception: Python bindings of GDAL 3.13.4 require at least libgdal 3.13.4, but 3.4.1 was"
+        " found"
+    )
+    assert names_in(log) == []
+    (wrong,) = wrong_versions(log)
+    assert (wrong.name, wrong.needs, wrong.found) == ("libgdal", ">= 3.13.4", "3.4.1")
+    assert might_be_missing(log)
