@@ -62,7 +62,13 @@ def test_tools_are_listed_in_a_stable_order_and_only_read():
     (answer,) = talk(request("tools/list"))
     tools = answer["result"]["tools"]
     names = [tool["name"] for tool in tools]
-    assert names == ["find_package", "verify_packages", "scan_files", "where_runs"]
+    assert names == [
+        "find_package",
+        "verify_packages",
+        "needs_before_build",
+        "scan_files",
+        "where_runs",
+    ]
     for tool in tools:
         assert tool["inputSchema"]["type"] == "object"
         assert tool["annotations"]["readOnlyHint"] is True

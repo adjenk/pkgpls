@@ -349,7 +349,7 @@ To build them from source on fedora:45:
   pypi:psycopg2  libpq-devel
   pypi:lxml      libxml2-devel libxslt-devel zlib-ng-compat-devel
 
-dnf install -y libpq-devel libxml2-devel libxslt-devel zlib-ng-compat-devel
+dnf install -y libpq-devel libxml2-devel libxslt-devel pkgconf-pkg-config zlib-ng-compat-devel
 ```
 
 It reads `requirements.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`, `Cargo.lock`,
@@ -518,8 +518,8 @@ Once published, it can be referenced directly from ghcr.io:
 ### Coding agents
 
 Agents other than Claude Code get the same through MCP (the Claude Code plugin includes it). `pkgpls mcp` is a
-[Model Context Protocol](https://modelcontextprotocol.io) server with four tools: `find_package`,
-`verify_packages`, `scan_files` and `where_runs`. Its instructions tell the agent to call
+[Model Context Protocol](https://modelcontextprotocol.io) server with five tools: `find_package`,
+`needs_before_build`, `verify_packages`, `scan_files` and `where_runs`. Its instructions tell the agent to call
 `find_package` itself when a command fails, to install only official packages, and to ask before
 any other. The tools only read: installing stays with the agent and you.
 

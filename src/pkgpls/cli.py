@@ -154,6 +154,8 @@ def _needs(args: argparse.Namespace) -> int:
     distro = find_distro(wanted)
     found = needs_of(projects, distro)
     packages = {package for need in found.values() for package in need.values() if package}
+    if packages and (finder := provider("bin:pkg-config", distro)):
+        packages.add(finder)  # most builds ask it where the libraries are, and few recipes say so
     unknown = sorted({name for need in found.values() for name in need if not need[name]})
     command = distro.install_command(packages, unattended=bool(args.distro)) if packages else ""
     if args.format == "json":

@@ -73,7 +73,7 @@ module a header goes with; every distribution's index says which package has tha
   container (`ELSEWHERE`).
 - **`gate.py`** is optional and off: it asks a System One model whether the error happened or was
   only read in a log. It can silence the hook, never make it speak.
-- **`mcp.py`** offers `find_package`, `verify_packages`, `scan_files` and `where_runs`; `cli.py`
+- **`mcp.py`** offers `find_package`, `needs_before_build`, `verify_packages`, `scan_files` and `where_runs`; `cli.py`
   is the command line; `english.py` undoes translated messages.
 
 ## How the maps are built

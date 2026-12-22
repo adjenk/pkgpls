@@ -29,6 +29,8 @@ MINIMUM = 1000
 # Programs that a build runs and that the language's own tools do not bring
 TOOLS = {"cmake", "swig", "gfortran", "pkgconf", "bison", "flex", "nasm", "yasm", "gperf"}
 TOOLS |= {"protobuf-compiler", "autoconf", "automake", "libtool"}
+# Releases on PyPI that ask for something else than the version Debian 13 has
+_NEWER = {"pypi:pygobject": "libcairo2-dev libffi-dev libgirepository-2.0-dev"}
 _SAME = {"pkg-config": "pkgconf"}
 # The language itself, and Debian's packages of its libraries, which pip or cargo bring
 _OWN = re.compile(
@@ -93,7 +95,8 @@ def real(empty: Iterable[str], packages: Iterable[dict[str, str]]) -> dict[str, 
     for name in wanted & set(there):
         behind.pop(name, None)
         depends = re.findall(
-            r"(?:^|, )([a-z0-9][a-z0-9.+-]+-dev)\b", there[name].get("Depends", "")
+            r"(?:^|, )([a-z0-9][a-z0-9.+-]+-dev(?:-compat)?)(?![\w-])",
+            there[name].get("Depends", ""),
         )
         if len(depends) == 1:
             behind[name] = depends[0]
@@ -194,11 +197,11 @@ def looked_up_by(names: Iterable[str], headers: Mapping[str, list[str]]) -> dict
 def main() -> None:
     packages = gzip.decompress(_download(f"{BASE}/binary-amd64/Packages.gz")).decode()
     sources = gzip.decompress(_download(f"{BASE}/source/Sources.gz")).decode()
-    names = set(re.findall(r"\b[a-z0-9][a-z0-9.+-]+-dev\b", sources + packages))
+    names = set(re.findall(r"\b[a-z0-9][a-z0-9.+-]+-dev(?:-compat)?(?![\w-])", sources + packages))
     projects, headers = read_contents(_contents(), names)
     known = looked_up_by(names, headers)
     behind = real(names - set(known), paragraphs(packages))
-    index = build(sources, packages, projects, behind, known)
+    index = build(sources, packages, projects, behind, known) | _NEWER
     if len(index) < MINIMUM:
         raise SystemExit(f"needs: only {len(index)} projects found, refusing to write")
     write(NEEDS, {}, index)

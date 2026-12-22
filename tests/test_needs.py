@@ -71,7 +71,7 @@ def test_hostile_manifests_are_read_fast(tmp_path, name, hostile):
         ("plyvel", "fedora:45", "leveldb-devel"),  # by its header: it has no pkg-config module
         ("crate:openssl-sys", "alpine:3.25", "openssl-dev"),
         ("crate:openssl-sys", "tumbleweed", "libopenssl-devel"),  # and not AWS-LC's or LibreSSL's
-        ("gem:mysql2", "debian:13", "libmariadb-dev"),  # behind default-libmysqlclient-dev
+        ("gem:mysql2", "debian:13", "libmariadb-dev-compat"),  # behind default-libmysqlclient-dev
         ("cran:sf", "ubuntu:24.04", "libgdal-dev"),
         ("cpan:XML::Parser", "void", "expat-devel"),
     ],
@@ -94,7 +94,7 @@ def test_every_entry_of_the_map_can_be_read():
 def test_command(tmp_path, capsys):
     (tmp_path / "requirements.txt").write_text("psycopg2\nrequests\n")
     assert cli.main(["needs", str(tmp_path), "--distro", "debian:13", "--format", "packages"]) == 0
-    assert capsys.readouterr().out == "libpq-dev\n"
+    assert capsys.readouterr().out == "libpq-dev\npkgconf\n"
     assert cli.main(["needs", str(tmp_path), "--distro", "debian:13", "--format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["read"] == 2 and report["projects"] == {
@@ -117,3 +117,14 @@ def test_recipes():
     line = "usr/lib/python3/dist-packages/pillow-11.1.dist-info/METADATA python/python3-pil"
     assert build_needs.python_projects([line]) == {"python3-pil": {"pillow"}}
     assert normal("DBD::Pg") == "dbd-pg" and normal("Py_YAML") == "py-yaml"
+
+
+def test_mcp_tool(tmp_path):
+    from pkgpls import mcp
+
+    (tmp_path / "Cargo.lock").write_text('[[package]]\nname = "openssl-sys"\n')
+    arguments = {"projects": [str(tmp_path), "psycopg2"], "distro": "fedora:45"}
+    report = mcp._run("needs_before_build", arguments)["structuredContent"]
+    assert set(report["projects"]) == {"crate:openssl-sys", "pypi:psycopg2"}
+    assert report["install"].startswith("dnf install -y libpq-devel openssl-devel")
+    assert mcp._run("needs_before_build", {"projects": []})["isError"]

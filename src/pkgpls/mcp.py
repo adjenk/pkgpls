@@ -102,6 +102,36 @@ TOOLS: list[dict[str, Any]] = [
         "annotations": {**_READ_ONLY, "openWorldHint": True},
     },
     {
+        "name": "needs_before_build",
+        "title": "Packages projects need to be built, before they fail",
+        "description": (
+            "Before pip, cargo, gem, npm, go, R, cpan or cabal builds projects from source on a "
+            "bare system or in a Dockerfile, name the system packages they need, with one install "
+            "command, instead of finding them one failed build at a time. Give it manifests or "
+            "their folder (requirements.txt, pyproject.toml, uv.lock, Cargo.lock, Gemfile.lock, "
+            "package.json, go.mod, DESCRIPTION...) or names such as psycopg2 and "
+            "crate:openssl-sys. From the recipes Debian builds them with, optional parts "
+            "included; what it does not list may still need something, and then find_package reads "
+            "the error. Not for projects that install as ready wheels."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "projects": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "maxItems": MAX_PATHS,
+                    "description": "Manifests, folders, or project names (PyPI's, or with crate:, "
+                    "npm:, gem:, go:, cran:, cpan: or hackage: before them).",
+                },
+                "distro": _DISTRO,
+            },
+            "required": ["projects"],
+        },
+        "annotations": _READ_ONLY,
+    },
+    {
         "name": "scan_files",
         "title": "Packages that native files need",
         "description": (
@@ -200,6 +230,17 @@ def _argv(name: str, arguments: Mapping[str, Any]) -> list[str]:
         if len(packages) > MAX_VERIFY:
             raise ValueError(f"more than {MAX_VERIFY} packages")
         return ["verify", "--format", "json", "--", *packages]
+    if name == "needs_before_build":
+        projects = _strings(arguments.get("projects"))
+        if (
+            not isinstance(projects, list)
+            or not projects
+            or not all(isinstance(p, str) and p.strip() for p in projects)
+        ):
+            raise ValueError("projects must be a list of manifests, folders or project names")
+        if len(projects) > MAX_PATHS:
+            raise ValueError(f"more than {MAX_PATHS} projects: give the manifest")
+        return ["needs", "--format", "json", *option, "--", *projects]
     paths = _strings(arguments.get("paths"))
     if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
         raise ValueError("paths must be a list of files or directories")

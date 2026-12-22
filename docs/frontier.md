@@ -44,7 +44,7 @@ old four-core desktop with no GPU, busy with other work, so read their times as 
 
 | Job | Jev 1.14 | Tev1 0.8B | d1-omni 600M |
 |---|---|---|---|
-| Why did this build fail? (18 labelled logs, 4 causes) | 17 | not measured yet | 6 |
+| Why did this build fail? (18 labelled logs, 4 causes) | 17 | 13 | 6 |
 | What kind of thing is missing? (109 messages, 6 kinds) | 100, 0.2 s | 87, 8.9 s | 72, 2.6 s |
 | Did the error happen, or was it only read? (81 firings of the hook) | silences 25 of 36 false ones and 0 of 45 real ones | not measured | not measured |
 | Which word of the message is missing, with no rules (109 messages, answers of 0.9 and up) | 34 of 40 | not measured | not measured |

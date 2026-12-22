@@ -7,6 +7,7 @@
 `.cabal` file, or takes names, and gives the packages to install before building those projects from
 source, on any of the 22 releases. The knowledge is Debian's: its recipes build over 1,300 projects of
 these languages that need a system library, and `tools/build_needs.py` reads what each one declares.
+Agents have it as the MCP tool `needs_before_build`.
 
 On openSUSE Leap 16 and Tumbleweed, `libssl.pc` and `libcrypto.pc` are OpenSSL's (`libopenssl-devel`),
 not LibreSSL's or AWS-LC's, whose modules have the same names.
