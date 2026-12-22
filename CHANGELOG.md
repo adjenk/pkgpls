@@ -134,6 +134,11 @@ a header that the installed TagLib lacks (pytaglib).
   3.4.1 was found`. For pillow-heif's `requires libheif >= 1.23.4` it no longer
   says to install the package that is already there.
 
+Modules that a distro has the library for, but does not declare: on RHEL and Amazon Linux the
+development packages of LAME, SuiteSparse, double-conversion, qhull, OpenCL, jq, FastCGI, pybind11
+and others now have an answer, each checked in the distro's repositories. And headers that had none
+anywhere: `CL/cl.h` (OpenCL), `umfpack.h` and `cholmod.h` (SuiteSparse), `libqhull_r/`.
+
 @adjenk ran the same script on openSUSE Tumbleweed (#26), where 13 of the default 15 packages build,
 and found that `pg_config` is not in `postgresql-devel` there: psycopg2 now gets
 `postgresql-server-devel`, which has it and requires the headers.

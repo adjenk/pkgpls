@@ -51,6 +51,12 @@
 
 # Programs that build scripts call to find a library.
 "curl-config" = "libcurl"
+# Included relative to a directory (suitesparse/umfpack.h), or shipped by several packages
+"umfpack.h" = "UMFPACK"
+"cholmod.h" = "CHOLMOD"
+"CL/cl.h" = "OpenCL-Headers"
+"CL/opencl.h" = "OpenCL-Headers"
+"libqhull_r/" = "qhull_r"
 "pg_config" = "libpq"
 "pkg-config" = "pkg-config"
 "xml2-config" = "libxml-2.0"
