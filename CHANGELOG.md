@@ -13,6 +13,12 @@ it. Half of those 30 are the ones pkgpls is always tested on; of the 15 drawn at
 Four misses and one package that got in the way (onnx) are corrected since. On openSUSE it names
 `postgresql-server-devel` for psycopg2, as adjenk's run on Tumbleweed confirmed.
 
+`tests/agents/box.sh` is a harder test for agents: a bare Debian 13 or Fedora 45, six Python projects
+to compile from source, graded by whether the modules load, not by the answer's text. Trying it
+showed what counting builds had hidden: `xmlsec` compiled on Debian 13 and did not load, because
+lxml's wheel brings another libxml2. `pkgpls needs` and `pkgpls find` now say how to compile the two
+together, and name `libtool-ltdl-devel`, which it lacked on Fedora.
+
 Rules now come from what people really paste. 4,209 code blocks of public GitHub issues were
 collected and sorted by a System One model (Jev): 1,846 of them describe a missing system package.
 Two rounds of rules were written from the first 3,043 blocks. On the other 1,166, collected

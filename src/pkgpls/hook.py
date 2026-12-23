@@ -32,6 +32,7 @@ SIGNS = (
     "Unable to load dynamic library",
     "execvp",
     "eaders for kernel",
+    "library version mismatch",
     ": MISSING",
     "issing",
     "trying to start process",

@@ -1,0 +1,89 @@
+#!/bin/bash
+# A bare Linux for an agent to get a project working in, and the record of what it took.
+#   box.sh new BOX DISTRO      make it (an image of .local-ci, see tools/local_ci.py)
+#   box.sh run BOX COMMAND     run a command as root in it; what it writes to disk stays
+#   box.sh prompt BOX          the task, to give to any agent
+#   box.sh grade BOX           which modules load, and the commands, failures and seconds
+# With PKGPLS=1 at `new`, the box has the pkgpls command. BOXES says where boxes are kept.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(dirname "$(dirname "$here")")
+action=$1 box=${BOXES:-$repo/.boxes}/$2
+projects="psycopg2 python-ldap pycairo dbus-python xmlsec M2Crypto"
+modules="psycopg2 ldap cairo dbus xmlsec M2Crypto"
+
+inside() {
+    (
+        ulimit -v "${BOX_MEMORY:-2500000}" # KiB for one process: a build must not take the machine
+        exec bwrap --bind "$box/root" / --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
+            --dev /dev --proc /proc --bind "$box/tmp" /tmp --unshare-all --share-net --uid 0 --gid 0 \
+            --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
+            --setenv PATH /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            --setenv DEBIAN_FRONTEND noninteractive --setenv MAKEFLAGS -j2 -- sh -c "$1"
+    )
+}
+
+case $action in
+new)
+    if [ -e "$box" ]; then echo "$box exists" >&2 && exit 1; fi
+    mkdir -p "$box/root" "$box/tmp"
+    for layer in $(find "$repo/.local-ci/$3" -name '*.tar' | sort -V); do
+        tar -xf "$layer" -C "$box/root" --no-same-owner --exclude='dev/*'
+    done
+    chmod -R u+rwX "$box/root"
+    [ -e "$box/root/etc/resolv.conf" ] || : >"$box/root/etc/resolv.conf"
+    if [ -d "$box/root/etc/apt/apt.conf.d" ]; then
+        echo 'APT::Sandbox::User "root";' >"$box/root/etc/apt/apt.conf.d/99nosandbox"
+    fi
+    # The box has one user, so a change of owner fails and would break the package manager
+    for tool in chown chgrp; do
+        rm -f "$box/root/usr/bin/$tool"
+        printf '#!/bin/sh\nexit 0\n' >"$box/root/usr/bin/$tool"
+        chmod 755 "$box/root/usr/bin/$tool"
+    done
+    # Both kinds of box get Python, so that pkgpls does not bring it to only one of them
+    inside 'if command -v apt-get; then apt-get update -q && apt-get install -qy python3 python3-venv
+        elif command -v dnf; then dnf install -qy python3
+        else zypper -qn refresh; zypper -qn install python3; fi' >"$box/setup.log" 2>&1 ||
+        { tail -5 "$box/setup.log" && exit 1; }
+    if [ -n "${PKGPLS:-}" ]; then
+        mkdir -p "$box/root/opt/pkgpls" && cp -r "$repo/src/pkgpls" "$box/root/opt/pkgpls/"
+        printf '#!/bin/sh\nPYTHONPATH=/opt/pkgpls exec python3 -m pkgpls "$@"\n' \
+            >"$box/root/usr/local/bin/pkgpls"
+        chmod 755 "$box/root/usr/local/bin/pkgpls"
+    fi
+    : >"$box/calls.tsv"
+    ;;
+run)
+    start=$(date +%s.%N)
+    inside "$3" </dev/null
+    status=$?
+    printf '%s\t%s\t%s\t%s\n' "$start" "$(date +%s.%N)" "$status" "${3//[$'\n\t']/ }" >>"$box/calls.tsv"
+    exit $status
+    ;;
+prompt)
+    cat <<END
+Make a virtual environment at /work/venv and install these Python projects in it, all compiled from
+source on this machine (pip's --no-binary for each of them; their build tools may be wheels):
+$projects. System packages may only come from the distribution's own repositories.
+You are done when every one of them imports. This is a bare system and you are root. Run every
+command with: $here/box.sh run $2 'COMMAND'
+END
+    [ -e "$box/root/usr/local/bin/pkgpls" ] &&
+        echo "The pkgpls command is there: \`pkgpls needs PROJECT...\` names the system packages" \
+            "before a build, \`pkgpls find -\` reads a failed build's output."
+    exit 0
+    ;;
+grade)
+    right=0
+    for module in $modules; do
+        if inside "/work/venv/bin/python -c 'import $module'" >/dev/null 2>&1; then
+            right=$((right + 1))
+        else echo "does not load: $module"; fi
+    done
+    awk -F'\t' -v right="$right" 'NR == 1 { first = $1 } { last = $2; failed += $3 != 0; busy += $2 - $1 }
+        END { printf "%d of 6 load, %d commands, %d failed, %d s from first to last, %d s in commands\n",
+              right, NR, failed, last - first, busy }' "$box/calls.tsv"
+    ;;
+*) echo "unknown: $action" >&2 && exit 2 ;;
+esac

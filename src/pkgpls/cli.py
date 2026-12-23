@@ -135,7 +135,13 @@ def _find(args: argparse.Namespace) -> int:
 
 
 def _needs(args: argparse.Namespace) -> int:
-    from .needs import is_manifest, named, needs_of, projects_in  # only this command needs it
+    from .needs import (  # only this command needs it
+        BESIDE,
+        is_manifest,
+        named,
+        needs_of,
+        projects_in,
+    )
 
     projects: list[str] = []
     for given in args.projects:
@@ -158,12 +164,14 @@ def _needs(args: argparse.Namespace) -> int:
         packages.add(finder)  # most builds ask it where the libraries are, and few recipes say so
     unknown = sorted({name for need in found.values() for name in need if not need[name]})
     command = distro.install_command(packages, unattended=bool(args.distro)) if packages else ""
+    beside = [BESIDE[project] for project in found if project in BESIDE]
     if args.format == "json":
         report = {
             "distro": distro.id,
             "read": len(set(projects)),
             "projects": found,
             "install": command or None,
+            "notes": beside,
         }
         print(json.dumps(report, indent=2))
         return 0
@@ -183,6 +191,8 @@ def _needs(args: argparse.Namespace) -> int:
             print(f"  {_safe(project):<{width}}  {' '.join(names) or '?'}")
         if command:
             print(f"\n{command}")
+        for note in beside:
+            print("\n" + textwrap.fill(note, 96, break_on_hyphens=False))
         print("\n" + textwrap.fill(NEEDS_NOTE, 96))
     if unknown:
         print(

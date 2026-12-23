@@ -146,6 +146,15 @@ def needs_in_words(project: str) -> list[str]:
     return [header or f"package:{own}"]
 
 
+# What installing the packages does not settle
+BESIDE = {
+    "pypi:xmlsec": (
+        "xmlsec loads only beside an lxml compiled with the same libxml2, not lxml's wheel:"
+        " pip install --no-binary lxml --no-binary xmlsec lxml xmlsec"
+    )
+}
+
+
 @lru_cache(maxsize=1)
 def _table() -> Table:
     return read_table(NEEDS, _NEEDS)[0]

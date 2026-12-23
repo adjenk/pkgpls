@@ -1233,9 +1233,12 @@ class WrongVersion:
     needs: str
     found: str
     """Empty when the message does not tell it."""
+    cure: str = ""
 
     @property
     def advice(self) -> str:
+        if self.cure:
+            return self.cure
         has = f"{self.found} is installed" if self.found else "another version is installed"
         accepts = self.found or "the installed one"
         return (
@@ -1244,6 +1247,16 @@ class WrongVersion:
             f" project that accepts {accepts}, use a release with a {self.name} that fits, or"
             f" build {self.name} from source."
         )
+
+
+# pip reports success, and the import fails: seen on Debian 13 with all six projects installed
+_TWO_LIBXML2 = re.compile(r"lxml & xmlsec libxml2 library version mismatch")
+TWO_LIBXML2 = (
+    "lxml's wheel brings its own libxml2, and xmlsec was compiled with the system's: no package is"
+    " missing. Compile both with the system's one. Install the packages that"
+    " `pkgpls needs lxml xmlsec` names, then run: pip install --force-reinstall --no-binary"
+    " lxml --no-binary xmlsec lxml xmlsec"
+)
 
 
 def wrong_versions(text: str) -> list[WrongVersion]:
@@ -1257,6 +1270,8 @@ def wrong_versions(text: str) -> list[WrongVersion]:
         for error, needs in _WRONG_VERSIONS
         for match in error.finditer(text)
     ]
+    if _TWO_LIBXML2.search(text):
+        found.append(WrongVersion("libxml2", "", "", TWO_LIBXML2))
     return list({wrong.name: wrong for wrong in reversed(found)}.values())[::-1]
 
 

@@ -3,7 +3,7 @@ import json
 import pytest
 
 import build_needs
-from pkgpls import cli
+from pkgpls import cli, hook
 from pkgpls.distro import find_distro
 from pkgpls.needs import _table, named, needs_of, normal, projects_in
 
@@ -83,6 +83,18 @@ def test_hostile_manifests_are_read_fast(tmp_path, name, hostile):
 def test_needs(project, distro, package):
     [found] = needs_of([named(project)], find_distro(distro)).values()
     assert package in found.values()
+
+
+def test_xmlsec_needs_an_lxml_of_the_same_libxml2(capsys):
+    # On Debian 13 pip installs it, and the import fails; on Fedora 45 the link does
+    assert cli.main(["needs", "xmlsec", "--distro", "fedora:45"]) == 0
+    out = capsys.readouterr().out
+    assert "libtool-ltdl-devel" in out and "libxslt-devel" in out
+    assert "--no-binary lxml --no-binary xmlsec" in out
+    error = "xmlsec.InternalError: (-1, 'lxml & xmlsec libxml2 library version mismatch')"
+    assert hook.might_be_missing(error)
+    assert cli.main(["find", error]) == 1
+    assert "--no-binary lxml --no-binary xmlsec" in " ".join(capsys.readouterr().out.split())
 
 
 def test_pure_python_needs_nothing():

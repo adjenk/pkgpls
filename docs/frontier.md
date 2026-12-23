@@ -87,6 +87,8 @@ Ordered by what it could change for users against what it costs. Each one ends i
 1. **Run an agent on SetupBench and DeployBench with and without pkgpls.** Both are public and start
    from a bare system. Few of SetupBench's 93 tasks look as if they needed a system library
    (pytesseract, TA-Lib, Servo, Monero...), so that part first. The only item that measures the goal.
+   The box for it is ready (`tests/agents/box.sh`): a bare system, six projects from source, and a
+   grade of what loads. No agent has run in it yet.
 2. **Answer before the failure.** Done as `pkgpls needs` and the MCP tool `needs_before_build`: it
    reads a project's manifests and says in one call what the system needs. Of 30 Python projects
    built from source on Debian 13, 21 built on the first try, against 7 without it. Next: the same
