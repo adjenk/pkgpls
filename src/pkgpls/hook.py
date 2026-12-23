@@ -48,6 +48,7 @@ SIGNS = (
     "... Missing",
     "tool is missing",
     "is required to ",
+    "LLVM version is ",
     "Cannot exec",
     "Failed to find ",
     "was not provided by any",

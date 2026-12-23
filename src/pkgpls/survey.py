@@ -325,6 +325,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"failed to find tool \"({_PROGRAM})\"", "bin:{}"),  # Rust's cc crate
         (rf"is `({_PROGRAM})` not installed\?", "bin:{}"),  # Rust's cmake crate
         (rf"Could not find `({_PROGRAM})`\. If", "bin:{}"),  # prost
+        # llvmlite, which finds the release's usual LLVM: another one installs beside it
+        (r"LLVM version is \d+,\s+[\w-]+\s+only\s+(?:officially\s+)?supports\s+(\d+)", "llvm:{}"),
         (rf"Cannot run program \"({_PROGRAM})\"[^\n]{{0,200}}?error[=:] ?2\b", "bin:{}"),  # Java
         (rf"Errno::ENOENT: No such file or directory - ({_PROGRAM})(?![\w./+-])", "bin:{}"),
         (rf"No such file or directory - ({_PROGRAM}) \(Errno::ENOENT\)", "bin:{}"),  # extconf.rb
@@ -1192,6 +1194,10 @@ def provider(name: str, distro: Distro) -> str | None:
         return _same_files(name.removeprefix("package:"), distro)
     if is_module(name):
         return _module_package(name, distro)
+    if name.startswith("llvm:"):
+        # To build with this version: Debian's llvm-22 has the programs, and llvm-22-dev the rest
+        package = distro.packages.get(f"bin:llvm-config-{name[5:]}") or ""
+        return f"{package}-dev" if package == f"llvm-{name[5:]}" else package or None
     # Programs that the index gives to a less usual package, or to none
     if name.startswith("bin:") and (chosen := _own(_DEVELOPMENT.get(name), distro)):
         return chosen

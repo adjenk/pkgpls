@@ -308,3 +308,13 @@ def test_a_list_of_files_in_one_line_is_read_in_parts():
     parts = list(build_modules._parts(io.BytesIO(text.encode()), b"<file", b"<package ", size=40))
     assert "".join(parts) == text
     assert all(part.count("<file>") == part.count("</file>") for part in parts)
+
+
+def test_another_version_of_llvm_is_the_one_that_the_build_supports():
+    said = """CMake Error at CMakeLists.txt:46 (message):
+        LLVM CMake export states LLVM version is 19, llvmlite only officially
+        supports 22."""
+    assert names_in(said) == ["llvm:22"]
+    assert provider("llvm:22", find_distro("debian:13")) == "llvm-22-dev"
+    assert provider("llvm:22", find_distro("alpine:3.25")) == "llvm22-dev"
+    assert provider("llvm:22", find_distro("debian:12")) is None  # it has no LLVM 22

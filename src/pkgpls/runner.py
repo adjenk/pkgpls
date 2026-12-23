@@ -713,6 +713,9 @@ for name in sorted(names, key=names.get)[:30]:
             # A library for the others to load, as spglib's libsymspg.so
             if "does not define module export function" in text:
                 continue
+            # Half of another project, which is not there: psycopg-c without psycopg
+            if "should be imported before" in text:
+                continue
             # Nor is a failure an inner module for an optional companion, as Pillow's for tkinter,
             # or an example that is installed beside what the project is
             if isinstance(error, ModuleNotFoundError):
