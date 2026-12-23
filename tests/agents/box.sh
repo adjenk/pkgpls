@@ -39,6 +39,9 @@ elif [ "${TASK:-new}" = rare4 ]; then
     # The first six of the draw with seed 20261228, never built here, after pkgpls learned to go on
     # alone (11 of 12 unseen projects built with no agent). The same goal, model and system, two
     # rounds on each side, fixed before the first one.
+    # Missed, with a gain that held in both rounds: 930 and 930 s against 1491 and 1534, 11 and 11
+    # replies against 17 and 19, 0.61 and 0.61 M tokens read against 1.02 and 1.15 (56%, not half).
+    # Both agents with pkgpls also read the output file of their own command, outside the box.
     projects="xxhash libzim duplicity dm-tree apsw pypairix"
     modules="xxhash._xxhash libzim duplicity._librsync tree._tree apsw pypairix"
 else
