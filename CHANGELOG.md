@@ -27,6 +27,8 @@ Each is then imported, because a build that passed is not yet one that works, an
 which failed, which do not load, and which library this release does not package, with the releases
 that do.
 
+On Arch the install command has `--needed`, so that it does not install again what is there.
+
 `pkgpls needs` now names the projects it knows nothing about, in its text and as `not_known` in
 JSON. Leaving them out read as "needs nothing", and an agent took it so.
 

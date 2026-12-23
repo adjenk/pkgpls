@@ -357,6 +357,9 @@ def _pacman(names: list[str], run: Run, root: Path) -> list[Check]:
         fields = _fields(stanza, ":")
         if fields.get("name"):
             found.setdefault(fields["name"], fields)
+    here = dict(
+        line.split() for line in run(["pacman", "-Q", *names]).splitlines() if line.count(" ") == 1
+    )
     checks = []
     for name in names:
         fields = found.get(name, {})
@@ -370,7 +373,7 @@ def _pacman(names: list[str], run: Run, root: Path) -> list[Check]:
             verdict, detail = OFFICIAL, "Arch Linux repository, signature required by pacman"
         else:
             verdict, detail = THIRD_PARTY, "signed with a key added here"
-        checks.append(Check(name, verdict, version, repo, detail))
+        checks.append(Check(name, verdict, version, repo, detail, here.get(name, "")))
     return checks
 
 

@@ -48,6 +48,9 @@ new)
     if [ -d "$box/root/etc/apt/apt.conf.d" ]; then
         echo 'APT::Sandbox::User "root";' >"$box/root/etc/apt/apt.conf.d/99nosandbox"
     fi
+    if [ -e "$box/root/etc/pacman.conf" ]; then
+        sed -i 's/^DownloadUser/#&/; s/^CheckSpace/#&/' "$box/root/etc/pacman.conf"
+    fi
     # The box has one user, so a change of owner fails and would break the package manager
     for tool in chown chgrp; do
         rm -f "$box/root/usr/bin/$tool"
@@ -61,6 +64,7 @@ new)
     # Both kinds of box get Python, so that pkgpls does not bring it to only one of them
     inside 'if command -v apt-get; then apt-get update -q && apt-get install -qy python3 python3-venv
         elif command -v dnf; then dnf install -qy python3
+        elif command -v pacman; then pacman -Sy --noconfirm python
         else zypper -qn refresh; zypper -qn install python3; fi' >"$box/setup.log" 2>&1 ||
         { tail -5 "$box/setup.log" && exit 1; }
     if [ -n "${PKGPLS:-}" ]; then

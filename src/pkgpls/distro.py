@@ -28,7 +28,7 @@ _INSTALL = {
     "ubuntu": "apt-get install {-y} {--no-remove} --no-install-recommends",
     "fedora": "dnf install {-y}",
     "alpine": "apk add --no-cache",
-    "arch": "pacman -S {--noconfirm}",
+    "arch": "pacman -S --needed {--noconfirm}",
     "rhel": "dnf install {-y}",
     "amazonlinux": "dnf install {-y}",
     "opensuse": "zypper install {-y} --no-recommends",
