@@ -29,6 +29,9 @@ that do.
 
 On Arch the install command has `--needed`, so that it does not install again what is there.
 
+`tests/e2e/pip-source.sh` now also imports what it built. On Debian 13 all 15 packages build and 14
+load. The counts of earlier runs are of builds only.
+
 `pkgpls needs` now names the projects it knows nothing about, in its text and as `not_known` in
 JSON. Leaving them out read as "needs nothing", and an agent took it so.
 

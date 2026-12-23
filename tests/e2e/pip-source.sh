@@ -7,7 +7,8 @@
 #   docker run --rm -v "$PWD:/src:ro" alpine:3.25 sh /src/tests/e2e/pip-source.sh
 #   docker run --rm -v "$PWD:/src:ro" opensuse/tumbleweed sh /src/tests/e2e/pip-source.sh
 # With PREDICT=1, what `pkgpls needs` says is installed before the first try.
-# Prints one line per package: OK and the rounds it took, or where it stopped.
+# Prints one line per package: OK and the rounds it took, or where it stopped. OK means that it
+# compiled; then "loads", or "does not load" and why, says whether Python can import it.
 set -u
 logs=${LOGS:-/tmp} # where the log of a package with no answer is kept
 packages=${PACKAGES:-"psycopg2 mysqlclient pycairo PyGObject python-ldap pyaudio gssapi lxml
@@ -45,6 +46,11 @@ fi
 install $base || { echo "base install failed: $base" && exit 1; }
 installed >/tmp/baseline
 pkgpls() { PYTHONPATH=/src/src python3 -m pkgpls "$@"; }
+# The same check that pkgpls run does
+load_error() {
+    PYTHONPATH=/src/src python3 -c 'import sys; from pkgpls.runner import _load
+print(" ".join(_load("/tmp/venv/bin/python", sys.argv[1]).split())[:200])' "$1"
+}
 for p in $packages; do
     got="" status=""
     rm -rf /tmp/venv && python3 -m venv /tmp/venv
@@ -66,6 +72,12 @@ for p in $packages; do
         # shellcheck disable=SC2086
         install $new || { status="install refused:$new" && break; }
     done
+    case $status in OK*)
+        why=$(load_error "$p") || why="could not check"
+        status="$status ${why:+does not load: $why}"
+        [ -n "$why" ] || status="${status}loads"
+        ;;
+    esac
     echo "$p ${status:-gave up} |$got"
     # Back to the same system for the next package: remove what was added (on Debian, the
     # development packages; elsewhere every package, as cargo-source.sh does)

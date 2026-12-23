@@ -218,3 +218,34 @@ def test_how_to_make_it_load_is_told_only_if_it_does_not():
     assert "same libxml2" in " ".join(machine.run(command).advice)
     # Nobody could look: the Python of this pip is not known
     assert "same libxml2" in " ".join(Machine({}).run(["pip", *command[3:]]).advice)
+
+
+@pytest.mark.parametrize(
+    ("top", "inner", "error"),
+    [
+        ("", "", ""),
+        ("", "import tkinter_absent", ""),  # Pillow's module for Tk windows
+        ("import numpy_absent", "", "No module named 'numpy_absent'"),
+        ("", "raise ImportError('libz.so.9: cannot open')", "libz.so.9"),
+    ],
+)
+def test_an_optional_inner_module_is_not_a_failure(tmp_path, top, inner, error):
+    import subprocess
+    import sys
+
+    package = tmp_path / "proj"
+    package.mkdir()
+    (package / "__init__.py").write_text(top)
+    # The script goes by the installed files; Python does not load a .so of another ABI, so that
+    # what is imported is the module beside it
+    (package / "_native.other-abi.so").touch()
+    (package / "_native.py").write_text(inner)
+    info = tmp_path / "proj-1.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: proj\nVersion: 1\n")
+    (info / "RECORD").write_text("proj/__init__.py,,\nproj/_native.other-abi.so,,\n")
+    script = f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n" + runner._IMPORTS
+    done = subprocess.run(
+        [sys.executable, "-c", script, "proj"], capture_output=True, text=True, check=False
+    )
+    assert bool(done.returncode) == bool(error) and error in done.stderr

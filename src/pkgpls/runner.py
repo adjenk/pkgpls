@@ -223,6 +223,9 @@ for name in sorted(names, key=names.get)[:30]:
         try:
             importlib.import_module(name)
         except Exception as error:
+            # An inner module for an optional companion, as Pillow's for tkinter, is not a failure
+            if "." in name and isinstance(error, ModuleNotFoundError):
+                continue
             sys.exit(f"import {name}: {type(error).__name__}: {error}")
 """
 MAX_LOAD = 120  # seconds
@@ -252,7 +255,9 @@ def _load(python: str, project: str) -> str:
             errors="replace",
             timeout=MAX_LOAD,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
+        return f"the import did not end in {MAX_LOAD} seconds"
+    except OSError:
         return ""
     lines = [line for line in done.stderr.splitlines() if line.strip()]
     if done.returncode < 0:

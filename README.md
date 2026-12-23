@@ -659,9 +659,10 @@ It was compared with the systems themselves:
 - **pip on Debian 13**: 15 PyPI packages built from source that need system libraries (psycopg2,
   mysqlclient, pycairo, PyGObject, lxml, Pillow, pycurl, python-ldap, xmlsec...), installed as an
   agent would: `pip install`, let `pkgpls` read the failure, install what it names, try again.
-  14 build, most on the second try. The first run gave 5: the other failures showed eight
-  wordings that Meson and setup.py scripts use, and a missing program (`dot`), all read now.
-  M2Crypto's log does not say what is missing.
+  All 15 build, most on the second try, and 14 of them then import. xmlsec compiles but does not
+  load beside lxml's wheel, which brings another libxml2: both have to be compiled. The first run
+  built 5: the other failures showed eight wordings that Meson and setup.py scripts use, and a
+  missing program (`dot`), all read now.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/pip-source.sh) runs in Docker.
 - **npm on Debian 13**: 12 npm packages with native code built from source (canvas, libpq, odbc,
   keytar, kerberos, gl, node-rdkafka...), installed the same way. 10 build. The two others don't
