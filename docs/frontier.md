@@ -103,6 +103,23 @@ Ordered by what it could change for users against what it costs. Each one ends i
    little. What they do say: an agent pays for each reply with its whole conversation, and `needs`
    added a step instead of removing some. It also left out Wand without saying so. Next: one command
    for the whole loop, rarer projects, a smaller model, several runs each.
+
+   That was done the same night, with `pkgpls run`, Claude Haiku 5.5, openSUSE Leap 16.0, and six
+   projects drawn at random from those of pkgpls's map never used in development. Version, task and
+   the rule for success were fixed first. Two of the six have no library packaged there, so 4 is
+   the most that can load:
+
+   | | without | without | with | with | mean |
+   |---|---|---|---|---|---|
+   | Projects that load | 4 | 4 | 4 | 4 | same |
+   | Seconds | 697 | 610 | 478 | 538 | -22% |
+   | Commands | 17 | 17 | 14 | 12 | -24% |
+   | Model replies | 18 | 19 | 16 | 14 | -19% |
+   | Tokens read, mostly from cache | 1.06 million | 1.12 million | 0.91 million | 0.80 million | -22% |
+   | Tokens written | 9,541 | 9,274 | 7,352 | 6,290 | -27% |
+
+   Every run with pkgpls cost less than every run without, in each row. It is four runs of one
+   model on one system, on projects that pkgpls knows, and the agents were told of the command.
 2. **Answer before the failure.** Done as `pkgpls needs` and the MCP tool `needs_before_build`: it
    reads a project's manifests and says in one call what the system needs. Of 30 Python projects
    built from source on Debian 13, 21 built on the first try, against 7 without it. Next: the same

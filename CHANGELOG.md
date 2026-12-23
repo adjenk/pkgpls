@@ -13,6 +13,17 @@ it. Half of those 30 are the ones pkgpls is always tested on; of the 15 drawn at
 Four misses and one package that got in the way (onnx) are corrected since. On openSUSE it names
 `postgresql-server-devel` for psycopg2, as adjenk's run on Tumbleweed confirmed.
 
+The Claude Code plugin now also looks at installs before they run. When the package manager's own
+index on this machine has no package of a name in the command, the hook stops it and says what the
+package is called here, or where else it is packaged: `libmagickwand-6.q16-dev` is
+`libmagickwand-7.q16-dev` on Debian 13. The same command sent again goes through. It says nothing
+when there is no index yet, or when the command uses another repository.
+
+`pkgpls run -- COMMAND` runs a command and says what it lacks. With `--install` it installs that,
+only from the distribution's own signed repositories, and repeats until the command works, in one
+call with a short output. Commands with `pip install --no-binary` get their packages before the
+first try.
+
 `pkgpls needs` now names the projects it knows nothing about, in its text and as `not_known` in
 JSON. Leaving them out read as "needs nothing", and an agent took it so.
 

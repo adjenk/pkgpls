@@ -6,6 +6,8 @@ When the output names a library, header or module that a package of this machine
 provides, the hook checks where the package manager would take it from and hands the agent the
 verdict and the install command, as additional context. Otherwise it prints nothing. It never
 installs anything, and it never fails the agent's turn.
+
+Before a command (Claude Code's PreToolUse) it only looks at installs: see before.py.
 """
 
 from __future__ import annotations
@@ -247,6 +249,12 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     if payload.get("tool_name") not in SHELLS or payload.get("is_interrupt"):
         return None
     event = str(payload.get("hook_event_name") or "PostToolUse")
+    if event == "PreToolUse":
+        if ELSEWHERE.search(_command(payload)):
+            return None
+        from .before import answer
+
+        return answer(payload, host_distro_id())
     output = _output(payload)[-MAX_OUTPUT_READ:]
     if not might_be_missing(output):
         return None

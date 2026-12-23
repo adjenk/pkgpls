@@ -1,0 +1,231 @@
+"""Before an install runs: is every name in it a package here? If not, what is it called?
+
+A package manager refuses the whole command for one name it does not have, and an agent finds out
+after waiting. The proof that a name does not exist is the package manager's own index on this
+machine, never pkgpls's maps, which do not list every package. The maps give the right name.
+The same command sent again goes through, so a mistake here cannot stand in anyone's way.
+"""
+
+from __future__ import annotations
+
+import difflib
+import hashlib
+import os
+import re
+import shlex
+import tempfile
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from .distro import Distro, find_distro, supported
+from .survey import provider
+from .verify import Run, _apt_candidates, _run, package_manager
+
+# What each package manager's install looks like after its name, and the options that take a word
+_INSTALLS = {
+    "apt": ("apt", {"install"}),
+    "apt-get": ("apt", {"install"}),
+    "dnf": ("dnf", {"install", "in"}),
+    "yum": ("dnf", {"install"}),
+    "zypper": ("zypper", {"install", "in"}),
+    "pacman": ("pacman", {"-S", "-Sy", "-Syu"}),
+}
+# A package that every index has. Without it there is no index yet, and nothing is known.
+_CONTROL = "bash"
+# The names an index has, asked without refreshing it and without root
+_QUERIES = {
+    "apt": ["apt-cache", "policy"],
+    "dnf": ["dnf", "-q", "-C", "repoquery", "--qf", "%{name}\n"],
+    "zypper": ["zypper", "-q", "--no-refresh", "-n", "search", "--match-exact", "-t", "package"],
+    "pacman": ["pacman", "-Ssq"],
+}
+# Another name for what a package provides, or a group: the package manager takes these too
+_PROVIDES = {
+    "apt": ["apt-cache", "showpkg"],
+    "dnf": ["dnf", "-q", "-C", "repoquery", "--whatprovides"],
+    "zypper": ["zypper", "-q", "--no-refresh", "-n", "search", "--provides", "--match-exact"],
+    "pacman": ["pacman", "-Sp", "--print-format", "%n"],
+}
+# These change which packages exist, in this command or from another place
+_OTHER_SOURCES = re.compile(
+    r"add-apt-repository|sources\.list|\.repo\b|addrepo|zypper\s.*\bar\b|copr|epel|rpmfusion"
+    r"|config-manager|pacman\.conf|--add-architecture|\brpm\s+-[iU]|\bdpkg\s+-i"
+)
+_REPOSITORY_OPTIONS = re.compile(
+    r"-t|-o|-c|-r|--(?:repo|repoid|enablerepo|from|root|installroot|releasever|config|dbpath"
+    r"|target-release|option|setopt=reposdir).*"
+)
+_REDIRECTION = re.compile(r"\d*(?:>>?|<)(?:&\d|&?\s*[^\s;|&]+)")
+_PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]*[A-Za-z0-9+]")
+_WRAPPERS = {"sudo", "env", "nice", "time", "command", "exec", "doas"}
+MAX_NAMES, MAX_COMMAND = 60, 20_000
+MAX_ASKED = 8  # zypper takes seconds for each
+
+
+def to_install(command: str) -> tuple[str, list[str]]:
+    """The package manager and the plain package names, or nothing when unsure of any of it."""
+    if len(command) > MAX_COMMAND or _OTHER_SOURCES.search(command):
+        return "", []
+    found, names = "", []
+    for part in re.split(r"[;|&\n]+", _REDIRECTION.sub(" ", command)):
+        try:
+            words = shlex.split(part, comments=True)
+        except ValueError:  # a quote that ends in another part
+            continue
+        while words and (words[0] in _WRAPPERS or re.match(r"\w+=|-", words[0])):
+            words.pop(0)
+        manager, verbs = _INSTALLS.get(words[0].rpartition("/")[2] if words else "", ("", set()))
+        verb = next((i for i, word in enumerate(words) if word in verbs), 0)
+        if not manager or not verb:
+            continue
+        options = [word for word in words[1:] if word.startswith("-") and word not in verbs]
+        if any(_REPOSITORY_OPTIONS.fullmatch(option) for option in options):
+            continue
+        found = manager
+        # A variable, a file, a version, a group or a pattern is not ours to judge
+        names += [word for word in words[verb + 1 :] if _PLAIN.fullmatch(word)]
+    return found, list(dict.fromkeys(names))[:MAX_NAMES]
+
+
+def in_index(names: Sequence[str], manager: str, run: Run = _run) -> set[str]:
+    """Those that are packages in the index, in one question to the package manager."""
+    if manager == "pacman":
+        output = run([*_QUERIES[manager], f"^({'|'.join(map(re.escape, names))})$"])
+        return set(output.split()) & set(names)
+    output = run([*_QUERIES[manager], *names])
+    if manager == "apt":
+        return {name for name, (_, sources) in _apt_candidates(output).items() if sources}
+    if manager == "zypper":
+        rows = (line.split("|") for line in output.splitlines())
+        return {row[1].strip() for row in rows if len(row) > 2} & set(names)
+    return set(output.split()) & set(names)
+
+
+def missing(names: Sequence[str], manager: str, run: Run = _run) -> list[str]:
+    """Those that the package manager's own index does not have, under any name."""
+    there = in_index([_CONTROL, *names], manager, run)
+    if _CONTROL not in there:
+        return []
+    absent = [name for name in names if name not in there]
+    # One question for all of them, and one for each only if something came back
+    if len(absent) > 1 and not _provided(absent, manager, run):
+        return absent
+    return [name for name in absent[:MAX_ASKED] if not _provided([name], manager, run)]
+
+
+def _provided(names: Sequence[str], manager: str, run: Run) -> bool:
+    """Whether some package provides any of them."""
+    if manager == "pacman" and len(names) > 1:  # it stops at the first that it does not have
+        return True
+    # To dnf, words apart are "provides this and is called that"
+    output = run([*_PROVIDES[manager], *([",".join(names)] if manager == "dnf" else names)])
+    if manager == "apt":
+        return re.search(r"^Reverse Provides: *\n(?!Package: )\S", output, re.MULTILINE) is not None
+    if manager == "zypper":
+        return " | " in output
+    return bool(output.strip())
+
+
+def right_names(names: Sequence[str], distro: Distro, manager: str, run: Run = _run) -> list[str]:
+    """One line for each: its name here, or where it exists, or names that look like it."""
+    here = {name: provider(f"package:{name}", distro) for name in names}
+    alike = {name: _alike(name, distro) for name in names if not here[name]}
+    offered = {package.partition("@")[0] for package in here.values() if package}
+    offered |= {package for packages in alike.values() for package in packages}
+    real = in_index(sorted(offered), manager, run) if offered else set()
+    lines = []
+    for name in names:
+        package = (here[name] or "").partition("@")[0]
+        close = [other for other in alike.get(name, []) if other in real]
+        if package in real and package != name:
+            lines.append(f"- {name}: here it is {package}")
+        elif elsewhere := _elsewhere(name, distro):
+            lines.append(
+                f"- {name}: no package of {distro.id} has what it has. Packaged in"
+                f" {', '.join(elsewhere)}"
+            )
+        elif close:
+            lines.append(f"- {name}: unknown. Names that look like it: {', '.join(close)}")
+        else:
+            lines.append(f"- {name}: unknown here")
+    return lines
+
+
+def _alike(name: str, distro: Distro) -> list[str]:
+    """libsystemd-devel, systemd-devel. Not hdf5-devel for hdf4-devel, which is another library."""
+    stem, numbers = _stem(name), re.findall(r"\d+", name)
+    packages: dict[str, list[str]] = {}
+    for package in sorted({value.partition("@")[0] for value in distro.packages.values()}):
+        # The cheap questions first: there are tens of thousands
+        if _for_builds(package) != _for_builds(name) or abs(len(package) - len(name)) > 6:
+            continue
+        if re.findall(r"\d+", package) == numbers:
+            packages.setdefault(_stem(package), []).append(package)
+    close = difflib.get_close_matches(stem, packages, n=3, cutoff=0.88)
+    return [package for one in close for package in packages[one]][:3]
+
+
+def _stem(package: str) -> str:
+    return re.sub(r"-(?:dev|devel)$", "", package.lower().removeprefix("lib"))
+
+
+def _for_builds(package: str) -> bool:
+    return package.endswith(("-dev", "-devel"))
+
+
+def _elsewhere(name: str, distro: Distro) -> list[str]:
+    """Up to three other distributions, each with its newest release that has these files."""
+    found: dict[str, str] = {}
+    for release in supported():
+        other = find_distro(release)
+        if other.name != distro.name and provider(f"package:{name}", other):
+            found[other.name] = release
+    return list(found.values())[:3]
+
+
+def answer(
+    payload: Mapping[str, Any],
+    release: str | None,
+    *,
+    run: Run = _run,
+    folder: Path | None = None,
+) -> dict[str, Any] | None:
+    command = str((payload.get("tool_input") or {}).get("command", ""))
+    manager, names = to_install(command)
+    if not names or not release or manager != package_manager():
+        return None
+    absent = missing(names, manager, run)
+    if not absent or not _first_time(str(payload.get("session_id")), command, folder):
+        return None
+    distro = find_distro(release)
+    reason = "\n".join(
+        [
+            f"pkgpls stopped this install before it ran: {manager} has no such package on"
+            f" {distro.id}, and would install none of the others either.",
+            *right_names(absent, distro, manager, run),
+            "Run it with the names corrected, or without them. The same command sent again is"
+            " not stopped.",
+        ]
+    )
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
+def _first_time(session: str, command: str, folder: Path | None) -> bool:
+    """False when it was stopped before, or when that could not be remembered."""
+    folder = folder or Path(tempfile.gettempdir()) / f"pkgpls-{os.getuid()}"
+    key = hashlib.sha256(f"{session}\n{command}".encode()).hexdigest()[:32]
+    try:
+        folder.mkdir(mode=0o700, exist_ok=True)
+        if folder.is_symlink() or folder.stat().st_uid != os.getuid():
+            return False
+        (folder / key).touch(exist_ok=False)
+    except OSError:
+        return False
+    return True
