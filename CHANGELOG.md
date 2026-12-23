@@ -5,7 +5,7 @@
 `pkgpls needs` answers before anything fails. It reads `requirements.txt`, `pyproject.toml`,
 `uv.lock`, `Cargo.lock`, `Gemfile.lock`, `package.json`, `go.mod`, `DESCRIPTION`, `cpanfile` or a
 `.cabal` file, or takes names, and gives the packages to install before building those projects from
-source, on any of the 22 releases. The knowledge is Debian's: its recipes build over 1,300 projects of
+source, on any of the 22 releases. The knowledge is Debian's: its recipes build almost 1,300 projects of
 these languages that need a system library, and `tools/build_needs.py` reads what each one declares.
 Agents have it as the MCP tool `needs_before_build`.
 Measured on Debian 13, 30 Python projects from source: 21 built on the first try, against 7 without
@@ -26,6 +26,24 @@ first try. If one of several projects cannot be built, the others are still inst
 Each is then imported, because a build that passed is not yet one that works, and the report says
 which failed, which do not load, and which library this release does not package, with the releases
 that do.
+
+Before it installs anything, `pkgpls run` reads the source of each project on PyPI, and takes only
+the packages that both the recipe and the source ask for. A recipe can be longer than the build, or
+of another program with the same name: 27 of those are out of the map, after one brought 393
+packages. The rest waits for a failure that speaks of it.
+
+With two projects or more, `pkgpls run --install` builds them at the same time, as many as the
+processors and the free memory allow, and then runs the command, which finds them built. It also
+gives a build what no package has, for that build only and without a change to the system or to the
+virtual environment: Boost.Python under the name that the linker looks for, the `qmake` of the
+right Qt for a PyQt project, and numpy, Cython or an older setuptools for a project that uses them
+and does not declare it. When a failure names nothing, the programs that the source runs are
+installed. The six projects of the fourth agent test, on openSUSE Leap 16.0 and with no agent, went
+from four that load to six. They are the ones these changes were made for.
+
+A header such as `QtWidgets/QWidget` is now answered with Qt's own package; it was PySide's, which
+does not have what a C++ project needs. On openSUSE the CMake modules of Qt are each in their own
+package, no longer all in the one of Qt Gui.
 
 On Arch the install command has `--needed`, so that it does not install again what is there.
 
