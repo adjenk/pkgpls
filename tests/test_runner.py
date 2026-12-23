@@ -402,3 +402,20 @@ def test_a_plain_library_and_an_example_are_not_failures_to_load(tmp_path):
 def test_one_word_for_a_library_however_it_is_called(word):
     assert runner._stem(word) == "rsync"
     assert runner._stem("-lz") == ""
+
+
+def test_the_name_of_a_project_is_no_hint_while_others_are_built_with_it():
+    machine = Machine({})
+    machine.sources = {"pypi:hiredis": ["Python.h"], "pypi:broken": []}
+
+    def execute(argv, log):
+        machine.calls.append(list(argv))
+        if "apt-get" in argv or argv[-1] == "hiredis":
+            return 0
+        log.write(b"syntax error\nFailed to build broken\nSuccessfully built hiredis\n")
+        return 1
+
+    machine.execute = execute
+    report = machine.run(["pip", "install", "--no-binary", ":all:", "hiredis", "broken"])
+    assert report.worked == ["pypi:hiredis"] and list(report.failed) == ["pypi:broken"]
+    assert "libhiredis-dev" not in report.installed and report.rounds == 3

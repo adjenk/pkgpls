@@ -266,7 +266,7 @@ def run(
 
         begins = 0
 
-        def attempt(command: Sequence[str]) -> int:
+        def attempt(command: Sequence[str], hints: Mapping[str, str]) -> int:
             nonlocal begins
             # Once even if the install failed: part of it, or what was here, may be enough
             for _ in range(MAX_ROUNDS):
@@ -280,15 +280,18 @@ def run(
                 text = _read(report.log, begins)
                 # Only the end: a build says what it looks for long before it fails
                 end = "\n".join(telling(text, TAIL)).lower()
-                if not lacks(text) and not get(p for word, p in later.items() if word in end):
+                if not lacks(text) and not get(p for word, p in hints.items() if word in end):
                     break
             return code
 
-        report.code = attempt(command)
-        if report.code and (alone := _one_by_one(command)):
+        alone = _one_by_one(command)
+        # pip ends with the names of all the projects, and hiredis there says nothing of libhiredis:
+        # what was left out waits for the project that fails alone
+        report.code = attempt(command, {} if alone else later)
+        if report.code and alone:
             report.code = 0
             for project, one in alone.items():
-                if code := attempt(one):
+                if code := attempt(one, forecasts[project].later):
                     report.code = code
                     log.flush()
                     report.failed[project] = telling(_read(report.log, begins), TAIL_OF_EACH)
