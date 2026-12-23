@@ -88,7 +88,21 @@ Ordered by what it could change for users against what it costs. Each one ends i
    from a bare system. Few of SetupBench's 93 tasks look as if they needed a system library
    (pytesseract, TA-Lib, Servo, Monero...), so that part first. The only item that measures the goal.
    The box for it is ready (`tests/agents/box.sh`): a bare system, six projects from source, and a
-   grade of what loads. No agent has run in it yet.
+   grade of what loads. First four runs, 2026-12-22, one each, Claude Sonnet 5.5, six projects
+   pkgpls had never been tried on. pkgpls won nothing there:
+
+   | | Debian 13 without | with | Fedora 45 without | with |
+   |---|---|---|---|---|
+   | Projects that load | 6 of 6 | 6 of 6 | 6 of 6 | 6 of 6 |
+   | Seconds | 762 | 495 | 262 | 379 |
+   | Model replies | 11 | 21 | 6 | 19 |
+   | Tokens read, mostly from cache | 579 thousand | 1.20 million | 306 thousand | 1.07 million |
+
+   A strong model knows the names of common packages by heart. Most of the extra replies were spent
+   watching a slow install, and other work ran on the machine during the last run, so the times say
+   little. What they do say: an agent pays for each reply with its whole conversation, and `needs`
+   added a step instead of removing some. It also left out Wand without saying so. Next: one command
+   for the whole loop, rarer projects, a smaller model, several runs each.
 2. **Answer before the failure.** Done as `pkgpls needs` and the MCP tool `needs_before_build`: it
    reads a project's manifests and says in one call what the system needs. Of 30 Python projects
    built from source on Debian 13, 21 built on the first try, against 7 without it. Next: the same

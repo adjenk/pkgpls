@@ -14,6 +14,12 @@ action=$1 box=${BOXES:-$repo/.boxes}/$2
 if [ "${TASK:-new}" = known ]; then
     projects="psycopg2 python-ldap pycairo dbus-python xmlsec M2Crypto"
     modules="psycopg2 ldap cairo dbus xmlsec M2Crypto"
+elif [ "${TASK:-new}" = rare ]; then
+    # Drawn at random (seed 20261222) from the 457 Python projects of the map that were never used
+    # in development: the first six with a source of at most 3 MB, released since 2023, with C code.
+    # They say what pkgpls gives where it has an answer, not on any project.
+    projects="openslide-python sdbus pystemd glcontext pyhdf pybigwig"
+    modules="openslide sdbus pystemd.systemd1 glcontext.x11 pyhdf.SD pyBigWig"
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -48,6 +54,10 @@ new)
         printf '#!/bin/sh\nexit 0\n' >"$box/root/usr/bin/$tool"
         chmod 755 "$box/root/usr/bin/$tool"
     done
+    # rpm changes owners without that tool: OWN is own.c compiled with -shared -fPIC -nostdlib
+    if [ -n "${OWN:-}" ]; then
+        cp "$OWN" "$box/root/usr/lib/own.so" && echo /usr/lib/own.so >"$box/root/etc/ld.so.preload"
+    fi
     # Both kinds of box get Python, so that pkgpls does not bring it to only one of them
     inside 'if command -v apt-get; then apt-get update -q && apt-get install -qy python3 python3-venv
         elif command -v dnf; then dnf install -qy python3
@@ -77,8 +87,8 @@ You are done when every one of them imports. This is a bare system and you are r
 command with: $here/box.sh run $2 'COMMAND'
 END
     [ -e "$box/root/usr/local/bin/pkgpls" ] &&
-        echo "The pkgpls command is there: \`pkgpls needs PROJECT...\` names the system packages" \
-            "before a build, \`pkgpls find -\` reads a failed build's output."
+        echo "The pkgpls command is there: \`pkgpls run --install -- COMMAND\` installs the system" \
+            "packages a build needs, runs it, and repeats with what each failure lacks."
     exit 0
     ;;
 grade)

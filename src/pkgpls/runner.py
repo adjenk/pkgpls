@@ -1,0 +1,205 @@
+"""Run a command until the system has what it needs: `pkgpls run --install -- pip install ...`.
+
+An agent that predicts, installs, builds, reads the error and tries again pays for its whole
+conversation at each step. This is one step, and its output is short. Only `--install` installs,
+and only packages that the package manager takes from the distribution's own signed repositories.
+"""
+
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import IO
+
+from .distro import Distro
+from .hook import is_root
+from .modules import VIRTUALENV, needs_system_python
+from .needs import BESIDE, is_manifest, named, needs_of, projects_in
+from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
+from .verify import OFFICIAL, Check, verify
+
+MAX_ROUNDS = 8
+MAX_READ = 4 * 1024 * 1024  # the end of a log, where the error is
+TAIL = 25  # lines shown of a command that still fails
+MAX_WIDTH = 300
+# pip's options that take the next word, which is then not a project
+_PIP_VALUES = {"-c", "-t", "-i", "-f", "--no-binary", "--only-binary", "--index-url", "--target"}
+_PIP_VALUES |= {"--extra-index-url", "--find-links", "--constraint", "--prefix", "--root"}
+_PIP_VALUES |= {"--python", "--progress-bar", "--cache-dir", "--config-settings", "--log"}
+# The package manager's own lists, which a new container does not have
+_REFRESH = {"debian": "apt-get update -q", "ubuntu": "apt-get update -q"}
+
+# What a build of a Python project needs whatever it is
+_TOOLCHAIN = ("bin:gcc", "bin:g++", "bin:make", "bin:pkg-config", "Python.h")
+
+
+@dataclass
+class Report:
+    code: int
+    log: Path
+    rounds: int = 0
+    seconds: float = 0
+    installed: list[str] = field(default_factory=list)
+    refused: list[Check] = field(default_factory=list)  # not the distribution's own, or not found
+    wanted: list[str] = field(default_factory=list)  # official, and --install was not given
+    unknown: list[str] = field(default_factory=list)  # missing, and in no package known here
+    advice: list[str] = field(default_factory=list)
+    stopped: str = ""
+
+
+def projects_of(command: Sequence[str]) -> list[str]:
+    """What `pip install --no-binary` builds from source, to know its packages before it fails."""
+    words = list(command)
+    if "install" not in words or not any("pip" in Path(w).name for w in words[:4]):
+        return []
+    if not any(word.startswith("--no-binary") for word in words):
+        return []  # wheels need nothing to be built
+    projects: list[str] = []
+    rest = iter(words[words.index("install") + 1 :])
+    for word in rest:
+        if word in ("-r", "--requirement"):
+            path = Path(next(rest, ""))
+            if path.is_file() and is_manifest(path):
+                projects += projects_in(path)
+        elif word in _PIP_VALUES:
+            next(rest, "")
+        elif word[:1].isalnum() and "/" not in word:
+            projects.append(named(word.split("[")[0].split("=")[0].strip("<>!~ ")))
+    return projects
+
+
+def run(
+    command: Sequence[str],
+    distro: Distro,
+    *,
+    install: bool,
+    execute: Callable[[Sequence[str], IO[bytes]], int] | None = None,
+    check: Callable[[Sequence[str]], list[Check]] = verify,
+    progress: IO[str] | None = None,
+) -> Report:
+    execute = execute or _execute
+    descriptor, name = tempfile.mkstemp(prefix="pkgpls-run-", suffix=".log")
+    report = Report(1, Path(name))
+    start = time.monotonic()
+    tried: set[str] = set()
+    with os.fdopen(descriptor, "wb") as log:
+
+        def get(packages: Iterable[str]) -> bool:
+            """Whether any of them was installed."""
+            new = sorted({package for package in packages if package not in tried})
+            tried.update(new)
+            if not new:
+                return False
+            checks = _checked(new, distro, check, execute if install else None, log)
+            good = [c.package for c in checks if c.verdict == OFFICIAL and not c.installed]
+            report.refused += [c for c in checks if c.verdict != OFFICIAL]
+            if not install:
+                report.wanted += good
+                return False
+            if not good:
+                return False
+            _say(progress, f"installing {' '.join(good)}")
+            repositories = {package.partition("@")[0]: package for package in new}
+            line = distro.install_command([repositories[n] for n in good], unattended=True)
+            if _install(line, execute, log):
+                report.stopped = f"the package manager failed: {line}"
+                return False
+            report.installed += good
+            return True
+
+        projects = projects_of(command)
+        found = needs_of(projects, distro)
+        before = {package for need in found.values() for package in need.values() if package}
+        if projects:
+            before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
+        report.advice += [BESIDE[project] for project in found if project in BESIDE]
+        get(before)
+        # Once even if the install failed: part of it, or what was here before, may be enough
+        while report.rounds < MAX_ROUNDS:
+            report.rounds += 1
+            _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
+            log.flush()
+            begins = log.tell()
+            report.code = execute(command, log)
+            if report.code == 0:
+                break
+            text = _read(report.log, begins)
+            names = list(dict.fromkeys(logged_errors(text) + errors_in(text, probes=True)))
+            names = one_of_each(names, distro)
+            names = [n for n in names if not (n.startswith("bin:") and shutil.which(n[4:]))]
+            packages = {n: provider(n, distro) for n in names}
+            report.unknown = [n for n, package in packages.items() if not package]
+            wrong = [item.advice for item in wrong_versions(text)]
+            if any(map(needs_system_python, names)):
+                wrong.append(VIRTUALENV)
+            if report.stopped or not get(filter(None, packages.values())):
+                report.advice += wrong
+                break
+    report.seconds = time.monotonic() - start
+    return report
+
+
+def _checked(
+    packages: Sequence[str],
+    distro: Distro,
+    check: Callable[[Sequence[str]], list[Check]],
+    execute: Callable[[Sequence[str], IO[bytes]], int] | None,
+    log: IO[bytes],
+) -> list[Check]:
+    names = [package.partition("@")[0] for package in packages]
+    checks = check(names)
+    refresh = _REFRESH.get(distro.name)
+    if execute and refresh and any(c.verdict != OFFICIAL for c in checks):
+        execute(_as_root(refresh.split()), log)
+        checks = check(names)
+    return checks
+
+
+def _install(line: str, execute: Callable[[Sequence[str], IO[bytes]], int], log: IO[bytes]) -> int:
+    for step in line.split(" && "):
+        if code := execute(_as_root(step.split()), log):
+            return code
+    return 0
+
+
+def _as_root(argv: Sequence[str]) -> list[str]:
+    # -n: a password cannot be typed here, so sudo fails at once instead of waiting
+    return list(argv) if is_root() else ["sudo", "-n", *argv]
+
+
+def _execute(argv: Sequence[str], log: IO[bytes]) -> int:
+    log.write(f"\n$ {shlex.join(argv)}\n".encode())
+    log.flush()
+    env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+    try:
+        # The command is the one the user gave, or fixed words with checked package names
+        return subprocess.run(  # noqa: S603
+            argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env
+        ).returncode
+    except OSError as error:
+        log.write(f"{argv[0]}: {error.strerror}\n".encode())
+        return 127
+
+
+def _read(log: Path, start: int) -> str:
+    with log.open("rb") as file:
+        size = file.seek(0, os.SEEK_END)
+        file.seek(max(start, size - MAX_READ))
+        return file.read().decode(errors="replace")
+
+
+def tail(log: Path) -> list[str]:
+    lines = [line.rstrip() for line in _read(log, 0).splitlines() if line.strip()]
+    return [line[:MAX_WIDTH] for line in lines[-TAIL:]]
+
+
+def _say(progress: IO[str] | None, text: str) -> None:
+    print(f"pkgpls: {text}", file=progress or sys.stderr, flush=True)

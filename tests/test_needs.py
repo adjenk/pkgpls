@@ -85,6 +85,17 @@ def test_needs(project, distro, package):
     assert package in found.values()
 
 
+def test_a_project_outside_the_map_is_named_not_left_out(capsys):
+    # An agent took the list for the whole answer, and Wand was not in it
+    assert cli.main(["needs", "pylibmc", "Wand", "--distro", "debian:13"]) == 0
+    out = " ".join(capsys.readouterr().out.split())
+    assert "cannot say whether they need a system package: pypi:wand." in out
+    assert cli.main(["needs", "pylibmc", "Wand", "--distro", "debian:13", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["not_known"] == ["pypi:wand"]
+    assert cli.main(["needs", *(f"p{i}" for i in range(20)), "--distro", "debian:13"]) == 0
+    assert "and 8 more" in " ".join(capsys.readouterr().out.split())
+
+
 def test_xmlsec_needs_an_lxml_of_the_same_libxml2(capsys):
     # On Debian 13 pip installs it, and the import fails; on Fedora 45 the link does
     assert cli.main(["needs", "xmlsec", "--distro", "fedora:45"]) == 0

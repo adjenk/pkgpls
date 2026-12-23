@@ -165,11 +165,14 @@ def _needs(args: argparse.Namespace) -> int:
     unknown = sorted({name for need in found.values() for name in need if not need[name]})
     command = distro.install_command(packages, unattended=bool(args.distro)) if packages else ""
     beside = [BESIDE[project] for project in found if project in BESIDE]
+    # Silence would read as "needs nothing": wand was left out so, and it does not load alone
+    silent = [project for project in dict.fromkeys(projects) if project not in found]
     if args.format == "json":
         report = {
             "distro": distro.id,
             "read": len(set(projects)),
             "projects": found,
+            "not_known": silent,
             "install": command or None,
             "notes": beside,
         }
@@ -183,6 +186,8 @@ def _needs(args: argparse.Namespace) -> int:
             f"Of {len(set(projects))} projects, none is known to need a system package to be built"
             f" on {distro.id}."
         )
+        if silent:
+            print("\n" + textwrap.fill(_not_known(silent), 96, break_on_hyphens=False))
     else:
         print(f"To build them from source on {distro.id}:\n")
         width = max(len(project) for project in found)
@@ -191,6 +196,8 @@ def _needs(args: argparse.Namespace) -> int:
             print(f"  {_safe(project):<{width}}  {' '.join(names) or '?'}")
         if command:
             print(f"\n{command}")
+        if silent:
+            print("\n" + textwrap.fill(_not_known(silent), 96, break_on_hyphens=False))
         for note in beside:
             print("\n" + textwrap.fill(note, 96, break_on_hyphens=False))
         print("\n" + textwrap.fill(NEEDS_NOTE, 96))
@@ -202,6 +209,17 @@ def _needs(args: argparse.Namespace) -> int:
     return 0
 
 
+def _not_known(projects: Sequence[str]) -> str:
+    named = ", ".join(map(_safe, projects[:MAX_NOT_KNOWN]))
+    if more := len(projects) - MAX_NOT_KNOWN:
+        named += f" and {more} more" if more > 0 else ""
+    return (
+        f"Not in pkgpls's map, so it cannot say whether they need a system package: {named}. Many"
+        " need none; for the others, check their documentation or try the build."
+    )
+
+
+MAX_NOT_KNOWN = 12  # a lock file has hundreds, and most are pure Python
 NEEDS_NOTE = (
     "From the recipes Debian builds them with, optional parts included. With a wheel or another"
     " ready binary, nothing here is needed: `pkgpls scan` reads what that one wants."
@@ -655,6 +673,18 @@ def _parser() -> argparse.ArgumentParser:
     needs.add_argument("--format", choices=("text", "packages", "json"), default="text")
     needs.set_defaults(run=_needs)
 
+    runner = commands.add_parser(
+        "run", help="run a command, and with --install get the packages it lacks until it works"
+    )
+    runner.add_argument(
+        "--install",
+        action="store_true",
+        help="install them (root, or sudo without a password), only from the distribution's own"
+        " signed repositories; without it they are only named",
+    )
+    runner.add_argument("words", nargs="+", metavar="command", help="after --, for example pip")
+    runner.set_defaults(run=_run_command)
+
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("paths", nargs="+", type=Path, help="files or directories to read")
     common.add_argument(
@@ -705,6 +735,33 @@ def _parser() -> argparse.ArgumentParser:
     )
     server.set_defaults(run=_serve)
     return parser
+
+
+def _run_command(args: argparse.Namespace) -> int:
+    from .runner import run, tail  # only this command needs it
+
+    wanted = host_distro_id()
+    if not wanted:
+        raise UnknownDistro("this system is not supported")
+    distro = find_distro(wanted)
+    report = run(args.words, distro, install=args.install)
+    if report.code:
+        print("\n".join(map(_safe, tail(report.log))) + "\n")
+    outcome = f"failed with {report.code}" if report.code else "worked"
+    print(f"{outcome} after {report.rounds} rounds, {report.seconds:.0f} s, log {report.log}")
+    if report.installed:
+        print(f"installed: {' '.join(report.installed)}")
+    if report.wanted:
+        print(f"to install: {distro.install_command(report.wanted, unattended=True)}")
+    for check in report.refused:
+        print(f"not installed, {check.verdict}: {_safe(check.package)} {_safe(check.detail)}")
+    if report.code and report.unknown:
+        print(f"missing, in no package known here: {_safe(' '.join(report.unknown))}")
+    for advice in dict.fromkeys(report.advice):
+        print(textwrap.fill(_safe(advice), 96, break_on_hyphens=False))
+    if report.stopped:
+        print(f"stopped: {_safe(report.stopped)}")
+    return report.code
 
 
 def _verify(args: argparse.Namespace) -> int:

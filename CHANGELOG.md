@@ -13,6 +13,9 @@ it. Half of those 30 are the ones pkgpls is always tested on; of the 15 drawn at
 Four misses and one package that got in the way (onnx) are corrected since. On openSUSE it names
 `postgresql-server-devel` for psycopg2, as adjenk's run on Tumbleweed confirmed.
 
+`pkgpls needs` now names the projects it knows nothing about, in its text and as `not_known` in
+JSON. Leaving them out read as "needs nothing", and an agent took it so.
+
 `tests/agents/box.sh` is a harder test for agents: a bare Debian 13 or Fedora 45, six Python projects
 to compile from source, graded by whether the modules load, not by the answer's text. Trying it
 showed what counting builds had hidden: `xmlsec` compiled on Debian 13 and did not load, because
