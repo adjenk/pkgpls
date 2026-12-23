@@ -207,3 +207,14 @@ def test_loading_imports_what_the_project_installed(tmp_path):
 )
 def test_the_python_of_a_pip_is_the_one_beside_it(command, python):
     assert runner._python_of(command) == python
+
+
+def test_how_to_make_it_load_is_told_only_if_it_does_not():
+    command = ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", ":all:", "xmlsec"]
+    assert not Machine({}).run(command).advice
+
+    machine = Machine({})
+    machine.loads = {"xmlsec": "InternalError: lxml & xmlsec libxml2 library version mismatch"}
+    assert "same libxml2" in " ".join(machine.run(command).advice)
+    # Nobody could look: the Python of this pip is not known
+    assert "same libxml2" in " ".join(Machine({}).run(["pip", *command[3:]]).advice)

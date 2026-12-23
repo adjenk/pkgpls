@@ -148,7 +148,6 @@ def run(
         before = {package for need in found.values() for package in need.values() if package}
         if projects:
             before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
-        report.advice += [BESIDE[project] for project in found if project in BESIDE]
         get(before)
 
         def lacks(text: str) -> bool:
@@ -187,6 +186,7 @@ def run(
                     report.failed[project] = tail(report.log)[-TAIL_OF_EACH:]
                 else:
                     report.worked.append(project)
+        loads = set()
         if python := _python_of(command):
             for project in report.worked or ([] if report.code else projects):
                 error = load(python, project.partition(":")[2])
@@ -194,6 +194,10 @@ def run(
                     error = load(python, project.partition(":")[2])
                 if error:
                     report.not_loading[project] = error
+                else:
+                    loads.add(project)
+        # How to make it load is of no use to who has it loading
+        report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
         native = [p for p, error in report.not_loading.items() if not _PYTHON_ONLY.search(error)]
         for project in [*(report.failed or (projects if report.code else [])), *native]:
             absent = [name for name, package in found.get(project, {}).items() if not package]
