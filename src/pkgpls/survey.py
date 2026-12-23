@@ -903,6 +903,7 @@ _ALSA_PLUGINS = {
     },
 }
 _DEVELOPMENT = {
+    "-lfftw3_threads": {"opensuse": "fftw3-threads-devel", "tumbleweed": "fftw3-threads-devel"},
     "boost_python": {
         "debian": "libboost-python-dev",
         "ubuntu": "libboost-python-dev",
@@ -1091,6 +1092,8 @@ _EITHER = (
     # readline-ext takes GNU readline or libedit, and one of the terminal libraries
     frozenset({"readline/readline.h", "editline/readline.h"}),
     frozenset({"-lncurses", "-ltinfo", "-ltermcap", "-lcurses"}),
+    # mpi4py names each that it tried, and one MPI is enough
+    frozenset({"libmpi.so", "libmpi.so.12", "libmpi.so.20", "libmpi.so.40", "-lmpi"}),
 )
 
 
@@ -1151,6 +1154,7 @@ _CMAKE_MODULES = {
     "cmake:osg": "openscenegraph.pc",
     "cmake:mpg123": "libmpg123.pc",
     "cmake:heif": "libheif.pc",
+    "cmake:opencl": "-lOpenCL",
 }
 # The headers of the C library in net/. The kernel has others of its own there (net/gso.h), which
 # no package brings to a program.

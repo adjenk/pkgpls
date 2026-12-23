@@ -251,6 +251,6 @@ def _together(reports: Sequence[Report], code: int) -> Report:
             for name in ("installed", "refused", "conflicts", "wanted", "advice", "worked"):
                 kept = getattr(main, name)
                 kept[:0] = [item for item in getattr(one, name) if item not in kept]
-            for name in ("failed", "not_loading", "not_packaged"):
+            for name in ("failed", "not_loading", "partial", "not_packaged"):
                 getattr(main, name).update(getattr(one, name))
     return main

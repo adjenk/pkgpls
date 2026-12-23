@@ -754,3 +754,111 @@ def test_a_build_is_killed_before_the_programs_of_the_user(tmp_path):
         assert runner._execute(["sh", "-c", "sleep 0.2; cat /proc/self/oom_score_adj"], log) == 0
         log.seek(0)
         assert b"\n800\n" in log.read()
+
+
+OVS = ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "ovs", "ovs"]
+
+
+def _ovs(monkeypatch, says, packages=("libopenvswitch-dev",)):
+    """ovs, whose setup.py goes on without its module if that does not compile."""
+    monkeypatch.setattr(runner, "_is_pure", lambda python, project: True)
+    monkeypatch.setattr(runner, "_has_modules", lambda wheel: True)
+    monkeypatch.setattr(runner, "releases_of", lambda name: ["2.0.1", "3.5.4", "4.0.1"])
+    monkeypatch.setattr(
+        runner, "provider", lambda name, distro: packages[0] if "openvswitch" in name else None
+    )
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "wheel" in argv:
+            there = any("libopenvswitch-dev" in call for call in calls)
+            log.write(says(there).encode())
+            log.flush()
+            if not says(there):
+                Path(argv[argv.index("--wheel-dir") + 1], "ovs.whl").touch()
+        return 0
+
+    def check(names):
+        there = any("libopenvswitch-dev" in call for call in calls)
+        return [Check(n, OFFICIAL, installed="3.5.4-1" if there else "") for n in names]
+
+    asked = {"pypi:ovs": ["-lopenvswitch", "compiled"]}
+    report = runner.run(
+        OVS,
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=check,
+        load=lambda python, project: "",
+        read=lambda command: asked,
+    )
+    return report, calls
+
+
+def test_a_module_that_was_left_out_in_silence_is_built_once_its_library_is_here(monkeypatch):
+    lacks = "fatal error: openvswitch/json.h: No such file or directory\n"
+    report, calls = _ovs(monkeypatch, lambda there: "" if there else lacks)
+    assert report.installed == ["libopenvswitch-dev"] and not report.partial
+    assert "--force-reinstall" in calls[-1] and calls[-1][-1].endswith("ovs.whl")
+
+
+def test_a_library_of_another_version_is_told_with_the_release_that_fits(monkeypatch):
+    lacks = "fatal error: openvswitch/json.h: No such file or directory\n"
+    old = "ovs/_json.c:90:9: error: implicit declaration of function 'json_array_size'\n"
+    report, calls = _ovs(monkeypatch, lambda there: old if there else lacks)
+    assert "json_array_size" in report.partial["pypi:ovs"]
+    assert "ask for ovs==3.5.4" in " ".join(report.advice)
+    assert not any("--force-reinstall" in call for call in calls)
+
+
+def test_a_library_kept_aside_is_told_with_the_folder_that_makes_it_load(monkeypatch, tmp_path):
+    folder = tmp_path / "gcc" / "mpich" / "lib64"
+    folder.mkdir(parents=True)
+    (folder / "libmpi.so.12").touch()
+    monkeypatch.setattr(runner, "_ASIDE", (f"{tmp_path}/gcc/*/lib64",))
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/before")
+    error = "RuntimeError: cannot load MPI library\nlibmpi.so.12: cannot open shared object file"
+
+    def load(python, project):
+        return "" if str(folder) in runner.os.environ["LD_LIBRARY_PATH"] else error
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "mpi4py", "mpi4py"],
+        DEBIAN,
+        install=True,
+        execute=lambda argv, log: 0,
+        check=lambda names: [Check(name, OFFICIAL, installed="1") for name in names],
+        load=load,
+        read=lambda command: {},
+    )
+    assert "pypi:mpi4py" in report.not_loading
+    assert f"LD_LIBRARY_PATH={folder}`" in " ".join(report.advice)
+    assert runner.os.environ["LD_LIBRARY_PATH"] == "/before"
+
+
+def test_whether_a_wheel_has_modules(tmp_path):
+    import zipfile
+
+    for name, file in (("with", "a/_b.so"), ("without", "a/b.py")):
+        with zipfile.ZipFile(tmp_path / name, "w") as wheel:
+            wheel.writestr(file, "")
+    assert runner._has_modules(tmp_path / "with")
+    assert not runner._has_modules(tmp_path / "without")
+    assert not runner._has_modules(tmp_path / "absent")
+
+
+def test_what_was_installed_without_a_module_is_pure():
+    assert runner._is_pure(sys.executable, "pytest")
+    assert not runner._is_pure(sys.executable, "no-such-project")
+
+
+def test_the_threads_of_fftw_come_with_it_where_they_are_apart():
+    from pkgpls.survey import one_of_each, provider
+
+    leap = find_distro("opensuse:16.0")
+    assert provider("-lfftw3_threads", leap) == "fftw3-threads-devel"
+    assert provider("cmake:OpenCL", leap) == "ocl-icd-devel"
+    # mpi4py names every MPI that it tried
+    tried = ["libmpi.so", "libmpi.so.12", "libmpi.so.40"]
+    assert len([n for n in one_of_each(tried, leap) if provider(n, leap)]) == 1

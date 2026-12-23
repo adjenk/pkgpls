@@ -774,6 +774,8 @@ def _run_command(args: argparse.Namespace) -> int:
             print("\n".join(f"  {_safe(line)}" for line in lines))
     for project, error in report.not_loading.items():
         print(f"installed, but does not load: {_safe(project)}: {_safe(error.splitlines()[0])}")
+    for project, error in report.partial.items():
+        print(f"installed, but without its compiled modules: {_safe(project)}: {_safe(error)}")
     for project, names in report.not_packaged.items():
         where = (f"{n} (packaged in {', '.join(elsewhere(n, distro) or [RECIPES])})" for n in names)
         print(

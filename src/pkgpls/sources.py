@@ -62,6 +62,8 @@ _PROGRAM = re.compile(
 RUNS = "runs:"
 _CALL = r"(?:\bwhich|\b(?:run|call|check_call|check_output|Popen|system))\(\s*[\[(]?\s*f?['\"]"
 _RUNS = re.compile(rf"(?:{_CALL}|\[\s*['\"](?=\w+['\"],\s*['\"]-))(cmake|msgfmt)(?=['\" ])")
+COMPILED = "compiled"  # its setup.py has modules to compile, and can go on without them
+_EXTENSION = re.compile(r"\bExtension\(")
 _REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings these as wheels
 _QUOTED = re.compile(r"['\"]([\w+.-]{1,40})['\"]")
 
@@ -79,6 +81,15 @@ def source_of(project: str, version: str = "") -> bytes:
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return b""
+
+
+def releases_of(project: str) -> list[str]:
+    """The versions of a project that PyPI has with their source."""
+    try:
+        found = json.loads(_get(f"{PYPI}{project}/json"))["releases"]
+        return [v for v, files in found.items() if any(f["packagetype"] == "sdist" for f in files)]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
 
 
 def _get(url: str) -> bytes:
@@ -109,6 +120,8 @@ def names_of_source(archive: bytes) -> list[str]:
             brought += " ".join(_REQUIRES.findall(text))
             if path.suffix == ".py":
                 runs.update(_RUNS.findall(text))
+                if path.name == "setup.py" and len(path.parts) == 2 and _EXTENSION.search(text):
+                    names[COMPILED] = None
             if path.name == "pyproject.toml" and _PYQT_BUILD.search(text):
                 names[f"{QMAKE}{6 if re.search('PyQt6', text, re.I) else 5}"] = None
             for words in _LIBRARIES.findall(text):
