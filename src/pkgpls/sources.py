@@ -58,6 +58,11 @@ _PROGRAM = re.compile(
     r"(?<![\w./-])(autoreconf|autoconf|automake|libtoolize|aclocal|bison|flex|swig|nasm|yasm|gperf"
     r"|gfortran|protoc|makeinfo|xxd|patch|git|m4)(?![\w/=.-])"
 )
+# The same, called by the project's own setup.py: the build stops without them
+RUNS = "runs:"
+_CALL = r"(?:\bwhich|\b(?:run|call|check_call|check_output|Popen|system))\(\s*[\[(]?\s*f?['\"]"
+_RUNS = re.compile(rf"(?:{_CALL}|\[\s*['\"](?=\w+['\"],\s*['\"]-))(cmake|msgfmt)(?=['\" ])")
+_REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings these as wheels
 _QUOTED = re.compile(r"['\"]([\w+.-]{1,40})['\"]")
 
 
@@ -90,6 +95,8 @@ def names_of_source(archive: bytes) -> list[str]:
         return []
     ends = {"/".join(path.parts[-n:]) for path in there for n in (1, 2, 3, 4)}
     names: dict[str, None] = {}
+    runs: set[str] = set()
+    brought = ""
     for path, text in texts:
         if path.name == "Cargo.lock":
             names |= {f"crate:{name}": None for name in _CRATE.findall(text)}
@@ -99,6 +106,9 @@ def names_of_source(archive: bytes) -> list[str]:
             if path.name == "CMakeLists.txt" or path.suffix == ".cmake":
                 names |= {f"cmake:{name}": None for name in _CMAKE.findall(text)}
             names |= {f"bin:{name}": None for name in _PROGRAM.findall(text)}
+            brought += " ".join(_REQUIRES.findall(text))
+            if path.suffix == ".py":
+                runs.update(_RUNS.findall(text))
             if path.name == "pyproject.toml" and _PYQT_BUILD.search(text):
                 names[f"{QMAKE}{6 if re.search('PyQt6', text, re.I) else 5}"] = None
             for words in _LIBRARIES.findall(text):
@@ -108,6 +118,7 @@ def names_of_source(archive: bytes) -> list[str]:
             for header in _INCLUDE.findall(text) + _EXTERN.findall(text):
                 if header.lstrip("./") not in ends:
                     names[header] = None
+    names |= {f"{RUNS}{name}": None for name in sorted(runs) if name not in brought}
     if "bin:autoreconf" in names:  # which runs these two
         names |= {"bin:automake": None, "bin:libtoolize": None}
         # Without the configure that it makes, the build cannot do without it

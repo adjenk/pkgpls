@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -438,6 +439,15 @@ def test_the_programs_of_a_build_are_not_installed_before_it_fails():
     assert report.code == 0 and "autoconf" not in report.installed
 
 
+@pytest.mark.parametrize("here", [True, False])
+def test_a_program_that_setup_calls_is_installed_before_the_first_build(monkeypatch, here):
+    monkeypatch.setattr(runner.shutil, "which", lambda name: "/opt/cmake" if here else None)
+    machine = Machine({})
+    machine.sources = {"pypi:dm-tree": ["runs:cmake"]}
+    report = machine.run(["pip", "install", "--no-binary", "dm-tree", "dm-tree"])
+    assert report.rounds == 1 and ("cmake" in report.installed) is not here
+
+
 def test_boost_python_with_the_name_of_another_distribution_is_told(monkeypatch):
     monkeypatch.setattr(runner, "_LIBRARY_FOLDERS", ())
     error = "/usr/bin/ld: cannot find -lboost_python313: No such file or directory"
@@ -578,13 +588,20 @@ class Wide(Machine):
 
     def __init__(self, lacks):
         super().__init__({})
-        self.each, self.built, self.wide = lacks, set(), []
+        self.each, self.built, self.chosen = lacks, set(), {}
 
     def execute(self, argv, log):
         self.calls.append(list(argv))
         if "apt-get" in argv:
             self.each = {p: (k, e) for p, (k, e) in self.each.items() if k not in argv}
             return 0
+        if "--dry-run" in argv:
+            if not self.chosen:
+                return 2  # an old pip: no such option
+            Path(argv[argv.index("--report") + 1]).write_text(json.dumps(self.chosen))
+            return 0
+        if "-c" in argv:
+            self.pins = Path(argv[argv.index("-c") + 1]).read_text().split()
         asked = [word for word in argv if word in ("one", "two", "three")]
         bad = [project for project in asked if project in self.each]
         for project in bad:
@@ -621,7 +638,36 @@ def test_what_cannot_be_built_does_not_hold_the_others(monkeypatch):
     assert report.worked == ["pypi:one", "pypi:three"]
     assert THREE not in machine.calls  # known to fail
     rest = [word for word in THREE if word != "two"]
-    assert [call for call in machine.calls if call[0] == "pip" and "one" in call] == [rest]
+    assert [c for c in machine.calls if c[0] == "pip" and "one" in c and "-U" in c][-1] == rest
+
+
+def _chosen(name, version, file, **more):
+    return {
+        "metadata": {"name": name, "version": version},
+        "download_info": {"url": f"https://files.pythonhosted.org/{file}"},
+        **more,
+    }
+
+
+def test_pip_chooses_the_versions_while_the_projects_are_built(monkeypatch):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    machine = Wide({})
+    machine.chosen = {
+        "install": [
+            _chosen("one", "1.0", "one-1.0.tar.gz"),
+            _chosen("wrapt", "2.0", "wrapt-2.0-cp313-manylinux.whl"),
+            _chosen("clint", "0.5.1", "clint-0.5.1.tar.gz"),
+            _chosen("mine", "3", "mine.tar.gz", is_direct=True),
+        ]
+    }
+    assert machine.run(THREE).code == 0
+    last = machine.calls[-1]
+    assert last[:-2] == THREE and last[-2] == "-c" and not Path(last[-1]).exists()
+    assert machine.pins == ["one==1.0", "wrapt==2.0", "clint==0.5.1"]
+    # What has no wheel is built too, and neither the project nor the wheel is
+    others = [call for call in machine.calls if "clint==0.5.1" in call]
+    assert len(others) == 1 and "wheel" in others[0] and "--no-deps" in others[0]
+    assert not any("one==1.0" in call or "wrapt==2.0" in call for call in machine.calls)
 
 
 def test_nothing_is_built_ahead_when_pip_would_not_keep_it(monkeypatch):

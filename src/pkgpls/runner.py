@@ -8,6 +8,7 @@ and only packages that the package manager takes from the distribution's own sig
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import shlex
@@ -17,18 +18,18 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from queue import Queue
 from threading import Condition
-from typing import IO
+from typing import IO, Any
 
 from .distro import Distro, find_distro
 from .hook import is_root
 from .modules import VIRTUALENV, needs_system_python
 from .needs import BESIDE, RECIPES, is_manifest, named, needs_of, projects_in
-from .sources import NO_CONFIGURE, QMAKE, names_of_source, source_of
+from .sources import NO_CONFIGURE, QMAKE, RUNS, names_of_source, source_of
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
 
@@ -156,10 +157,16 @@ def _wheels(command: Sequence[str], folder: str) -> dict[str, list[str]]:
     """What builds each project of the command and installs nothing: pip keeps the wheels, and then
     the command finds them. Nothing if the command says not to."""
     at = _projects_at(command)
-    if any(position < 0 for _, position in at) or "--no-cache-dir" in command:
+    if not at or any(position < 0 for _, position in at) or "--no-cache-dir" in command:
         return {}
+    build = _wheel(command, folder)
+    return {project: [*build, command[position]] for project, position in at}
+
+
+def _wheel(command: Sequence[str], folder: str) -> list[str]:
+    """`pip wheel` with those options of this `pip install` that it has too."""
     options: list[str] = []
-    words = iter(command[command.index("install") + 1 :] if at else [])
+    words = iter(command[command.index("install") + 1 :])
     for word in words:
         if word in _BUILD_OPTIONS:
             options += [word, next(words, "")]
@@ -167,9 +174,41 @@ def _wheels(command: Sequence[str], folder: str) -> dict[str, list[str]]:
             options.append(word)
         elif word in _PIP_VALUES:
             next(words, None)
-    pip = command[: command.index("install")] if at else []
-    build = [*pip, "wheel", "--no-deps", "--wheel-dir", folder, *options]
-    return {project: [*build, command[position]] for project, position in at}
+    pip = command[: command.index("install")]
+    return [*pip, "wheel", "--no-deps", "--wheel-dir", folder, *options]
+
+
+def _settle(
+    command: Sequence[str], folder: str, execute: Callable[[Sequence[str], IO[bytes]], int]
+) -> tuple[str, bytes]:
+    """A file with the versions that pip chooses for this command, and what it said. It can take
+    minutes to choose, and to build what has no wheel among the dependencies: this does both while
+    the projects are built. Nothing is installed, and without the file pip chooses again."""
+    report, pins = Path(folder, "report.json"), Path(folder, "pins.txt")
+    ours = {project.partition(":")[2] for project in projects_of(command)}
+    with tempfile.TemporaryFile() as own:
+        chosen: list[dict[str, Any]] = []
+        if not {"--dry-run", "--report"} & set(command):
+            code = execute([*command, "--quiet", "--dry-run", "--report", str(report)], own)
+            try:
+                chosen = [] if code else json.loads(report.read_text())["install"]
+                chosen = [one for one in chosen if not one.get("is_direct")]
+                named_as = [(one["metadata"]["name"], one["metadata"]["version"]) for one in chosen]
+                files = [one["download_info"]["url"] for one in chosen]
+            except (OSError, ValueError, KeyError, TypeError):
+                chosen = []  # a pip that is too old for this, or a project that has to be built
+        if chosen:
+            exact = [f"{name}=={version}" for name, version in named_as]
+            pins.write_text("".join(f"{one}\n" for one in exact))
+            others = [
+                one
+                for one, (name, _), file in zip(exact, named_as, files, strict=True)
+                if not file.endswith(".whl") and named(name).partition(":")[2] not in ours
+            ]
+            if others:
+                execute([*_wheel(command, str(Path(folder, "others"))), *others], own)
+        own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
+        return str(pins) if chosen else "", own.read()
 
 
 def _free() -> int:
@@ -288,7 +327,7 @@ def _forecast(
     if asked is None:
         return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
-    words = [word for word in asked if not word.startswith(("crate:", "bin:", QMAKE))]
+    words = [word for word in asked if not word.startswith(("crate:", "bin:", QMAKE, RUNS))]
     proofs: dict[str, set[bool]] = {}
     for word in words:
         if package := provider(word, distro):
@@ -310,6 +349,9 @@ def _forecast(
         parts = [f"pc:Qt{qt}{part}" for part in ("Core", "Gui", "Widgets", "PrintSupport")]
         names = ["bin:qmake6" if qt == "6" else "bin:qmake-qt5", *parts]
         forecast.now |= {package for n in names if (package := provider(n, distro))}
+    runs = [word[len(RUNS) :] for word in asked if word.startswith(RUNS)]
+    runs = [name for name in runs if not shutil.which(name)]
+    forecast.now |= {p for name in runs if (p := provider(f"bin:{name}", distro))}
     if NO_CONFIGURE in asked:
         forecast.now |= {forecast.programs[n] for n in _AUTOTOOLS if n in forecast.programs}
     if any(word.startswith("boost/python") for word in words):  # which is not only headers
@@ -404,6 +446,7 @@ def run(
 
         begins = 0
         links = ""
+        settling: Future[tuple[str, bytes]] | None = None
         lost: list[str] = []  # not built at the same time as the others: each has its turn alone
 
         def linked(text: str) -> bool:
@@ -515,6 +558,8 @@ def run(
             # Two modules that share a source can get in each other's way: that one goes alone
             settings = Path(folder, "setup.cfg")
             settings.write_text(f"[build_ext]\nparallel = {max(1, len(_processors()) // width)}\n")
+            nonlocal settling
+            settling = aside.submit(_settle, command, folder, execute)
             quick = [] if "DIST_EXTRA_CONFIG" in os.environ else [f"DIST_EXTRA_CONFIG={settings}"]
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
@@ -545,17 +590,24 @@ def run(
         # pip ends with the names of all the projects, and hiredis there says nothing of libhiredis:
         # what was left out waits for the project that fails alone
         report.code = 1
-        with tempfile.TemporaryDirectory(prefix="pkgpls-wheels-") as folder:
+        with (
+            tempfile.TemporaryDirectory(prefix="pkgpls-wheels-") as folder,
+            ThreadPoolExecutor(1) as aside,
+        ):
             ready = ahead(_wheels(command, folder))
-        if ready:
-            report.code = attempt(command, [] if alone else list(forecasts.values()), bool(alone))
-        if not ready and len(alone) - len(set(lost)) > 1:
-            # Those that were built go in together: only the others need a turn alone
-            out = {position for project, position in _projects_at(command) if project in lost}
-            rest = [word for position, word in enumerate(command) if position not in out]
-            if attempt(rest, [], True) == 0:
-                report.worked = [project for project in alone if project not in lost]
-                alone = {project: one for project, one in alone.items() if project in lost}
+            pins, said = settling.result() if settling else ("", b"")
+            log.write(said)
+            chosen = ["-c", pins] if pins else []
+            if ready:
+                left = [] if alone else list(forecasts.values())
+                report.code = attempt([*command, *chosen], left, bool(alone))
+            if not ready and len(alone) - len(set(lost)) > 1:
+                # Those that were built go in together: only the others need a turn alone
+                out = {position for project, position in _projects_at(command) if project in lost}
+                rest = [word for position, word in enumerate(command) if position not in out]
+                if attempt([*rest, *chosen], [], True) == 0:
+                    report.worked = [project for project in alone if project not in lost]
+                    alone = {project: one for project, one in alone.items() if project in lost}
         if report.code and alone:
             report.code = 0
             for project, one in alone.items():

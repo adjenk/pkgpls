@@ -93,3 +93,26 @@ def test_a_pyqt_project_says_which_qmake_it_runs(name, qt):
     text = f"[build-system]\nrequires = ['sip', 'PyQt-builder >=1.6']\n[project]\nname = '{name}'\n"
     names = sources.names_of_source(_tar({"pyproject.toml": text}))
     assert [n for n in names if n.startswith(sources.QMAKE)] == [f"qmake:{qt}"]
+
+
+@pytest.mark.parametrize(
+    "files, runs",
+    [
+        ({"setup.py": "subprocess.check_call(['cmake', '--version'])"}, ["runs:cmake"]),  # dm-tree
+        ({"setup.py": "check_call(\n    ['cmake', '-S', src])"}, ["runs:cmake"]),
+        ({"setup.py": 'subprocess.run(f"msgfmt po/{x}.po", shell=True)'}, ["runs:msgfmt"]),
+        ({"setup.py": "found = shutil.which('cmake')"}, ["runs:cmake"]),  # pycares
+        (
+            {
+                "setup.py": "run(['cmake', '..'])",
+                "pyproject.toml": "[build-system]\nrequires = ['setuptools', 'cmake>=3.18']\n",
+            },
+            [],  # pip brings it: pyspoa
+        ),
+        ({"setup.py": "setup(setup_requires=['cmake'])"}, []),
+        ({"setup.py": "# you can also build it with cmake"}, []),
+    ],
+)
+def test_a_program_that_setup_calls_is_known_before_it_fails(files, runs):
+    names = sources.names_of_source(_tar(files))
+    assert [n for n in names if n.startswith(sources.RUNS)] == runs

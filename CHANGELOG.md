@@ -33,7 +33,10 @@ of another program with the same name: 27 of those are out of the map, after one
 packages. The rest waits for a failure that speaks of it.
 
 With two projects or more, `pkgpls run --install` builds them at the same time, as many as the
-processors and the free memory allow, and then runs the command, which finds them built. It also
+processors and the free memory allow, and says when each one ends. Meanwhile pip chooses the
+versions of everything they depend on, so that the command, which runs last, finds both done. The
+programs that a `setup.py` calls, as `cmake` and `msgfmt`, are installed before the first build. It
+also
 gives a build what no package has, for that build only and without a change to the system or to the
 virtual environment: Boost.Python under the name that the linker looks for, the `qmake` of the
 right Qt for a PyQt project, and numpy, Cython or an older setuptools for a project that uses them
