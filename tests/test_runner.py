@@ -58,6 +58,7 @@ CURL = {"libgsl-dev": "fatal error: gsl/gsl_math.h: No such file or directory"}
 def _root(monkeypatch):
     monkeypatch.setattr(runner, "is_root", lambda: True)
     monkeypatch.setattr(runner, "source_of", lambda name, version: b"")
+    monkeypatch.setattr(runner, "_width", lambda: 1)  # and two or more where a test is about it
 
 
 def test_it_installs_what_each_failure_lacks_until_the_command_works():
@@ -513,6 +514,7 @@ class Undeclared(Machine):
     """A project whose setup.py imports numpy, and whose pyproject.toml does not say so."""
 
     wheel = False
+    whose = "iow"
 
     def execute(self, argv, log):
         self.calls.append(list(argv))
@@ -521,6 +523,7 @@ class Undeclared(Machine):
         if "apt-get" in argv or "--target" in argv or self.wheel:
             return 0
         log.write(b"ModuleNotFoundError: No module named 'numpy'\n")
+        log.write(f"ERROR: Failed to build '{self.whose}' when getting requirements\n".encode())
         log.flush()
         return 1
 
@@ -545,3 +548,84 @@ def test_a_name_in_an_error_does_not_choose_what_comes_from_pypi():
     machine = Machine({"never": "ModuleNotFoundError: No module named 'numpyy_evil'"})
     machine.run(["pip", "install", "--no-binary", "iow", "iow"])
     assert not any("--target" in call for call in machine.calls)
+
+
+def test_the_one_that_forgot_to_declare_can_be_a_dependency():
+    machine = Undeclared({})
+    assert machine.run(["pip", "install", "--no-binary", ":all:", "unifrac"]).code == 0
+    assert next(call for call in machine.calls if call[0] == "env")[-1] == "iow"
+
+
+def test_the_link_is_there_before_a_build_that_is_known_to_look_for_it(tmp_path, monkeypatch):
+    _boost(tmp_path, monkeypatch, "libboost_python-py3.so")
+    monkeypatch.setattr(runner, "_version_of", lambda python: "313")
+    machine = Machine({})
+    machine.sources = {"pypi:py3exiv2": ["boost/python.hpp"]}
+    report = machine.run(["pip", "install", "--no-binary", ":all:", "py3exiv2"])
+    assert report.rounds == 1 and machine.calls[-1][:1] == ["env"]
+    _boost(tmp_path, monkeypatch, "libboost_python313.so")
+    machine.run(["pip", "install", "--no-binary", ":all:", "py3exiv2"])
+    assert machine.calls[-1][0] == "pip"  # it has the name already
+
+
+def test_the_version_of_a_python_is_written_as_boost_does():
+    assert runner._version_of(sys.executable) == "{}{}".format(*sys.version_info[:2])
+    assert runner._version_of("/no/such/python") == ""
+
+
+class Wide(Machine):
+    """Each project lacks its own package, and pip installs those whose wheel was built."""
+
+    def __init__(self, lacks):
+        super().__init__({})
+        self.each, self.built, self.wide = lacks, set(), []
+
+    def execute(self, argv, log):
+        self.calls.append(list(argv))
+        if "apt-get" in argv:
+            self.each = {p: (k, e) for p, (k, e) in self.each.items() if k not in argv}
+            return 0
+        asked = [word for word in argv if word in ("one", "two", "three")]
+        bad = [project for project in asked if project in self.each]
+        for project in bad:
+            log.write(self.each[project][1].encode() + b"\n")
+        log.flush()
+        self.built |= set(asked) - set(bad) if "wheel" in argv else set()
+        return 1 if bad else 0
+
+
+THREE = ["pip", "install", "-U", "--no-binary", ":all:", "one", "two", "three"]
+NEED_ZLIB = ("zlib1g-dev", "fatal error: zlib.h: No such file or directory")
+NEED_GSL = ("libgsl-dev", "fatal error: gsl/gsl_math.h: No such file or directory")
+
+
+def test_projects_are_built_at_the_same_time_and_the_command_installs_them(monkeypatch):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    machine = Wide({"one": NEED_ZLIB, "two": NEED_GSL})
+    report = machine.run(THREE)
+    builds = [call for call in machine.calls if "wheel" in call]
+    assert report.code == 0 and machine.calls[-1] == THREE and machine.built == set(THREE[-3:])
+    # The third was built once, and -U is not an option of pip wheel
+    assert len(builds) == 5 and not any("-U" in call for call in builds)
+    assert all("--no-binary" in call and "--no-deps" in call for call in builds)
+
+
+def test_what_cannot_be_built_does_not_hold_the_others(monkeypatch):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    machine = Wide({"one": NEED_ZLIB, "two": ("never", "error: this is not C")})
+    report = machine.run(THREE)
+    assert report.code == 1 and list(report.failed) == ["pypi:two"]
+    assert report.worked == ["pypi:one", "pypi:three"]
+    assert THREE not in machine.calls  # known to fail, and each has its turn alone
+
+
+def test_nothing_is_built_ahead_when_pip_would_not_keep_it(monkeypatch):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    machine = Wide({})
+    assert machine.run([*THREE, "--no-cache-dir"]).code == 0
+    assert not any("wheel" in call for call in machine.calls)
+
+
+def test_the_width_is_what_the_machine_has_room_for(monkeypatch):
+    monkeypatch.undo()
+    assert 1 <= runner._width() <= runner.MAX_WIDE

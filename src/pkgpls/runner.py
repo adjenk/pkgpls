@@ -53,6 +53,11 @@ MAX_WIDTH = 300
 _PIP_VALUES = {"-c", "-t", "-i", "-f", "--no-binary", "--only-binary", "--index-url", "--target"}
 _PIP_VALUES |= {"--extra-index-url", "--find-links", "--constraint", "--prefix", "--root"}
 _PIP_VALUES |= {"--python", "--progress-bar", "--cache-dir", "--config-settings", "--log"}
+# And those that change what is built, not where it goes
+_BUILD_OPTIONS = {"-c", "-i", "-f", "--no-binary", "--only-binary", "--index-url", "--constraint"}
+_BUILD_OPTIONS |= {"--extra-index-url", "--find-links", "--config-settings", "--cache-dir"}
+MEMORY_OF_A_BUILD = 1536 * 1024 * 1024
+MAX_WIDE = 4
 # The package manager's own lists, which a new container does not have
 _REFRESH = {"debian": "apt-get update -q", "ubuntu": "apt-get update -q"}
 
@@ -77,6 +82,7 @@ BOOST_PYTHON = (
 # What an old setup.py imports, and its project does not declare. A fixed list: a name read in an
 # error must not choose what is taken from PyPI. setuptools 81 took pkg_resources out
 _UNDECLARED = re.compile(r"No module named '(numpy|Cython|pkg_resources)(?:\.[.\w]+)?'")
+_UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
 
 # What a build of a Python project needs whatever it is
@@ -139,6 +145,60 @@ def _one_by_one(command: Sequence[str]) -> dict[str, list[str]]:
         project: [word for i, word in enumerate(command) if i == position or i not in every]
         for project, position in at
     }
+
+
+def _wheels(command: Sequence[str], folder: str) -> dict[str, list[str]]:
+    """What builds each project of the command and installs nothing: pip keeps the wheels, and then
+    the command finds them. Nothing if the command says not to."""
+    at = _projects_at(command)
+    if any(position < 0 for _, position in at) or "--no-cache-dir" in command:
+        return {}
+    options: list[str] = []
+    words = iter(command[command.index("install") + 1 :] if at else [])
+    for word in words:
+        if word in _BUILD_OPTIONS:
+            options += [word, next(words, "")]
+        elif word.partition("=")[0] in _BUILD_OPTIONS or word == "--pre":
+            options.append(word)
+        elif word in _PIP_VALUES:
+            next(words, None)
+    pip = command[: command.index("install")] if at else []
+    build = [*pip, "wheel", "--no-deps", "--wheel-dir", folder, *options]
+    return {project: [*build, command[position]] for project, position in at}
+
+
+def _width() -> int:
+    """How many builds this machine takes at the same time."""
+    try:
+        free = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
+    except OSError:
+        free = None
+    room = int(free[1]) * 1024 // MEMORY_OF_A_BUILD if free else 1
+    return max(1, min(os.cpu_count() or 1, room, MAX_WIDE))
+
+
+def _at_once(
+    commands: Mapping[str, Sequence[str]],
+    execute: Callable[[Sequence[str], IO[bytes]], int],
+    log: IO[bytes],
+    width: int,
+) -> dict[str, str]:
+    """What each of those that failed says. The log has them one after another."""
+
+    def one(command: Sequence[str]) -> tuple[int, bytes]:
+        with tempfile.TemporaryFile() as own:
+            code = execute(command, own)
+            own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
+            return code, own.read()
+
+    failed = {}
+    with ThreadPoolExecutor(width) as pool:
+        for project, (code, said) in zip(commands, pool.map(one, commands.values()), strict=True):
+            log.write(said)
+            if code:
+                failed[project] = said.decode(errors="replace")
+    log.flush()
+    return failed
 
 
 def read_sources(command: Sequence[str]) -> dict[str, list[str]]:
@@ -291,11 +351,15 @@ def run(
 
         begins = 0
         links = ""
+        lost: list[str] = []  # not built at the same time as the others: each has its turn alone
 
         def linked(text: str) -> bool:
             """Whether a library that is here under another name was given the one looked for."""
-            nonlocal links
             wanted = [n[2:] for n in errors_in(text, probes=True) if n.startswith(_BOOST)]
+            return link_to(wanted)
+
+        def link_to(wanted: Iterable[str]) -> bool:
+            nonlocal links
             for name in wanted:
                 file = _under_another_name(name) if install else ""
                 if not file:
@@ -309,13 +373,29 @@ def run(
                         return True
             return False
 
-        def built_with(name: str, command: Sequence[str], left: Iterable[_Forecast]) -> bool:
+        def helps(text: str, left: Iterable[_Forecast]) -> bool:
+            """Whether something was done about what this failure says."""
+            # Only the end: a build says what it looks for long before it fails
+            end = end_of(text).lower()
+            hints = {word: p for one in left for word, p in one.later.items()}
+            return lacks(text) or get(p for word, p in hints.items() if word in end) or linked(text)
+
+        def runs(left: Iterable[_Forecast]) -> bool:
+            """The failure names nothing that a package has: what its build runs and is not here."""
+            programs = {name: p for one in left for name, p in one.programs.items()}
+            return get(p for name, p in programs.items() if not shutil.which(name))
+
+        def built_with(
+            name: str, whose: str, command: Sequence[str], left: Iterable[_Forecast]
+        ) -> bool:
             """Whether the project was built with what it forgot to declare. That is in a folder of
             its own, and pip keeps the wheel: the user's command then only has to install it."""
             at = _projects_at(command)
             if not install or len(at) != 1 or at[0][1] < 0 or "--no-cache-dir" in command:
                 return False
             pip, project = command[: command.index("install")], command[at[0][1]]
+            if whose and named(whose) != at[0][0]:
+                project = whose  # one that this project depends on
             _say(progress, f"{project} does not declare that its build needs {name}")
             with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
                 tools = [_TO_BUILD[name], "wheel", "numpy", "Cython"]
@@ -329,8 +409,6 @@ def run(
             command: Sequence[str], left: Iterable[_Forecast], together: bool = False
         ) -> int:
             nonlocal begins
-            hints = {word: p for one in left for word, p in one.later.items()}
-            programs = {name: p for one in left for name, p in one.programs.items()}
             helped = False
             # Once even if the install failed: part of it, or what was here, may be enough
             for _ in range(MAX_ROUNDS):
@@ -342,29 +420,59 @@ def run(
                 if code == 0:
                     break
                 text = _read(report.log, begins)
-                # Only the end: a build says what it looks for long before it fails
-                end = end_of(text).lower()
                 if together and len(set(_FAILED.findall(text))) > 1:
                     # Each on its own from here: together, all of them are built again for one
                     lacks(text)
                     break
-                if lacks(text) or get(p for word, p in hints.items() if word in end):
-                    continue
-                if linked(text):
+                if helps(text, left):
                     continue
                 if not helped and (undeclared := _UNDECLARED.search(end_of(text))):
                     helped = True
-                    if built_with(undeclared[1], command, left):
+                    whose = _UNREADY.search(text)
+                    if built_with(undeclared[1], whose[1] if whose else "", command, left):
                         continue
-                # The failure names nothing that a package has: what its build runs and is not here
-                if not get(p for name, p in programs.items() if not shutil.which(name)):
+                if not runs(left):
                     break
             return code
 
+        def ahead(builds: Mapping[str, Sequence[str]]) -> bool:
+            """Build the wheels at the same time, as pip does it one after another, and leave them
+            in its cache. Whether the command itself has a chance now."""
+            width = _width() if install else 1
+            if len(builds) < 2 or width < 2:
+                return True
+            left, said = dict(builds), dict.fromkeys(builds, "")
+            for _ in range(MAX_ROUNDS):
+                report.rounds += 1
+                names = " ".join(project.partition(":")[2] for project in left)
+                _say(progress, f"round {report.rounds}: building {names}, {width} at a time")
+                searching = _searching(links)
+                again = {project: [*searching, *build] for project, build in left.items()}
+                texts = _at_once(again, execute, log, width)
+                if not texts:
+                    return not lost
+                # What one of them lacked can be what another lacks, but not if it says the same
+                new = [helps(t, [forecasts[p]]) or runs([forecasts[p]]) for p, t in texts.items()]
+                left = {p: left[p] for p, t in texts.items() if any(new) and end_of(t) != said[p]}
+                lost.extend(p for p in texts if p not in left)
+                said |= {p: end_of(t) for p, t in texts.items()}
+                if not left:
+                    break
+            return False
+
+        if install and any(w.startswith("boost/python") for words in asked.values() for w in words):
+            version = _version_of(_python_of(command))
+            if version and not _has_library(f"boost_python{version}"):
+                link_to([f"boost_python{version}"])
+                report.advice.clear()  # not looked for yet
         alone = _one_by_one(command)
         # pip ends with the names of all the projects, and hiredis there says nothing of libhiredis:
         # what was left out waits for the project that fails alone
-        report.code = attempt(command, [] if alone else list(forecasts.values()), bool(alone))
+        report.code = 1
+        with tempfile.TemporaryDirectory(prefix="pkgpls-wheels-") as folder:
+            ready = ahead(_wheels(command, folder))
+        if ready:
+            report.code = attempt(command, [] if alone else list(forecasts.values()), bool(alone))
         if report.code and alone:
             report.code = 0
             for project, one in alone.items():
@@ -400,6 +508,23 @@ def _searching(folder: str) -> list[str]:
     """What makes the linker look in this folder too, and keeps where it looked before."""
     before = os.environ.get("LIBRARY_PATH")
     return ["env", f"LIBRARY_PATH={folder}{':' + before if before else ''}"] if folder else []
+
+
+def _has_library(name: str) -> bool:
+    folders = (folder[1:] for folder in _LIBRARY_FOLDERS)
+    return any(any(Path("/").glob(f"{folder}/lib{name}.so")) for folder in folders)
+
+
+def _version_of(python: str) -> str:
+    """313 for Python 3.13, as Boost.Python has it in its name."""
+    code = "import sys; print(*sys.version_info[:2], sep='')"
+    try:
+        done = subprocess.run(  # noqa: S603 the Python of the user's own command
+            [python, "-I", "-c", code], capture_output=True, text=True, timeout=MAX_LOAD
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip()
 
 
 def _under_another_name(name: str) -> str:
