@@ -419,3 +419,26 @@ def test_the_name_of_a_project_is_no_hint_while_others_are_built_with_it():
     report = machine.run(["pip", "install", "--no-binary", ":all:", "hiredis", "broken"])
     assert report.worked == ["pypi:hiredis"] and list(report.failed) == ["pypi:broken"]
     assert "libhiredis-dev" not in report.installed and report.rounds == 3
+
+
+def test_a_failure_that_names_nothing_gets_the_programs_that_the_build_runs(monkeypatch):
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    machine = Machine({"autoconf": "Abnormal exit with child return code: no such file"})
+    machine.sources = {"pypi:cyvcf2": ["bin:autoreconf", "bin:automake", "bin:libtoolize"]}
+    report = machine.run(["pip", "install", "--no-binary", "cyvcf2", "cyvcf2"])
+    assert report.code == 0 and {"autoconf", "automake", "libtool"} <= set(report.installed)
+
+
+def test_the_programs_of_a_build_are_not_installed_before_it_fails():
+    machine = Machine({})
+    machine.sources = {"pypi:cyvcf2": ["bin:autoreconf"]}
+    report = machine.run(["pip", "install", "--no-binary", "cyvcf2", "cyvcf2"])
+    assert report.code == 0 and "autoconf" not in report.installed
+
+
+def test_boost_python_with_the_name_of_another_distribution_is_told():
+    error = "/usr/bin/ld: cannot find -lboost_python313: No such file or directory"
+    machine = Machine({"never": error})
+    report = machine.run(["make"])
+    assert report.installed == ["libboost-python-dev"]
+    assert any("libboost_python313.so" in advice for advice in report.advice)

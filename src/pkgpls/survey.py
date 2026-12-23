@@ -901,6 +901,16 @@ _ALSA_PLUGINS = {
     },
 }
 _DEVELOPMENT = {
+    "boost_python": {
+        "debian": "libboost-python-dev",
+        "ubuntu": "libboost-python-dev",
+        "fedora": "boost-python3-devel",
+        "rhel": "boost-python3-devel",
+        "opensuse": "libboost_python3-devel",
+        "tumbleweed": "libboost_python3-devel",
+        "alpine": "boost-dev",
+        "arch": "boost-libs",
+    },
     "stdc++": {
         "debian": "g++",
         "ubuntu": "g++",
@@ -1166,6 +1176,8 @@ def provider(name: str, distro: Distro) -> str | None:
         offered = distro.versions.get(family)
         enough = offered and parse_version(offered) >= parse_version(wanted)
         return f"{family} {offered}" if enough else None
+    if re.fullmatch(r"(?:-l|lib)boost_python-?(?:py)?\d*(?:\.so)?", name):
+        return _own(_DEVELOPMENT["boost_python"], distro)
     if name.startswith("package:"):
         return _same_files(name.removeprefix("package:"), distro)
     if is_module(name):

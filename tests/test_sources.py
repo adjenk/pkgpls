@@ -13,6 +13,7 @@ FILES = {
     "setup.py": "Extension('x', libraries=['pq', 'z'], extra_link_args=['-lm'])",
     "meson.build": "dep = dependency('cairo')\n",
     "CMakeLists.txt": "find_package(OpenSSL REQUIRED)\npkg_check_modules(FOO REQUIRED libfoo)\n",
+    "cmake/hts.cmake": "execute_process(COMMAND autoreconf -i)\n# no git/flex.h here\n",
     "Cargo.lock": '[[package]]\nname = "openssl-sys"\nversion = "0.9"\n',
     "src/x.c": '#include <zlib.h>\n#include "own.h"\n#  include "sub/deep.h"\n',
     "src/x.pyx": "cdef extern from 'libpq-fe.h':\n",
@@ -45,6 +46,8 @@ def test_the_source_says_what_it_asks_for(pack):
     names = set(sources.names_of_source(pack(FILES)))
     assert {"zlib.h", "libpq-fe.h", "-lpq", "-lz", "-lm", "pc:cairo", "pc:libfoo"} <= names
     assert {"cmake:OpenSSL", "crate:openssl-sys"} <= names
+    assert {"bin:autoreconf", "bin:automake", "bin:libtoolize"} <= names
+    assert not {"bin:git", "bin:flex"} & names
     assert not {"own.h", "sub/deep.h", "check.h"} & names  # its own, and its tests
 
 

@@ -61,6 +61,15 @@ _INDEX = ("-i", "--index-url", "--extra-index-url", "-f", "--find-links", "--no-
 _TOOLS = {"cmake", "swig", "gfortran", "pkgconf", "bison", "flex", "nasm", "yasm", "gperf", "git"}
 _TOOLS |= {"autoconf", "automake", "libtool"}
 
+# Debian and Fedora end the name with Python's version, and openSUSE does not. Seen with py3exiv2
+_BOOST = "-lboost_python"
+BOOST_PYTHON = (
+    "The linker looks for lib{0}.so. If this system has Boost.Python under another name (ls"
+    " /usr/lib*/libboost_python*.so) for the same Python, give it that name in a folder of yours:"
+    " mkdir -p ~/lib && ln -s THE_FILE ~/lib/lib{0}.so, and run this again with"
+    " LIBRARY_PATH=~/lib before it."
+)
+
 # What a build of a Python project needs whatever it is
 _TOOLCHAIN = ("bin:gcc", "bin:g++", "bin:make", "bin:pkg-config", "Python.h")
 
@@ -142,6 +151,7 @@ def read_sources(command: Sequence[str]) -> dict[str, list[str]]:
 class _Forecast:
     now: set[str] = field(default_factory=set)
     later: dict[str, str] = field(default_factory=dict)  # word of a log -> package
+    programs: dict[str, str] = field(default_factory=dict)  # that its build runs -> package
     absent: list[str] = field(default_factory=list)  # Debian's names of what is not packaged
 
 
@@ -159,9 +169,9 @@ def _forecast(
     or of a program that only shares the name: the rest waits for a failure that speaks of it."""
     absent = [name for name, package in needs.items() if not package]
     if asked is None:
-        return _Forecast({p for p in needs.values() if p}, {}, absent)
+        return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
-    words = [word for word in asked if not word.startswith("crate:")]
+    words = [word for word in asked if not word.startswith(("crate:", "bin:"))]
     proofs: dict[str, set[bool]] = {}
     for word in words:
         if package := provider(word, distro):
@@ -176,6 +186,8 @@ def _forecast(
         word = "" if name in _TOOLS else _stem(name)
         if word and package and package not in forecast.now:
             forecast.later[word] = package
+    programs = {word[4:]: provider(word, distro) for word in asked if word.startswith("bin:")}
+    forecast.programs = {name: package for name, package in programs.items() if package}
     if absent:
         debian = find_distro(RECIPES)
         there = {provider(word, debian) for word in words}
@@ -244,7 +256,6 @@ def run(
         forecasts = {p: _forecast(found.get(p, {}), asked.get(p), distro) for p in projects}
         # Seen to need all of theirs, for what they are loaded beside
         forecasts |= {p: _forecast(found[p], None, distro) for p in found if p in BESIDE}
-        later = {word: p for one in forecasts.values() for word, p in one.later.items()}
         before = {package for one in forecasts.values() for package in one.now}
         if projects:
             before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
@@ -260,14 +271,17 @@ def run(
             if not report.stopped and get(filter(None, packages.values())):
                 return True
             report.advice += [item.advice for item in wrong_versions(text)]
+            report.advice += [BOOST_PYTHON.format(n[2:]) for n in names if n.startswith(_BOOST)]
             if any(map(needs_system_python, names)):
                 report.advice.append(VIRTUALENV)
             return False
 
         begins = 0
 
-        def attempt(command: Sequence[str], hints: Mapping[str, str]) -> int:
+        def attempt(command: Sequence[str], left: Iterable[_Forecast]) -> int:
             nonlocal begins
+            hints = {word: p for one in left for word, p in one.later.items()}
+            programs = {name: p for one in left for name, p in one.programs.items()}
             # Once even if the install failed: part of it, or what was here, may be enough
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
@@ -280,18 +294,21 @@ def run(
                 text = _read(report.log, begins)
                 # Only the end: a build says what it looks for long before it fails
                 end = "\n".join(telling(text, TAIL)).lower()
-                if not lacks(text) and not get(p for word, p in hints.items() if word in end):
+                if lacks(text) or get(p for word, p in hints.items() if word in end):
+                    continue
+                # The failure names nothing that a package has: what its build runs and is not here
+                if not get(p for name, p in programs.items() if not shutil.which(name)):
                     break
             return code
 
         alone = _one_by_one(command)
         # pip ends with the names of all the projects, and hiredis there says nothing of libhiredis:
         # what was left out waits for the project that fails alone
-        report.code = attempt(command, {} if alone else later)
+        report.code = attempt(command, [] if alone else list(forecasts.values()))
         if report.code and alone:
             report.code = 0
             for project, one in alone.items():
-                if code := attempt(one, forecasts[project].later):
+                if code := attempt(one, [forecasts[project]]):
                     report.code = code
                     log.flush()
                     report.failed[project] = telling(_read(report.log, begins), TAIL_OF_EACH)

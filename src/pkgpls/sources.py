@@ -48,6 +48,12 @@ _LIBRARIES = re.compile(
 )
 _LINK = re.compile(r"['\"]-l([\w+.-]{1,40})['\"]")
 _CRATE = re.compile(r'^name = "([\w-]{1,60})"', re.M)
+# Programs that a build runs and that a failure does not always name: CMake only says that there is
+# "no such file or directory"
+_PROGRAM = re.compile(
+    r"(?<![\w./-])(autoreconf|autoconf|automake|libtoolize|aclocal|bison|flex|swig|nasm|yasm|gperf"
+    r"|gfortran|protoc|makeinfo|xxd|patch|git|m4)(?![\w/=.-])"
+)
 _QUOTED = re.compile(r"['\"]([\w+.-]{1,40})['\"]")
 
 
@@ -88,6 +94,7 @@ def names_of_source(archive: bytes) -> list[str]:
                 names[f"pc:{next(filter(None, match.groups()))}"] = None
             if path.name == "CMakeLists.txt" or path.suffix == ".cmake":
                 names |= {f"cmake:{name}": None for name in _CMAKE.findall(text)}
+            names |= {f"bin:{name}": None for name in _PROGRAM.findall(text)}
             for words in _LIBRARIES.findall(text):
                 names |= {f"-l{name}": None for name in _QUOTED.findall(words)}
             names |= {f"-l{name}": None for name in _LINK.findall(text)}
@@ -95,6 +102,8 @@ def names_of_source(archive: bytes) -> list[str]:
             for header in _INCLUDE.findall(text) + _EXTERN.findall(text):
                 if header.lstrip("./") not in ends:
                     names[header] = None
+    if "bin:autoreconf" in names:  # which runs these two
+        names |= {"bin:automake": None, "bin:libtoolize": None}
     return list(names)
 
 
