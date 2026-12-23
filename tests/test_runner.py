@@ -399,6 +399,12 @@ def test_a_plain_library_and_an_example_are_not_failures_to_load(tmp_path):
 
     assert imports("example.py", "real.py") == ""
     assert "No module named 'nowhere'" in imports("example.py")
+    # libzim.abi3.so is the module, and the folder beside it has the library that it links with
+    (tmp_path / "zim").mkdir()
+    (tmp_path / "zim" / "zim.so").write_text("not a module")
+    assert "import zim.zim: ImportError" in imports("zim/zim.so")
+    (tmp_path / "zim.py").write_text(f"__path__ = [{str(tmp_path / 'zim')!r}]\n")
+    assert imports("zim.py", "zim/zim.so") == ""
 
 
 @pytest.mark.parametrize("word", ["librsync.h", "-lrsync", "pc:rsync", "librsync-dev"])

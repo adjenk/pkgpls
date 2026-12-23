@@ -691,12 +691,16 @@ def _under_another_name(name: str) -> str:
 _IMPORTS = """
 import importlib, importlib.metadata, sys
 names = {}
-for file in importlib.metadata.files(sys.argv[1]) or []:
+files = importlib.metadata.files(sys.argv[1]) or []
+# A module of one file is no package: what is in a folder of its name is not under it, as the
+# libzim/libzim.so that libzim.abi3.so links with
+single = {file.name.split(".")[0] for file in files if len(file.parts) == 1}
+for file in files:
     parts = [*file.parts[:-1], file.name.split(".")[0]]
     if file.suffix not in (".py", ".so") or not all(part.isidentifier() for part in parts):
         continue
     names[parts[0]] = 0
-    if file.suffix == ".so":
+    if file.suffix == ".so" and not (len(parts) > 1 and parts[0] in single):
         names[".".join(parts)] = 1
 loaded, missing = 0, ""
 for name in sorted(names, key=names.get)[:30]:
