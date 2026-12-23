@@ -32,8 +32,15 @@ elif [ "${TASK:-new}" = rare2 ]; then
 elif [ "${TASK:-new}" = rare3 ]; then
     # The next six of that draw, never built here, after pkgpls learned to read the source first.
     # The same goal, model and system, two rounds on each side, fixed before the first one.
+    # Missed at the second round, 1183 s against 895: pkgpls left two of the six to the agent.
     projects="cyvcf2 pynauty py3exiv2 ueberzug pymad blosc"
     modules="cyvcf2 pynauty libexiv2python ueberzug.X mad blosc.blosc_extension"
+elif [ "${TASK:-new}" = rare4 ]; then
+    # The first six of the draw with seed 20261228, never built here, after pkgpls learned to go on
+    # alone (11 of 12 unseen projects built with no agent). The same goal, model and system, two
+    # rounds on each side, fixed before the first one.
+    projects="xxhash libzim duplicity dm-tree apsw pypairix"
+    modules="xxhash._xxhash libzim duplicity._librsync tree._tree apsw pypairix"
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
