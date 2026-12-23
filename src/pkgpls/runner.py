@@ -110,10 +110,8 @@ ASIDE = (
     " `export LD_LIBRARY_PATH={1}` before the program."
 )
 MPI4PY = " mpi4py also looks in the environment, and this is for good: ln -s {0}/{1} {2}/lib/"
-OLDER = (
-    "{0} does not compile with the {1} {2} of {3}. PyPI has a {0} of that version, which should:"
-    " ask for {0}=={4}"
-)
+OLDER = "{0} {1} does not compile here. {2} has {3}: ask for {0}=={4}"
+INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2} has {3}"
 
 # What a build of a Python project needs whatever it is
 _TOOLCHAIN = ("bin:gcc", "bin:g++", "bin:make", "bin:pkg-config", "Python.h")
@@ -469,6 +467,9 @@ def run(
             names = one_of_each(names, distro)
             names = [n for n in names if not (n.startswith("bin:") and shutil.which(n[4:]))]
             packages = {n: provider(n, distro) for n in names}
+            if install:
+                for n in [n for n, package in packages.items() if not package]:
+                    packages[n] = _development_of(n, distro, check)
             report.unknown += [n for n, p in packages.items() if not p and n not in report.unknown]
             if not report.stopped and get(filter(None, packages.values())):
                 return True
@@ -503,6 +504,22 @@ def run(
             return False
 
         qmakes: dict[str, str] = {}
+        headers = ""
+
+        def numpy_for(text: str) -> bool:
+            """Whether the headers of numpy were got for a build that does not look where its own
+            numpy is. They come from PyPI, and no distribution's would be of the same version."""
+            nonlocal headers
+            if not install or headers or not re.search(r"\bnumpy/\w+\.h: No such file", text):
+                return False
+            if len(at := _projects_at(command)) < 1 or "install" not in command[: at[0][1]]:
+                return False
+            headers = tempfile.mkdtemp(prefix="pkgpls-numpy-")
+            pip = command[: command.index("install")]
+            if execute([*pip, "install", "--quiet", "--target", headers, "numpy"], log):
+                return False
+            _say(progress, "numpy's headers given to this build only")
+            return True
 
         def searching(left: Iterable[_Forecast]) -> list[str]:
             """What the environment of these builds needs besides the packages."""
@@ -515,14 +532,20 @@ def run(
                 wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(program)} "$@"\n')
                 wrapper.chmod(0o755)
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
-            return _searching(links, qmakes.get(qt, ""))
+            found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
+            return _searching(links, qmakes.get(qt, ""), str(found))
 
         def helps(text: str, left: Iterable[_Forecast]) -> bool:
             """Whether something was done about what this failure says."""
             # Only the end: a build says what it looks for long before it fails
             end = end_of(text).lower()
             hints = {word: p for one in left for word, p in one.later.items()}
-            return lacks(text) or get(p for word, p in hints.items() if word in end) or linked(text)
+            return (
+                lacks(text)
+                or get(p for word, p in hints.items() if word in end)
+                or linked(text)
+                or numpy_for(text)
+            )
 
         def runs(left: Iterable[_Forecast]) -> bool:
             """The failure names nothing that a package has: what its build runs and is not here."""
@@ -634,6 +657,14 @@ def run(
                         return True
             return False
 
+        def skipped(said: str) -> bool:
+            """What Meson did not find and went on without: the programs, and then the libraries."""
+            for kind, words in (("bin:", "Program"), ("pc:", "Run-time dependency")):
+                names = re.findall(rf"^\s*{words} ([\w.+-]+) found: NO", said, re.M)
+                if get(p for name in names if (p := provider(kind + name, distro))):
+                    return True
+            return False
+
         def whole(project: str, one: Sequence[str]) -> None:
             """Some projects go on without their compiled modules and say so only in a log that pip
             does not show. Get what they lacked and build it again, or say what they are without."""
@@ -655,7 +686,7 @@ def run(
                         again = ["install", "--force-reinstall", "--no-deps", str(built[0])]
                         if execute([*pip, *again], log) == 0:
                             return
-                if not helps(said, [forecasts[project]]):
+                if not (helps(said, [forecasts[project]]) or skipped(said)):
                     break
             errors = [line.strip() for line in said.splitlines() if _COMPILER.search(line)]
             report.partial[project] = (errors or ["the log does not say why"])[0][:MAX_WIDTH]
@@ -696,6 +727,29 @@ def run(
                     report.failed[project] = telling(_read(report.log, begins), TAIL_OF_EACH)
                 else:
                     report.worked.append(project)
+
+        def with_older(project: str, one: Sequence[str]) -> list[str]:
+            """The command that installed the release that fits this distribution, if one did. The
+            user's names the project and no version, so pip could have chosen that one too."""
+            older = _older(project, asked.get(project, ()), distro, _python_of(command), check)
+            if not older:
+                return []
+            position = _projects_at(one)[0][1]
+            if install and position >= 0 and re.fullmatch(r"[\w.-]+", one[position]):
+                fits = [*one[:position], f"{one[position]}=={older[-1]}", *one[position + 1 :]]
+                if attempt(fits, [forecasts[project]]) == 0:
+                    report.advice.append(INSTEAD.format(*older))
+                    return fits
+            report.advice.append(OLDER.format(*older))
+            return []
+
+        for project in list(report.failed):
+            if with_older(project, alone.get(project) or list(command)):
+                report.failed.pop(project)
+                report.worked.append(project)
+                report.code = 1 if report.failed else 0
+        if report.code and not alone and len(projects) == 1 and with_older(projects[0], command):
+            report.code = 0
         loads = set()
         singles = _one_by_one(command) or (
             {projects[0]: list(command)} if len(projects) == 1 else {}
@@ -705,7 +759,16 @@ def run(
                 compiled = install and COMPILED in asked.get(project, ())
                 if compiled and project in singles and _is_pure(python, project.partition(":")[2]):
                     whole(project, singles[project])
+                    if project in report.partial and (
+                        fits := with_older(project, singles[project])
+                    ):
+                        report.partial.pop(project)
+                        if _is_pure(python, project.partition(":")[2]):
+                            whole(project, fits)
                 error = load(python, project.partition(":")[2])
+                if install and NOTHING in error and project in singles:  # libnvme without swig
+                    whole(project, singles[project])
+                    error = load(python, project.partition(":")[2])
                 if error and lacks(error):
                     error = load(python, project.partition(":")[2])
                 if error:
@@ -713,10 +776,7 @@ def run(
                     report.not_loading[project] = error
                 else:
                     loads.add(project)
-        for project in [*report.failed, *report.partial]:
-            if older := _older(project, asked.get(project, ()), distro, check):
-                report.advice.append(older)
-        for folder in filter(None, (links, *qmakes.values())):
+        for folder in filter(None, (links, headers, *qmakes.values())):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
@@ -726,6 +786,18 @@ def run(
                 report.not_packaged[project] = absent
     report.seconds = time.monotonic() - start
     return report
+
+
+def _development_of(
+    name: str, distro: Distro, check: Callable[[Sequence[str]], list[Check]]
+) -> str | None:
+    """For the -lzfp of a library that this release has and whose other package the index does not
+    know: the usual name of that package, if the distribution's own repository has it."""
+    stem = _stem(name)
+    if not re.fullmatch(r"[A-Za-z][\w+.-]+", stem) or not distro.library_named(stem):
+        return None
+    names = [f"{own}-{kind}" for kind in ("dev", "devel") for own in (f"lib{stem}", stem)]
+    return next((one.package for one in check(names) if one.verdict == OFFICIAL), None)
 
 
 _COMPILER = re.compile(r"\b(?:fatal )?error: (?!subprocess|command )|cannot find -l")
@@ -750,7 +822,8 @@ def _is_pure(python: str, project: str) -> bool:
 def _has_modules(wheel: Path) -> bool:
     try:
         with zipfile.ZipFile(wheel) as opened:
-            return any(name.endswith(".so") for name in opened.namelist())
+            names = [name for name in opened.namelist() if name.endswith(".so")]
+            return any(not name.partition("/")[0].endswith(".libs") for name in names)
     except (OSError, zipfile.BadZipFile):
         return False
 
@@ -759,32 +832,42 @@ def _older(
     project: str,
     asked: Iterable[str],
     distro: Distro,
+    python: str,
     check: Callable[[Sequence[str]], list[Check]],
-) -> str:
-    """A project that comes with its library has the same numbers: when the library here is of
-    another version, the release of the project that was made with it."""
+) -> tuple[str, ...]:
+    """A release of this project that fits the older libraries of this distribution. A project that
+    comes with its library has the same numbers, and what the distribution itself packages of the
+    project was built with them. The words of `OLDER`, with that release at the end."""
     name = project.partition(":")[2]
+    releases = releases_of(name)
+    if not releases:
+        return ()
+    latest = max((r for r in releases if re.fullmatch(r"[\d.]+", r)), key=_numbers, default="")
     of_that_name = {provider(w, distro) for w in asked if w.startswith(("-l", "pc:"))} - {None}
-    for one in check(sorted(filter(None, of_that_name))):
-        found = re.match(r"(?:\d+:)?(\d+\.\d+(?:\.\d+)*)", one.installed)
-        if not found:
+    kinds = ["python3", "python", "py3"]
+    if version := _version_of(python) if python else "":
+        kinds.insert(0, f"python{version}")
+    own = [f"{kind}-{name.lower()}" for kind in kinds]
+    for one in [*check(sorted(filter(None, of_that_name))), *check(own)]:
+        packaged = one.package in own
+        if one.verdict != OFFICIAL or not (packaged or one.installed):
             continue
-        releases = releases_of(name)
-        version = found[1]
-        same = [r for r in releases if r == version]
-        if same and releases and _numbers(max(releases, key=_numbers)) > _numbers(version):
-            return OLDER.format(name, one.package, version, distro.id, same[0])
-    return ""
+        found = re.match(r"(?:\d+:)?(\d+(?:\.\d+)+)", one.version if packaged else one.installed)
+        if found and found[1] in releases and _numbers(found[1]) < _numbers(latest):
+            what = f"{one.package} {found[1]}"
+            return name, latest, distro.id, what, found[1]
+    return ()
 
 
 def _numbers(version: str) -> list[int]:
     return [int(number) for number in re.findall(r"\d+", version)]
 
 
-def _searching(libraries: str, programs: str) -> list[str]:
+def _searching(libraries: str, programs: str, headers: str = "") -> list[str]:
     """What makes a build look in these folders first, and then where it looked before."""
     paths = []
-    for name, folder in (("LIBRARY_PATH", libraries), ("PATH", programs)):
+    given = {"LIBRARY_PATH": libraries, "PATH": programs, "CPATH": headers}
+    for name, folder in given.items():
         if folder:
             before = os.environ.get(name)
             paths.append(f"{name}={folder}{':' + before if before else ''}")
@@ -832,7 +915,7 @@ def _under_another_name(name: str) -> str:
 # Everything the project installed that Python can import: its packages, then its native modules
 _IMPORTS = """
 import importlib, importlib.metadata, sys
-names = {}
+names, plain = {}, {}
 files = importlib.metadata.files(sys.argv[1]) or []
 # A module of one file is no package: what is in a folder of its name is not under it, as the
 # libzim/libzim.so that libzim.abi3.so links with
@@ -844,7 +927,17 @@ for file in files:
     names[parts[0]] = 0
     if file.suffix == ".so" and not (len(parts) > 1 and parts[0] in single):
         names[".".join(parts)] = 1
+        plain[".".join(parts)] = file
 loaded, missing = 0, ""
+for name, file in plain.items():
+    # Only a library to load in another way: capstone's, and to import scalene's kills Python
+    try:
+        with open(file.locate(), "rb") as opened:
+            code = opened.read()
+    except (AttributeError, OSError):
+        continue
+    if code[:4] == b"\x7fELF" and b"PyInit_" + name.rpartition(".")[2].encode() not in code:
+        del names[name]
 for name in sorted(names, key=names.get)[:30]:
     if name.split(".")[0] not in ("test", "tests", "setup"):
         try:
@@ -866,7 +959,10 @@ for name in sorted(names, key=names.get)[:30]:
             sys.exit(text)
 if missing and not loaded:
     sys.exit(missing)
+if not names and any(".so" in file.name for file in files):
+    sys.exit("nothing that Python can import was installed, only libraries")
 """
+NOTHING = "nothing that Python can import"  # as said above
 MAX_LOAD = 120  # seconds
 
 

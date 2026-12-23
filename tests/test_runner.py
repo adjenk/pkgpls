@@ -803,13 +803,87 @@ def test_a_module_that_was_left_out_in_silence_is_built_once_its_library_is_here
     assert "--force-reinstall" in calls[-1] and calls[-1][-1].endswith("ovs.whl")
 
 
-def test_a_library_of_another_version_is_told_with_the_release_that_fits(monkeypatch):
+def test_a_library_of_another_version_gets_the_release_that_fits(monkeypatch):
     lacks = "fatal error: openvswitch/json.h: No such file or directory\n"
     old = "ovs/_json.c:90:9: error: implicit declaration of function 'json_array_size'\n"
-    report, calls = _ovs(monkeypatch, lambda there: old if there else lacks)
-    assert "json_array_size" in report.partial["pypi:ovs"]
-    assert "ask for ovs==3.5.4" in " ".join(report.advice)
-    assert not any("--force-reinstall" in call for call in calls)
+    calls = []
+
+    def says(there):
+        if not there:
+            return lacks
+        return "" if any("ovs==3.5.4" in call for call in calls) else old
+
+    monkeypatch.setattr(runner, "_say", lambda progress, text: calls.append(text))
+    report, _ = _ovs(monkeypatch, says)
+    assert report.code == 0 and not report.partial
+    assert "ovs==3.5.4 was installed, and not 4.0.1" in " ".join(report.advice)
+
+
+def _pikepdf(monkeypatch, word, install=True, offers="9.4.2-bp160.1.14"):
+    """pikepdf, whose last release needs a newer qpdf than this distribution has."""
+    monkeypatch.setattr(runner, "releases_of", lambda name: ["9.4.2", "10.19.0", "11.0b1"])
+    monkeypatch.setattr(runner, "_version_of", lambda python: "313")
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "zypper" in argv or "pikepdf==9.4.2" in argv:
+            return 0
+        log.write(b"src/core/acroform.cpp:149:26: error: no member named 'validate'\n")
+        log.flush()
+        return 1
+
+    def check(names):
+        return [
+            Check(n, OFFICIAL, offers if n == "python313-pikepdf" else "1")
+            if n == "python313-pikepdf" or not n.endswith("-pikepdf")
+            else Check(n, NOT_FOUND)
+            for n in names
+        ]
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", ":all:", word],
+        find_distro("opensuse:16.0"),
+        install=install,
+        execute=execute,
+        check=check,
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    return report, calls
+
+
+def test_the_release_that_the_distribution_packages_is_tried_when_the_last_fails(monkeypatch):
+    report, calls = _pikepdf(monkeypatch, "pikepdf")
+    assert report.code == 0 and "pikepdf==9.4.2" in calls[-1]
+    assert "opensuse:16.0 has python313-pikepdf 9.4.2" in " ".join(report.advice)
+
+
+@pytest.mark.parametrize(
+    ("word", "install"), [("pikepdf>=10", True), ("pikepdf==10.19.0", True), ("pikepdf", False)]
+)
+def test_another_release_is_only_told_if_the_command_chose_one(monkeypatch, word, install):
+    report, calls = _pikepdf(monkeypatch, word, install)
+    assert report.code and not any("pikepdf==9.4.2" in call for call in calls)
+    assert "ask for pikepdf==9.4.2" in " ".join(report.advice)
+
+
+def test_a_release_that_pypi_does_not_have_is_not_asked_for(monkeypatch):
+    report, _ = _pikepdf(monkeypatch, "pikepdf", offers="9.4.3-1")
+    assert report.code and "9.4.3" not in " ".join(report.advice)
+
+
+def test_the_development_package_that_the_index_does_not_know_is_asked_to_the_repository():
+    leap = find_distro("opensuse:16.0")
+
+    def check(names):
+        return [Check(n, OFFICIAL if n == "zfp-devel" else NOT_FOUND) for n in names]
+
+    assert runner._development_of("-lzfp", leap, check) == "zfp-devel"
+    assert runner._development_of("zfp.h", leap, check) == "zfp-devel"
+    # No library of that name in this release: nothing is guessed
+    anything = lambda names: [Check(n, OFFICIAL) for n in names]  # noqa: E731
+    assert runner._development_of("-lnosuchlibrary", leap, anything) is None
 
 
 def test_a_library_kept_aside_is_told_with_the_folder_that_makes_it_load(monkeypatch, tmp_path):
@@ -840,11 +914,13 @@ def test_a_library_kept_aside_is_told_with_the_folder_that_makes_it_load(monkeyp
 def test_whether_a_wheel_has_modules(tmp_path):
     import zipfile
 
-    for name, file in (("with", "a/_b.so"), ("without", "a/b.py")):
+    files = {"with": "a/_b.so", "without": "a/b.py", "beside": ".a.mesonpy.libs/liba.so"}
+    for name, file in files.items():
         with zipfile.ZipFile(tmp_path / name, "w") as wheel:
             wheel.writestr(file, "")
     assert runner._has_modules(tmp_path / "with")
     assert not runner._has_modules(tmp_path / "without")
+    assert not runner._has_modules(tmp_path / "beside")
     assert not runner._has_modules(tmp_path / "absent")
 
 
@@ -862,3 +938,82 @@ def test_the_threads_of_fftw_come_with_it_where_they_are_apart():
     # mpi4py names every MPI that it tried
     tried = ["libmpi.so", "libmpi.so.12", "libmpi.so.40"]
     assert len([n for n in one_of_each(tried, leap) if provider(n, leap)]) == 1
+
+
+def test_a_library_that_python_does_not_import_is_not_imported(tmp_path):
+    info = tmp_path / "thing-1.dist-info"
+    (tmp_path / "thing").mkdir()
+    info.mkdir()
+    (tmp_path / "thing" / "__init__.py").touch()
+    # It would fail, and scalene's kills the Python that imports it
+    (tmp_path / "thing" / "libthing.so").write_bytes(b"\x7fELF, and no extension")
+    (info / "METADATA").write_text("Name: thing\nVersion: 1\n")
+    (info / "RECORD").write_text("thing/__init__.py,,\nthing/libthing.so,,\n")
+    code = f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n{runner._IMPORTS}"
+
+    def imports():
+        return subprocess.run([sys.executable, "-c", code, "thing"], capture_output=True, text=True)
+
+    assert imports().returncode == 0
+    (tmp_path / ".thing.libs").mkdir()
+    (tmp_path / ".thing.libs" / "libthing.so.1").touch()
+    (info / "RECORD").write_text(".thing.libs/libthing.so.1,,\n")
+    assert "nothing that Python can import" in imports().stderr
+
+
+def test_a_build_that_left_python_out_gets_the_program_it_looked_for(monkeypatch):
+    monkeypatch.setattr(runner, "_has_modules", lambda wheel: True)
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "wheel" in argv and "-v" in argv:
+            if any("swig" in call for call in calls):
+                Path(argv[argv.index("--wheel-dir") + 1], "libnvme.whl").touch()
+            else:
+                log.write(b"  Program swig found: NO\n")
+                log.flush()
+        return 0
+
+    def load(python, project):
+        return "" if "--force-reinstall" in calls[-1] else f"{runner.NOTHING} was installed"
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "libnvme", "libnvme"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=load,
+        read=lambda command: {},
+    )
+    assert "swig" in report.installed
+    assert not report.not_loading and not report.partial
+
+
+def test_a_build_that_does_not_find_its_numpy_is_given_the_headers():
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "--target" in argv:
+            Path(argv[argv.index("--target") + 1], "numpy/_core/include").mkdir(parents=True)
+        elif "bdsf" in argv and not any(word.startswith("CPATH=") for word in argv):
+            log.write(
+                b"f2py.h:16:10: fatal error: numpy/arrayobject.h: No such file or directory\n"
+            )
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "bdsf", "bdsf"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        read=lambda command: {},
+    )
+    assert report.code == 0
+    given = next(word for word in calls[-1] if word.startswith("CPATH="))
+    assert "/numpy/_core/include" in given and not Path(given[6:].partition(":")[0]).exists()
