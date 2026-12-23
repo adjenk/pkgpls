@@ -31,6 +31,7 @@ MAX_ROUNDS = 8
 MAX_READ = 4 * 1024 * 1024  # the end of a log, where the error is
 TAIL = 25  # lines shown of a command that still fails
 TAIL_OF_EACH = 6
+MAX_REFUSED = 3
 # What pip writes around the error of a build, and Python around the line that raised it
 _FRAME = re.compile(
     r'^[ \t]*File "[^"\n]*(?:/pip/|pip-build-env)[^\n]*\n(?:(?![ \t]*File ")[ \t]+[^\n]*\n)?', re.M
@@ -64,6 +65,7 @@ class Report:
     seconds: float = 0
     installed: list[str] = field(default_factory=list)
     refused: list[Check] = field(default_factory=list)  # not the distribution's own, or not found
+    conflicts: list[str] = field(default_factory=list)  # the package manager did not take them
     wanted: list[str] = field(default_factory=list)  # official, and --install was not given
     unknown: list[str] = field(default_factory=list)  # missing, and in no package known here
     advice: list[str] = field(default_factory=list)
@@ -147,12 +149,25 @@ def run(
                 return False
             _say(progress, f"installing {' '.join(good)}")
             repositories = {package.partition("@")[0]: package for package in new}
-            line = distro.install_command([repositories[n] for n in good], unattended=True)
-            if _install(line, execute, log):
-                report.stopped = f"the package manager failed: {line}"
-                return False
+
+            def fails(names: Sequence[str]) -> bool:
+                line = distro.install_command([repositories[n] for n in names], unattended=True)
+                return bool(_install(line, execute, log))
+
+            if fails(good):
+                # One that conflicts with what is here must not keep the others out
+                entered: list[str] = []
+                for tries, name in enumerate(good if len(good) > 1 else []):
+                    if tries == MAX_REFUSED and not entered:
+                        break  # no network, no permission: it is not about a package
+                    if not fails([name]):
+                        entered.append(name)
+                report.conflicts += [name for name in good if name not in entered]
+                good = entered
+            if not good:
+                report.stopped = "the package manager failed and installed nothing, see the log"
             report.installed += good
-            return True
+            return bool(good)
 
         projects = projects_of(command)
         found = needs_of(projects, distro)

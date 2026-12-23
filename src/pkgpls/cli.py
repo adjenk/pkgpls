@@ -268,7 +268,7 @@ def _print_unknown(distro: Distro, unknown: Sequence[str]) -> None:
     """On stderr, so that the packages on stdout can go straight to the package manager."""
     if unknown:
         names = " ".join(_safe(name) for name in unknown)
-        print(f"pkgpls: not packaged by {distro.id}: {names}", file=sys.stderr)
+        print(f"pkgpls: no package known in {distro.id}: {names}", file=sys.stderr)
     for name in unknown:
         if note := _absent(name, distro, listing=True):
             print(f"pkgpls: {_safe(name)}: {note}", file=sys.stderr)
@@ -766,9 +766,11 @@ def _run_command(args: argparse.Namespace) -> int:
     for project, names in report.not_packaged.items():
         where = (f"{n} (packaged in {', '.join(elsewhere(n, distro) or [RECIPES])})" for n in names)
         print(
-            f"{_safe(project)} is built with {', '.join(where)}, and {distro.id} has no package of"
-            " it: installing cannot fix this here"
+            f"{_safe(project)} is built with {', '.join(where)}. pkgpls knows of no such package in"
+            f" {distro.id}"
         )
+    if report.conflicts:
+        print(f"the package manager did not install: {_safe(' '.join(report.conflicts))}")
     for check in report.refused:
         print(f"not installed, {check.verdict}: {_safe(check.package)} {_safe(check.detail)}")
     if report.code and report.unknown:

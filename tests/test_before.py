@@ -124,7 +124,7 @@ def test_the_name_here_of_a_package_from_another_distribution():
 
 def test_where_a_package_exists_when_it_does_not_here():
     [line] = before.right_names(["libopenslide-dev"], LEAP, "apt", index("bash"))
-    assert "no package of opensuse:16.0 has what it has" in line and "debian:13" in line
+    assert "no package known in opensuse:16.0 with what it has" in line and "debian:13" in line
 
 
 def test_names_that_look_like_it_are_offered_only_if_they_exist():

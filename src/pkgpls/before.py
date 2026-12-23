@@ -142,7 +142,7 @@ def right_names(names: Sequence[str], distro: Distro, manager: str, run: Run = _
             lines.append(f"- {name}: here it is {package}")
         elif others := elsewhere(name, distro):
             lines.append(
-                f"- {name}: no package of {distro.id} has what it has. Packaged in"
+                f"- {name}: no package known in {distro.id} with what it has. Packaged in"
                 f" {', '.join(others)}"
             )
         elif close:

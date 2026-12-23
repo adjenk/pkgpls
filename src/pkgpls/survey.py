@@ -12,6 +12,7 @@ from pathlib import Path
 from . import distro as distro_module
 from .distro import (
     HEADERS,
+    PACKAGE,
     PACKAGES,
     Distro,
     Table,
@@ -655,6 +656,9 @@ DRIVER_ADVICE = (
     " brings the host's."
 )
 PYPI = Path(__file__).parent / "pypi.txt.gz"
+# libpari-dev<tab>fedora:45=pari-devel arch=pari, by tools/build_names.py
+NAMES = Path(__file__).parent / "names.txt.gz"
+NAMED = re.compile(rf"[\w:.]+={PACKAGE.pattern}(?: [\w:.]+={PACKAGE.pattern})*")
 
 _LIBRARY_ERRORS = (f"({_LIBRARY})", f"Error loading shared library ({_DOTTED})")
 
@@ -1331,7 +1335,13 @@ def _same_files(package: str, distro: Distro) -> str | None:
     files = _files_of(package, distro.name)
     # Most of a package says more than a file that moved elsewhere
     found = Counter(there for file in files if (there := distro.packages.get(file)))
-    return found.most_common(1)[0][0] if found else None
+    return found.most_common(1)[0][0] if found else _proven_same(package, distro)
+
+
+def _proven_same(package: str, distro: Distro) -> str | None:
+    """For Debian's packages with nothing in the maps: found by all their headers, when built."""
+    pairs = (pair.split("=") for pair in (_names().get(package) or "").split())
+    return dict(pairs).get(distro.id)
 
 
 def instead(library: str, distro: Distro) -> Instead | None:
@@ -1368,6 +1378,11 @@ def _module_of(name: str) -> str | None:
     parts = name.split("/")
     entries = [name, *("/".join(parts[:end]) + "/" for end in range(len(parts) - 1, 0, -1))]
     return next((table[entry] for entry in entries if entry in table), None)
+
+
+@lru_cache(maxsize=1)
+def _names() -> Table:
+    return read_table(NAMES, NAMED)[0] if NAMES.exists() else Table(b"\n")
 
 
 @lru_cache(maxsize=1)

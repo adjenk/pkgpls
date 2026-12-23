@@ -33,6 +33,8 @@ _ALSO = {
     "pypi:pygobject": "libcairo2-dev libffi-dev libgirepository-2.0-dev",
     "pypi:dbus-python": "libdbus-1-dev libgio-2.0-dev",
     "pypi:pygraphviz": "graphviz libgraphviz-dev pkgconf",
+    # It loads only beside an lxml compiled with the same libxml2, and lxml needs libxslt
+    "pypi:html5-parser": "libxml2-dev libxslt1-dev pkgconf",
     # It downloads its own protobuf, and does not link with Debian's static one
     "pypi:onnx": "git",
     # It links with -lltdl, which only Debian's libxmlsec1-dev brings, and loads only beside an lxml

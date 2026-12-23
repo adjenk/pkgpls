@@ -151,7 +151,11 @@ BESIDE = {
     "pypi:xmlsec": (
         "xmlsec loads only beside an lxml compiled with the same libxml2, not lxml's wheel:"
         " pip install --no-binary lxml --no-binary xmlsec lxml xmlsec"
-    )
+    ),
+    "pypi:html5-parser": (
+        "html5-parser loads only beside an lxml compiled with the same libxml2, not lxml's wheel:"
+        " pip install --no-binary lxml --no-binary html5-parser lxml html5-parser"
+    ),
 }
 
 

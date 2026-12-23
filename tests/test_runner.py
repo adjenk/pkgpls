@@ -306,3 +306,33 @@ def test_less_of_the_output_is_shown_when_the_cause_is_known(tmp_path):
     log.write_text("line\n" * 100)
     assert len(runner.tail(runner.Report(1, log))) == runner.TAIL
     assert len(runner.tail(runner.Report(1, log, advice=["known"]))) == runner.TAIL_OF_EACH
+
+
+class Conflict(Machine):
+    """A package manager that does not take some packages, alone or among others."""
+
+    refuses: tuple[str, ...] = ()
+
+    def execute(self, argv, log):
+        self.calls.append(list(argv))
+        if "apt-get" in argv:
+            return 100 if any(name in argv for name in self.refuses) else 0
+        return 0
+
+
+def test_one_package_in_conflict_does_not_keep_the_others_out():
+    command = ["pip", "install", "--no-binary", ":all:", "lxml", "pygit2", "rasterio"]
+    names = Machine({}).run(command).installed
+    machine = Conflict({})
+    machine.refuses = (names[0],)
+    report = machine.run(command)
+    assert report.conflicts == [names[0]] and report.installed == names[1:]
+    assert not report.stopped
+
+
+def test_a_package_manager_that_takes_nothing_is_not_asked_for_each():
+    machine = Conflict({})
+    machine.refuses = ("install",)
+    report = machine.run(["pip", "install", "--no-binary", ":all:", "lxml", "pygit2", "rasterio"])
+    assert report.stopped and not report.installed
+    assert sum("apt-get" in call for call in machine.calls) <= 1 + runner.MAX_REFUSED + 1

@@ -32,6 +32,18 @@ On Arch the install command has `--needed`, so that it does not install again wh
 Of a command that still fails, `pkgpls run` shows the first error and the last lines, without the
 ones that pip writes around them.
 
+Development packages that the maps do not have, such as `libpari-dev` or `liblapack-dev`, now have
+their name in every release that publishes the files of its packages. pkgpls had said that some of
+them were not packaged, and they were. Two packages count as the same only if they share files, not
+for a similar name (`tools/build_names.py`). Of the 1323 projects that `pkgpls needs` knows, the
+share with every package named went from 71% to 80%, over 22 releases. Where no package is known,
+pkgpls says that, and no longer that there is none.
+
+When the package manager refuses a group of packages, `pkgpls run` tries each alone, so that one in
+conflict with what is installed does not keep the others out.
+
+`pkgpls needs html5-parser` tells that it loads only beside an lxml compiled with the same libxml2.
+
 Code written for OpenSSL 3 that does not compile with OpenSSL 4 is recognized, with the cure on
 Fedora 45: `openssl3-devel`.
 
