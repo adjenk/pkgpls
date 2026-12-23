@@ -507,3 +507,41 @@ def test_what_a_source_cannot_be_built_without_is_there_before_the_first_try():
     assert {"autoconf", "automake", "libtool"} <= set(report.installed)
     assert {"libboost-dev", "libboost-python-dev"} <= set(report.installed)
     assert report.rounds == 1
+
+
+class Undeclared(Machine):
+    """A project whose setup.py imports numpy, and whose pyproject.toml does not say so."""
+
+    wheel = False
+
+    def execute(self, argv, log):
+        self.calls.append(list(argv))
+        if "wheel" in argv and argv[0] == "env":
+            self.wheel = True
+        if "apt-get" in argv or "--target" in argv or self.wheel:
+            return 0
+        log.write(b"ModuleNotFoundError: No module named 'numpy'\n")
+        log.flush()
+        return 1
+
+
+def test_a_build_gets_the_python_project_that_it_forgot_to_declare():
+    machine = Undeclared({})
+    command = ["/v/bin/pip", "install", "--no-binary", "iow", "iow==1.0.8"]
+    assert machine.run(command).code == 0
+    built = next(call for call in machine.calls if call[0] == "env")
+    assert "--no-build-isolation" in built and built[-1] == "iow==1.0.8"
+    assert machine.calls[-1] == command  # and the user's own command is what installs it
+
+
+@pytest.mark.parametrize("extra, install", [([], False), (["--no-cache-dir"], True)])
+def test_nothing_is_built_apart_when_that_would_not_help(extra, install):
+    machine = Undeclared({})
+    report = machine.run(["pip", "install", *extra, "--no-binary", "iow", "iow"], install)
+    assert report.code == 1 and not any(call[0] == "env" for call in machine.calls)
+
+
+def test_a_name_in_an_error_does_not_choose_what_comes_from_pypi():
+    machine = Machine({"never": "ModuleNotFoundError: No module named 'numpyy_evil'"})
+    machine.run(["pip", "install", "--no-binary", "iow", "iow"])
+    assert not any("--target" in call for call in machine.calls)

@@ -74,6 +74,11 @@ BOOST_PYTHON = (
     " LIBRARY_PATH=~/lib before it."
 )
 
+# What an old setup.py imports, and its project does not declare. A fixed list: a name read in an
+# error must not choose what is taken from PyPI. setuptools 81 took pkg_resources out
+_UNDECLARED = re.compile(r"No module named '(numpy|Cython|pkg_resources)(?:\.[.\w]+)?'")
+_TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
+
 # What a build of a Python project needs whatever it is
 _TOOLCHAIN = ("bin:gcc", "bin:g++", "bin:make", "bin:pkg-config", "Python.h")
 
@@ -304,12 +309,29 @@ def run(
                         return True
             return False
 
+        def built_with(name: str, command: Sequence[str], left: Iterable[_Forecast]) -> bool:
+            """Whether the project was built with what it forgot to declare. That is in a folder of
+            its own, and pip keeps the wheel: the user's command then only has to install it."""
+            at = _projects_at(command)
+            if not install or len(at) != 1 or at[0][1] < 0 or "--no-cache-dir" in command:
+                return False
+            pip, project = command[: command.index("install")], command[at[0][1]]
+            _say(progress, f"{project} does not declare that its build needs {name}")
+            with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
+                tools = [_TO_BUILD[name], "wheel", "numpy", "Cython"]
+                if execute([*pip, "install", "--quiet", "--target", folder, *tools], log):
+                    return False
+                wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
+                wheel += ["--no-binary", ":all:", project]
+                return attempt(["env", f"PYTHONPATH={folder}", *wheel], left) == 0
+
         def attempt(
             command: Sequence[str], left: Iterable[_Forecast], together: bool = False
         ) -> int:
             nonlocal begins
             hints = {word: p for one in left for word, p in one.later.items()}
             programs = {name: p for one in left for name, p in one.programs.items()}
+            helped = False
             # Once even if the install failed: part of it, or what was here, may be enough
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
@@ -321,7 +343,7 @@ def run(
                     break
                 text = _read(report.log, begins)
                 # Only the end: a build says what it looks for long before it fails
-                end = "\n".join(telling(text, TAIL)).lower()
+                end = end_of(text).lower()
                 if together and len(set(_FAILED.findall(text))) > 1:
                     # Each on its own from here: together, all of them are built again for one
                     lacks(text)
@@ -330,6 +352,10 @@ def run(
                     continue
                 if linked(text):
                     continue
+                if not helped and (undeclared := _UNDECLARED.search(end_of(text))):
+                    helped = True
+                    if built_with(undeclared[1], command, left):
+                        continue
                 # The failure names nothing that a package has: what its build runs and is not here
                 if not get(p for name, p in programs.items() if not shutil.which(name)):
                     break
@@ -513,6 +539,10 @@ def _read(log: Path, start: int) -> str:
 def tail(report: Report) -> list[str]:
     """Less of it when the cause is known."""
     return telling(_read(report.log, 0), TAIL_OF_EACH if report.advice else TAIL)
+
+
+def end_of(text: str) -> str:
+    return "\n".join(telling(text, TAIL))
 
 
 def telling(text: str, most: int) -> list[str]:
