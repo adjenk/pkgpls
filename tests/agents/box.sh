@@ -21,13 +21,19 @@ elif [ "${TASK:-new}" = rare ]; then
     projects="openslide-python sdbus pystemd glcontext pyhdf pybigwig"
     modules="openslide sdbus pystemd.systemd1 glcontext.x11 pyhdf.SD pyBigWig"
 elif [ "${TASK:-new}" = rare2 ]; then
-    # The same draw with seed 20261225, after what TASK=rare taught. Fixed before the first round:
-    # Claude Haiku 5.5, openSUSE Leap 16.0, two rounds on each side. The goal is that each round
-    # with pkgpls costs less than each one without, with at most half the model replies and half
-    # the tokens read on average, and no project less.
+    # The same draw with seed 20261225, after what TASK=rare taught. Claude Haiku 5.5, openSUSE
+    # Leap 16.0. The goal, fixed before the first round: each round with pkgpls costs less than
+    # each one without, with at most half the model replies and half the tokens read on average,
+    # and no project less. Missed at the second round, with 1722 s against 454: the recipe of a
+    # program that shares the name mrpt brought 393 packages.
     projects="spglib mrpt rdiff-backup pyeclib python-libdiscid primecountpy"
     modules="spglib._spglib mrptlib rdiff_backup._librsync pyeclib_c libdiscid
         primecountpy.primecount"
+elif [ "${TASK:-new}" = rare3 ]; then
+    # The next six of that draw, never built here, after pkgpls learned to read the source first.
+    # The same goal, model and system, two rounds on each side, fixed before the first one.
+    projects="cyvcf2 pynauty py3exiv2 ueberzug pymad blosc"
+    modules="cyvcf2 pynauty libexiv2python ueberzug.X mad blosc.blosc_extension"
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
