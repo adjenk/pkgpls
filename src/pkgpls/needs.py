@@ -135,6 +135,17 @@ def _package(need: str, distro: Distro) -> str | None:
     return found or (name if distro.id == RECIPES else None)
 
 
+def needs_in_words(project: str) -> list[str]:
+    """What survey.provider takes for a project that needs one library, and nothing for others."""
+    kind, _, name = project.partition(":")
+    needs = _table().get(_written(kind, name), "").split()
+    libraries = [need for need in needs if need != "pkgconf"]
+    if len(libraries) != 1:
+        return []
+    own, _, header = libraries[0].partition("=")
+    return [header or f"package:{own}"]
+
+
 @lru_cache(maxsize=1)
 def _table() -> Table:
     return read_table(NEEDS, _NEEDS)[0]

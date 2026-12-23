@@ -43,7 +43,7 @@ files ─ scan ─ elf / opened ─────────────┘      
 | `cairo.pc` | a pkg-config module, stored as `pc:cairo` | `data/<release>` |
 | `openssl/ssl.h`, `-lz`, `cmake:zlib`, `gsl-config` | what a compiler or CMake looks for | `headers.txt.gz` → `pc:` |
 | `bin:protoc` | a program | `data/programs/` |
-| `perl:`, `python:`, `php:`, `typelib:`, `tex:`, `gst:`, `fortran:`, `schema:`, `erlang:`, `pgext:` | what a language or framework loads by name | `data/modules/` |
+| `perl:`, `python:`, `php:`, `typelib:`, `tex:`, `gst:`, `fortran:`, `schema:`, `erlang:`, `pgext:`, `qml:`, `qml5:`, `dbus:`, `cmakepkg:` | what a language or framework loads by name | `data/modules/` |
 | `package:libssl-dev` | another release's name for a package | whatever that package has there |
 
 **Why pkg-config sits in the middle.** Headers have no package name that holds across

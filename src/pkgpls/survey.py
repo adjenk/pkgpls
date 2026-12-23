@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -148,8 +148,40 @@ def _php_function(name: str) -> str:
     return next((f"php:{extension}" for extension in found), "")
 
 
+# "file not found" and "page not found" are not about the programs of that name
+_NOT_PROGRAMS = (
+    "file|command|page|user|key|test|host|image|module|package|resource|task|time|id|which|date"
+    "|group|link|join|device|error|name|path|service|session|node|project|program|library"
+)
+
+
+_LIB_PROGRAMS = ("libtool", "libtoolize", "libreoffice", "libinput")
+
+
+def _program_or_library(name: str) -> str:
+    """FFmpeg's configure says "ERROR: libsoxr not found", other scripts "cmake not found"."""
+    if name.isupper():
+        name = name.lower()
+    library = name.startswith("lib") and name not in _LIB_PROGRAMS
+    return f"-l{name[3:]}" if library else f"bin:{name}"
+
+
+def _boost_part(name: str) -> str:
+    return f"cmake:boost_{name.partition(' ')[2]}"
+
+
+def _libraries_or_packages(names: str) -> str:
+    listed = names.split(", ")
+    return " ".join(name if _is_library(name) else f"package:{name}" for name in listed)
+
+
+def _qml_module(name: str) -> str:
+    """Qt 5 and Qt 6 say it in the same words, and each needs its own package."""
+    return f"qml:{name} qml5:{name}"
+
+
 def _tools(names: str) -> str:
-    return " ".join(f"bin:{name}" for name in names.split())
+    return " ".join(f"bin:{name}" for name in names.replace(",", " ").split())
 
 
 def _pc_list(names: str) -> str:
@@ -171,6 +203,13 @@ _FFMPEG = (
     "libavdevice",
     "libswscale",
     "libswresample",
+)
+
+# A kernel of the distribution, whose headers the usual package brings: 6.12.48+deb13-amd64,
+# 6.8.0-90-generic. Not a cloud's, a board's or one built by hand
+_USUAL_KERNEL = (
+    r"(?![\w.+-]{0,60}(?:cloud|rt-))\d[\w.+-]{0,60}?"
+    r"(?:-generic|-amd64|-arm64|-default|-lts|\.fc\d\d\.\w{1,10}|\.el\d\w{0,6}\.\w{1,10}|-arch\d-\d)"
 )
 
 _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
@@ -223,7 +262,17 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"pkg-config knows about ({_MODULE})\.\.\. no", "{}.pc"),  # R and autoconf scripts
         # A program, not a library: protoc, h5cc, dot
         (rf"\b(?:ba|da|z)?sh: (?:\w+ )?(?:\d+: )?({_PROGRAM}): (?:command )?not found", "bin:{}"),
-        (rf"Failed to run ({_PROGRAM})\b", "bin:{}"),
+        (
+            r"Failed to run (?!(?:tasks?|the|a|all|commands?|scripts?|tests?|build|hook)\b)"
+            rf"({_PROGRAM})\b",
+            "bin:{}",
+        ),
+        (rf": line \d+: (?!-|AX_)({_PROGRAM}): command not found", "bin:{}"),
+        (
+            rf"(?m)^(?:/bin/sh|[./][\w./+-]{{0,300}}): \d+: ({_PROGRAM}): not found",
+            "bin:{}",
+        ),  # dash
+        (r": line \d+: (AX_)\w+: command not found", "autoconf-archive"),  # not expanded
         (rf"\bzsh: command not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),
         (rf"\bfish: Unknown command: ({_PROGRAM})(?![\w./+-])", "bin:{}"),
         (
@@ -285,7 +334,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         ),
         # Ubuntu's command-not-found, in any language: the program, then how to install it
         (rf"'({_PROGRAM})'[^\n]{{1,120}}:\n{{1,2}}sudo (?:apt|snap) {{1,2}}install ", "bin:{}"),
-        (rf'exec: "({_PROGRAM})": executable file not found in \$PATH', "bin:{}"),  # Go
+        (rf'exec: \\?"({_PROGRAM})\\?": executable file not found in \$PATH', "bin:{}"),  # Go
         (rf"Could not find `?({_PROGRAM})`? executable", "bin:{}"),
         (
             rf"FileNotFoundError: \[Errno 2\] No such file or directory: "
@@ -294,7 +343,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         ),
         # setup.py scripts: lxml, Pillow, xmlsec, mysqlclient
         (
-            r"lib([\w+-]+)(?= (?:and lib[\w+-]+ )?development packages? (?:is|are) installed)",
+            r"(?<![\w+-])lib([\w+-]+)"
+            r"(?= (?:and lib[\w+-]+ )?development packages? (?:is|are) installed)",
             "-l{}",
         ),
         (r"RequiredDependencyException: (\w+)", _pillow_dependency),
@@ -342,10 +392,11 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"target not found: ({_PACKAGE})", "package:{}"),  # pacman
         (rf"Package '({_PACKAGE})' not found in repository pool", "package:{}"),  # xbps
         # What languages and frameworks load by name, see modules.py
+        (r"Unable to load dynamic library '(\w+)(?:\.so)?' \(tried", "php:{}"),
         (rf"Can't locate ({_PATH})\.pm in @INC", _perl_module),
         (rf"No module named {_QUOTE}(\w+){_QUOTE}", _python_part),
         (r"because (ensurepip) is not\s+available", _python_part),  # Debian's python3 -m venv
-        (r"requires (?:PHP extension )?ext-(\w+) [^\n]{1,60}?\bis missing", "php:{}"),  # Composer
+        (r"requires? (?:PHP extension )?ext-(\w+) [^\n]{1,60}?\bis missing", "php:{}"),  # Composer
         (r"Call to undefined function \\?(\w+)\(\)", _php_function),
         (  # PyGObject and GJS
             r"(?:Namespace|namespace) '?(\w+)'?(?: not available for|,) version '?([\d.]+?)'?"
@@ -367,6 +418,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             "pgext:{}{}",
         ),
         # Tools that say it in their own words
+        (r"gyp ERR! find Python (Python) is not set from command line", "bin:python3"),
         (r"gyp ERR! find (Python) Could not find any Python", "bin:python3"),
         (r"no '(java)' command could be found", "bin:java"),  # Gradle, Maven
         (r"(Fontconfig) head is null", "libfontconfig.so.1"),  # OpenJDK's AWT without a screen
@@ -384,7 +436,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"required tools \(as specified by HOSTTOOLS\)[^\n]{1,120}:\n +([\w +.-]+)", _tools),
         (r"please install (libelf)-dev, libelf-devel", "libelf.pc"),  # Linux's Makefile
         (
-            r"The following required packages were not found:\n\n((?: - [\w.+-]+\n?){1,20})",
+            r"The following required packages were not found:\n\n?((?: *- [\w.+-]+\n?){1,20})",
             _pc_list,
         ),
         (r"No time zone (found) with key", "tzdata"),
@@ -416,6 +468,81 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         ),
         (rf"FailedToExecuteCommand [`'\"]+({_PROGRAM})", "bin:{}"),  # ImageMagick's delegates
         (r"error: (xauth) command not found", "bin:xauth"),  # xvfb-run
+        # From bug reports: what installers, build scripts and test suites say
+        (rf"Checking availability of ({_PROGRAM})\.\.\. Missing", "bin:{}"),
+        (rf"(?m)^\W{{0,4}}({_PROGRAM}): MISSING$", "bin:{}"),
+        (
+            rf"Missing (?:build )?tools?: ({_PROGRAM}(?:,? {_PROGRAM}){{0,12}})"
+            r"(?=\.(?:\s|$)|\n|$)",
+            _tools,
+        ),
+        # For any other name it can be a Python or npm package
+        (
+            r"Missing dependency: (cmake|make|gcc|g\+\+|git|curl|wget|ninja|pkg-config|unzip|jq)"
+            r"(?![\w./+-])",
+            "bin:{}",
+        ),
+        (rf"tool is missing: ({_PROGRAM})(?![\w./+-])", "bin:{}"),
+        (rf"ERROR: ({_PROGRAM}) is required to ", "bin:{}"),
+        (
+            rf"(?m)(?:ERROR: |^)(?!(?:{_NOT_PROGRAMS})\b)({_PROGRAM}) not found\.?$",
+            _program_or_library,
+        ),
+        (rf"(?<![\w./+-])({_PROGRAM}) is not installed(?:\)| or not found in )", "bin:{}"),
+        (rf"tar \(child\): ({_PROGRAM}): Cannot exec: No such file", "bin:{}"),
+        (rf"execvp\(({_PROGRAM}), \.\.\.\)\": No such file", "bin:{}"),  # Bazel
+        (rf"spawnSync ({_PROGRAM}) ENOENT", "bin:{}"),
+        (
+            rf"trying to start process '({_PROGRAM})'[^\n]{{0,300}}\n? ?No such file",
+            "bin:{}",
+        ),  # .NET
+        (r"Failed to find (C) compiler", _cmake_tool),
+        (r"GStreamer element ([\w-]+) not found", "gst:{}"),  # WebKitGTK
+        (
+            r"module [\"\u201c]([\w.]+)[\"\u201d]"
+            r" (?:(?:version [\d.]+ )?is not installed|plugin \"\w+\" not found)",
+            _qml_module,
+        ),
+        (r"Could NOT find ([\w.]+)-QMLModule", "qml:{}"),  # KDE's find module
+        (r"The name ([\w.-]+) was not provided by any \.service files", "dbus:{}"),
+        (
+            r"(?:[Kk]ernel headers for kernel |/lib/modules/)"
+            rf"({_USUAL_KERNEL})(?: cannot be found|/build: No such file or directory)",
+            "kernel-headers",
+        ),
+        (
+            r"error setting certificate (?:file|verify locations):\s+(?:CAfile: )?"
+            r"(/etc/ssl/certs/ca-certificates\.crt)",
+            "ca-certificates",
+        ),
+        (rf"Command '({_PROGRAM})' required by nextflow", "bin:{}"),
+        (r"(PortAudio) library not found", "libportaudio.so.2"),  # sounddevice
+        (r"(google/protobuf/)\w+\.proto: File not found", "google/protobuf/descriptor.h"),
+        (r"working (curses) library is required", "ncurses.h"),
+        (r"link with (Boost (?:system|thread|filesystem|regex))\b", _boost_part),
+        # pip looks for it on PyPI, and it comes with the system
+        (r"find a version that satisfies the requirement (\w+)", _python_part),
+        (rf"'({_PACKAGE})' package is missing", "package:{}"),
+        (
+            r"[Mm]issing[^\n:]{0,40}: (lib[\w.+-]+(?:, lib[\w.+-]+){0,30})(?=\s|$)",
+            _libraries_or_packages,
+        ),
+        (r"No rule to make target [`']/[\w./-]{1,200}/lib([\w+-]+)\.so'", "-l{}"),
+        (rf"requirement '({_MODULE}) [<>=]+ [\w.]+' could not be satisfied", "{}.pc"),
+        (  # Rust's debug form of a pkg-config that could not run
+            rf"\\?\"pkg-config\\?\"(?: \\?\"--[\w-]+\\?\"){{1,5}} \\?\"({_MODULE})\\?\""
+            r"[^\n]{0,200}?NotFound",
+            "bin:pkg-config {}.pc",
+        ),
+        (
+            r"(?:Run-time dependency (Boost) found: NO|Dependency \"(boost)\" not found)",
+            "boost/version.hpp",
+        ),
+        (r"specify a valid (zlib) installation", "zlib.h"),
+        (r"Cannot find (libmpv) at the usual places", "libmpv.so.2"),
+        (r"The '(enchant)' C library was not found", "libenchant-2.so.2"),
+        (r"detect any (appindicator) library", "libayatana-appindicator3.so.1"),  # Tauri
+        (r"Could not load library: (gstreamer)$", "libgstreamer-1.0.so.0"),
         # opam's depext, SwiftPM and R packages, which name the package of one distribution
         (
             r"system packages will first need to be installed:"
@@ -554,10 +681,13 @@ def names_in(text: str) -> list[str]:
     wrong = wrong_versions(text)
     # libheif is there but too old: libheif/heif_tiling.h is newer, not in a missing package
     found = [name for name in found if not name.startswith(tuple(f"{w.name}/" for w in wrong))]
+    found = [name for name in found if name not in {f"{w.name}.pc" for w in wrong}]
     if not found and not wrong:
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)
         found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
+        # ls -la, and the loader's cache, which a message names next to what it looked for
+        found = [n for n in found if n not in _LS_FLAGS and not _NOT_MISSING.fullmatch(n)]
         # ... but not those the build says it has: "-- Looking for stdint.h - found"
         present = {m[1] for m in _FOUND_PROBE.finditer(text)}
         found = [name for name in found if name not in present]
@@ -567,6 +697,7 @@ def names_in(text: str) -> list[str]:
         # Only names, as an agent lists the packages it wants: each has to be a package somewhere
         # A lone ordinary word ("hello") is a question about nothing, not a package to rename
         words = [word.removeprefix("package:") for word in text.split()]
+        words = words if all(len(word) < 100 for word in words) else []  # no package is that long
         named = "package:" in text or all(_LOOKS_PACKAGED.search(word) for word in words)
         found = [f"package:{word}" for word in words if named and _files_of(word, "")]
         found = found if len(found) == len(words) else []
@@ -584,7 +715,7 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     With `probes`, the headers a configure script looked for and did not find count when
     nothing else does: right for a configure that failed, wrong for one that went on.
     """
-    text = in_english(text)
+    text = in_english(_TERMINAL.sub("", text))
     found = [
         missing
         for error, kind in _ERRORS
@@ -593,6 +724,7 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
         and (not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(name))
         for missing in (kind(name) if callable(kind) else _written(kind, name, match)).split()
     ]
+    found = found or _less_direct(text)
     if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
         modules = [f"{match[1]}.pc" for match in _PKG_CONFIG_PROBE.finditer(text)]
@@ -605,10 +737,47 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
         ]
         found += [match[1] for match in _CONFIG_PROBE.finditer(text)]
         found += [f"bin:{match[1]}" for match in _PROGRAM_PROBE.finditer(text)]
+    found = [name for name in found if not _NOT_MISSING.fullmatch(name)]
     if "bin:clang" in found:  # libclang's own headers, which come with clang
         found = [name for name in found if name.removesuffix(".h") not in _CLANG_OWN]
     # gsl-config is read as a config program already
     return list(dict.fromkeys(n for n in found if not n.startswith("bin:") or n[4:] not in found))
+
+
+# Colours and line clearing, also as a log viewer copies them: ^[[0K
+_TERMINAL = re.compile(r"(?:\x1b|\^\[)\[[\d;?]{0,20}[A-Za-z]")
+# A slip of a script (e: command not found), builtins of the shell, and the loader's own files
+_NOT_MISSING = re.compile(
+    r"bin:(?:[a-z]|mapfile|readarray|shopt|declare|local|source|pushd|popd|\d+)|ld\.so(?:\.\w+)*"
+)
+# Built for another system, or from the crate's own copy of the library
+_OTHER_BUILD = re.compile(r"\b[A-Z]:\\|windows|apple-darwin|-src: failed to build")
+_LS_FLAGS = {"-la", "-lh", "-lah", "-lha", "-lt", "-ltr", "-lR", "-ld"}
+_CRATE = re.compile(r"failed to run custom build command for `([\w-]+)[ `]")
+_COMPLAINT = re.compile(r"not installed|not found|[Mm]issing|is required|[Cc]annot find|MISSING")
+_ADVICE = re.compile(
+    r"\b(?:apt|apt-get|dnf|yum|zypper) install (?:-{1,2}[\w-]+ ){0,4}"
+    rf"({_PACKAGE}(?: {_PACKAGE}){{0,20}})"
+)
+_NEAR = 300  # characters between what is missing and how to install it
+
+
+def _less_direct(text: str) -> list[str]:
+    """When the message itself does not name what is missing: the crate that wraps one library,
+    whose build failed with its reason cut out of the log, and the message's own advice."""
+    from .needs import needs_in_words  # which needs this module
+
+    if wrong_versions(text):
+        return []
+    other = _OTHER_BUILD.search(text)
+    crates = dict.fromkeys(match[1] for match in _CRATE.finditer(text) if not other)
+    found = [name for crate in crates for name in needs_in_words(f"crate:{crate}")]
+    advice = (
+        match[1]
+        for match in _ADVICE.finditer(text)
+        if _COMPLAINT.search(text, max(0, match.start() - _NEAR), match.start())
+    )
+    return found or [name for names in advice for name in _package_names(names).split()]
 
 
 # Ruby's mkmf prints that a check failed and where its log is; what is missing is in the log
@@ -695,6 +864,35 @@ _INSTALLABLE = (
     "arch",
     "void",
 )
+_PULSE = "alsa-plugins-pulseaudio"
+_ALSA_PLUGINS = {
+    "pipewire": dict.fromkeys(
+        ("debian", "ubuntu", "fedora", "rhel", "arch", "opensuse", "tumbleweed", "alpine"),
+        "pipewire-alsa",
+    )
+    | {"void": "alsa-pipewire"}
+    # Before PipeWire had a package for it
+    | dict.fromkeys(("debian:11", "ubuntu:20.04", "ubuntu:22.04", "opensuse:15.6", "rhel:8"), ""),
+    "pulse": {
+        "debian": "libasound2-plugins",
+        "ubuntu": "libasound2-plugins",
+        "fedora": _PULSE,
+        "rhel": _PULSE,
+        "void": _PULSE,
+        "arch": "alsa-plugins",
+        "opensuse": "alsa-plugins-pulse",
+        "tumbleweed": "alsa-plugins-pulse",
+        "alpine": "alsa-plugins-pulse",
+    },
+    **{
+        own: {
+            "debian": "libasound2-plugins",
+            "ubuntu": "libasound2-plugins",
+            "arch": "alsa-plugins",
+        }
+        for own in ("jack", "oss", "a52")
+    },
+}
 _DEVELOPMENT = {
     "stdc++": {
         "debian": "g++",
@@ -752,6 +950,35 @@ _DEVELOPMENT = {
     # Python's zoneinfo without the time zones of the system
     "tzdata": dict.fromkeys(_INSTALLABLE, "tzdata")
     | {"opensuse": "timezone", "tumbleweed": "timezone"},
+    # To build a module for the running kernel (DKMS): of the release's usual one
+    "kernel-headers": {
+        "debian": "linux-headers-amd64",
+        "ubuntu": "linux-headers-generic",
+        "fedora": "kernel-devel",
+        "rhel": "kernel-devel",
+        "amazonlinux": "kernel-devel",
+        "arch": "linux-headers",
+        "opensuse": "kernel-default-devel",
+        "tumbleweed": "kernel-default-devel",
+        "alpine": "linux-lts-dev",
+        "void": "linux-headers",
+    },
+    "ca-certificates": dict.fromkeys(_INSTALLABLE, "ca-certificates"),
+    # ALSA loads its plugins by name, from a directory of its own
+    **{
+        f"-lasound_module_{kind}_{own}": packages
+        for own, packages in _ALSA_PLUGINS.items()
+        for kind in ("pcm", "ctl", "conf")
+    },
+    "autoconf-archive": dict.fromkeys(_INSTALLABLE, "autoconf-archive"),
+    # update-alternatives makes the plain name on Debian, and so does Fedora
+    "bin:iptables": {
+        "debian": "iptables",
+        "ubuntu": "iptables",
+        "fedora": "iptables-nft",
+        "rhel": "iptables-nft",
+        "rhel:8": "iptables",
+    },
     # The file that a 32-bit build needs is in both, and only the 32-bit one helps
     "bits/libc-header-start.h": {"debian": "gcc-multilib", "ubuntu": "gcc-multilib"},
     "ruby.h": {
@@ -778,6 +1005,10 @@ _DEVELOPMENT = {
         for program, package in (
             ("java", "default-jre-headless"),
             ("javac", "default-jdk-headless"),
+            ("gofmt", "golang-go"),  # not GCC's Go
+            ("x86_64-w64-mingw32-gcc", "gcc-mingw-w64-x86-64"),  # its files end in -posix, -win32
+            ("x86_64-w64-mingw32-g++", "g++-mingw-w64-x86-64"),
+            ("i686-w64-mingw32-gcc", "gcc-mingw-w64-i686"),
         )
     },
     "gfortran": {
@@ -876,9 +1107,49 @@ def _stem(name: str) -> str:
 
 
 # Headers that a build finds through its pkg-config -I, written without their directory
+# CMake's own find modules, by what they look for
+_CMAKE_MODULES = {
+    "cmake:jni": "bin:javac",
+    "cmake:java": "bin:javac",
+    "cmake:mpi": "mpi.h",
+    "cmake:mpi_c": "mpi.h",
+    "cmake:mpi_cxx": "mpi.h",
+    "cmake:python": "Python.h",
+    "cmake:pythonlibs": "Python.h",
+    "cmake:pythoninterp": "bin:python3",
+    "cmake:numa": "numa.h",
+    "cmake:pkgconfig": "bin:pkg-config",
+    "cmake:doxygen": "bin:doxygen",
+    "cmake:graphviz": "bin:dot",
+    "cmake:swig": "bin:swig",
+    "cmake:sphinx": "bin:sphinx-build",
+    "cmake:glut": "GL/glut.h",
+    "cmake:wxwidgets": "wx-config",
+    "cmake:brotli": "libbrotlicommon.pc",
+    "cmake:ffmpeg": "libavcodec.pc",
+    "cmake:faad": "neaacdec.h",
+    "cmake:httplib": "httplib.h",
+    "cmake:osg": "openscenegraph.pc",
+    "cmake:mpg123": "libmpg123.pc",
+    "cmake:heif": "libheif.pc",
+}
+# The headers of the C library in net/. The kernel has others of its own there (net/gso.h), which
+# no package brings to a program.
+_LIBC_NET = re.compile(
+    r"net/(?:ethernet|if|if_arp|if_packet|if_ppp|if_shaper|if_slip|ppp-comp|ppp_defs|route)\.h"
+)
+_KERNEL_ONLY = re.compile(
+    r"net/.+|asm/unaligned\.h"
+    r"|linux/(?:module|init|slab|device|interrupt|moduleparam|platform_device|uaccess|printk)\.h"
+)
 _IN_SUBDIRECTORY = {
     name: f"PCSC/{name}" for name in ("winscard.h", "wintypes.h", "pcsclite.h", "reader.h")
 }
+
+
+def _own(packages: Mapping[str, str] | None, distro: Distro) -> str | None:
+    """The release's own entry, which can be empty, or else its family's."""
+    return packages.get(distro.id, packages.get(distro.name)) if packages else None
 
 
 def provider(name: str, distro: Distro) -> str | None:
@@ -892,8 +1163,14 @@ def provider(name: str, distro: Distro) -> str | None:
         return _same_files(name.removeprefix("package:"), distro)
     if is_module(name):
         return _module_package(name, distro)
+    # Programs that the index gives to a less usual package, or to none
+    if name.startswith("bin:") and (chosen := _own(_DEVELOPMENT.get(name), distro)):
+        return chosen
     if name in distro.packages:
         return distro.packages[name]
+    if _KERNEL_ONLY.fullmatch(name) and not _LIBC_NET.fullmatch(name):
+        # A build of a module, without the kernel's headers or for another version of the kernel
+        return provider("kernel-headers", distro) if name.startswith("linux/") else None
     if name in _IN_SUBDIRECTORY:  # winscard.h for pcsclite, in /usr/include/PCSC
         return provider(_IN_SUBDIRECTORY[name], distro)
     by_distro = (
@@ -901,14 +1178,25 @@ def provider(name: str, distro: Distro) -> str | None:
         or _DEVELOPMENT.get(_stem(name))
         or _DEVELOPMENT.get(name.partition("/")[0] + "/", {})
     )
-    if development := by_distro.get(distro.name):
+    if development := _own(by_distro, distro):
         return development
     if name.startswith("-l") and (linked := f"lib{name[2:]}.so") in distro.packages:
         return distro.packages[linked]  # the file the linker looks for, where the index has it
     if name.endswith(".so") and (library := distro.library_named(name[3:-3])):
         return distro.packages[library]
     if name.startswith("cmake:"):
-        module = _headers().get(name.lower())
+        wanted = name.lower()
+        if wanted in _CMAKE_MODULES:
+            return provider(_CMAKE_MODULES[wanted], distro)
+        module = _headers().get(wanted)
+        # Not one of CMake's own: the package that has its configuration file
+        if not module or f"pc:{module}" not in distro.packages:
+            own = wanted.removeprefix("cmake:")
+            configured = distro.packages.get(f"cmakepkg:{own}")
+            # A project's own find module is mostly called as pkg-config calls the library
+            configured = configured or distro.packages.get(f"pc:{own}")
+            # Two Boosts do not install together: the release's own is the name with no version
+            return re.sub(r"^(libboost-?[a-z-]*)[\d.]+-dev$", r"\1-dev", configured or "") or None
     else:
         module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
         # cairo-gobject.h is cairo's on Debian, and cairo-gobject's own package on Fedora
@@ -916,6 +1204,8 @@ def provider(name: str, distro: Distro) -> str | None:
         if module and own.startswith(f"{module}-") and f"pc:{own}" in distro.packages:
             module = own
     package = distro.packages.get(f"pc:{module}")
+    if not package and name.endswith(".pc") and not name.islower():  # Meson's OpenBLAS
+        return provider(name.lower(), distro)
     if not package and name.startswith("-l"):  # -lhdf5, whose module is hdf5; -lpcre, libpcre
         own = name[2:]
         package = distro.packages.get(f"pc:{own}") or distro.packages.get(f"pc:lib{own}")

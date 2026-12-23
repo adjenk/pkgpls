@@ -13,6 +13,30 @@ it. Half of those 30 are the ones pkgpls is always tested on; of the 15 drawn at
 Four misses and one package that got in the way (onnx) are corrected since. On openSUSE it names
 `postgresql-server-devel` for psycopg2, as adjenk's run on Tumbleweed confirmed.
 
+Rules now come from what people really paste. 4,209 code blocks of public GitHub issues were
+collected and sorted by a System One model (Jev): 1,846 of them describe a missing system package.
+Two rounds of rules were written from the first 3,043 blocks. On the other 1,166, collected
+afterwards with other searches and read with the rules already fixed, Jev is sure of a missing
+package in 261: pkgpls names a Debian 13 package in 150 of them, against 134 before (it was 151, and one was
+wrong: ROS's `serial` is not Debian's libserial).
+
+- QML modules (`module "QtMultimedia" is not installed`), D-Bus services (`org.freedesktop.secrets
+  was not provided by any .service files`) and CMake packages (`KF6Crash`, `ECM`, `boost_system`,
+  `Ceres`), from the distributions' lists of files.
+- Kernel headers for DKMS and out-of-tree modules, when the kernel is the distribution's own. `linux/module.h`
+  names them too, and `net/gso.h`, which only the kernel has, no longer names the C library.
+- GStreamer elements as WebKitGTK reports them, ALSA's plugins for PipeWire and PulseAudio, PHP's
+  `Unable to load dynamic library`, `AX_BOOST_BASE: command not found` (autoconf-archive), Bazel,
+  .NET and Go programs that miss another one, `tar (child): xz: Cannot exec`, `Missing tools: ...`.
+- `failed to run custom build command for openssl-sys` with its reason cut out: when the crate wraps
+  one library, that library. Not for Windows or macOS, nor when the crate builds its own copy.
+- When the message itself does not say it, the package its own advice names (`... not found.
+  Install: sudo apt-get install libpoppler-glib-dev`), translated to the release.
+- Colours and line clearing stuck to a name (`^[[0Klibfontconfig.so.1`) are taken off.
+- No longer read as missing: `ls -la`, `ld.so.cache`, `mapfile` and other shell builtins,
+  `Failed to run tests` (it named go-bluetooth), `e: command not found`.
+- `gofmt` is Go's, not GCC's; `x86_64-w64-mingw32-gcc` is `gcc-mingw-w64-x86-64`.
+
 On openSUSE Leap 16 and Tumbleweed, `libssl.pc` and `libcrypto.pc` are OpenSSL's (`libopenssl-devel`),
 not LibreSSL's or AWS-LC's, whose modules have the same names.
 

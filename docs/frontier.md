@@ -27,11 +27,26 @@ Still blind, with what each would need:
 |---|---|
 | Fonts, locales, codecs by MIME type | Fedora declares `font(...)` and codecs; Debian does not |
 | OpenCL, Vulkan, VA-API without a driver | reading the GPU of the machine (`/sys/bus/pci`), then the driver's package |
-| Kernel headers | the running kernel's version is part of the package name |
-| A service that is not running (D-Bus, libvirt) | a map from D-Bus names and sockets to packages |
+| Headers of one exact kernel | pkgpls names the release's usual ones; another kernel's version is part of the package name |
+| A service that is installed and not running (libvirt) | asking systemd, not a package |
 | Another program's data file (OVMF firmware) | asking `apt-file` or `dnf provides` on this machine |
 | 32-bit and Wine | the i386 indexes, and enabling the architecture first |
 | A Windows DLL under Wine | Fedora and openSUSE declare `mingw64(name.dll)`; Microsoft's own are not theirs to ship |
+
+## Real errors: what people paste
+
+The messages above were written by hand. These were not: code blocks of public GitHub issues that
+look like a failure on Linux, sorted by Jev into missing system package, missing language package, and
+neither. The rules are written from the first two sets and measured on the third, which was collected
+with other searches after the rules were fixed. "Sure" is a confidence of 0.8 and up.
+
+| Set | Blocks | Missing a system package, sure | Named a Debian 13 package before | After |
+|---|---|---|---|---|
+| Third, not seen by the rules | 1,166 | 261 | 134 (51%) | 150 (57%) |
+
+Jev's label is not the truth, only a second reader: part of what is left is software no distribution
+has (NCCL, Hailo, cPanel), a library a newer release dropped, or a log whose cause was cut off. So the
+number is good for comparing two versions, and says little about the distance to 100%.
 
 ## System One models: what they are good for here
 
@@ -72,12 +87,12 @@ Ordered by what it could change for users against what it costs. Each one ends i
 1. **Run an agent on SetupBench and DeployBench with and without pkgpls.** Both are public and start
    from a bare system. Few of SetupBench's 93 tasks look as if they needed a system library
    (pytesseract, TA-Lib, Servo, Monero...), so that part first. The only item that measures the goal.
-2. **Answer before the failure.** Read a repository's manifests (`Cargo.lock`, `package-lock.json`,
-   `requirements.txt`, `composer.json`, `cpanfile`, `DESCRIPTION`, `*.cabal`, `go.sum`) and say in
-   one call what the system needs, instead of one failed build at a time. The runs of
-   `tests/e2e/*-source.sh` already know which package needed what: they are the seed of the map.
-3. **Mine public build logs** for messages without a rule: Debian's build daemons, Fedora's Koji,
-   Alpine's and Void's builders. Jev sorts, the reader points, a person writes the rule.
+2. **Answer before the failure.** Done as `pkgpls needs` and the MCP tool `needs_before_build`: it
+   reads a project's manifests and says in one call what the system needs. Of 30 Python projects
+   built from source on Debian 13, 21 built on the first try, against 7 without it. Next: the same
+   proof for crates, gems and npm packages.
+3. **Mine what people paste.** Started with public GitHub issues, see below. Next, the build logs of
+   Debian's build daemons, Fedora's Koji, and Alpine's and Void's builders.
 4. **Learn from what worked.** After the hook's advice, did the same command pass? Kept on the
    user's machine, and sent by nobody but them, that is the measure of right answers in real use.
 5. **A gate that runs here.** Train or pick a small open model on the labelled firings, good enough

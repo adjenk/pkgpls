@@ -62,6 +62,18 @@ _FILES = [
     ("php", re.compile(r"usr/lib(?:64)?/(?:php[\w./-]*/|extensions/)(\w+)\.so"), "{}"),
     ("fortran", re.compile(r"usr/(?:include|lib|lib64)/(?:.*/)?([\w.-]+\.mod)"), "{}"),
     ("schema", re.compile(r"usr/share/glib-2\.0/schemas/([\w.-]+)\.gschema\.xml"), "{}"),
+    ("qml5", re.compile(_LIB + _TRIPLET + r"(?:qt|qt5)/qml/([\w./]+)/qmldir"), "{}"),
+    ("qml", re.compile(_LIB + _TRIPLET + r"qt6/qml/([\w./]+)/qmldir"), "{}"),
+    ("dbus", re.compile(r"usr/share/dbus-1/(?:system-)?services/([\w.-]+)\.service"), "{}"),
+    # Where find_package looks, which is only in a directory that starts with the name: a copy
+    # inside another program is not found. Any case is read: Qt6Config.cmake, fmt-config.cmake
+    (
+        "cmakepkg",
+        re.compile(
+            _LIB + _TRIPLET + r"(?:cmake/)?([^/]+)/(?:cmake/)?([\w.+-]+?)(?:Config|-config)\.cmake"
+        ),
+        "{}/{}",
+    ),
     ("erlang", re.compile(r"usr/lib(?:64)?/erlang/lib/[\w.-]+/ebin/(\w+)\.app"), "{}"),
     (
         "pgext",
@@ -73,7 +85,7 @@ _FILES = [
 # A cheap look before the patterns: Contents and filelists have tens of millions of lines
 _WORTH = re.compile(
     r"^usr/bin/python3$|/python3\.?\d*/|/perl|girepository-1\.0/|/texmf|/php|/extensions/|\.mod$|\.gschema\.xml$"
-    r"|/erlang/lib/|\.control$"
+    r"|/erlang/lib/|\.control$|/qmldir$|/dbus-1/|onfig\.cmake$"
 )
 _UNWANTED = re.compile(r".*(?:-(?:dbg|debug|debuginfo|debugsource|doc|docs|tests?|32bit|mini))")
 _RPM_PACKAGE = re.compile(r'<package pkgid="[0-9a-f]+" name="([^"]+)" arch="(\w+)"')
@@ -100,7 +112,14 @@ def names_of_file(path: str) -> Iterator[str]:
     else:
         for kind, pattern, form in _FILES:
             if match := pattern.fullmatch(path):
-                yield f"{kind}:{form.format(*match.groups())}"
+                name = form.format(*match.groups())
+                if kind.startswith("qml"):  # QtQuick/Controls.2 is imported as QtQuick.Controls
+                    name = re.sub(r"\.\d+(?=/|$)", "", name).replace("/", ".")
+                if kind == "cmakepkg":
+                    folder, name = name.lower().split("/")
+                    if not folder.startswith(name):
+                        return
+                yield f"{kind}:{name}"
                 return
 
 

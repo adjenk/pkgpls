@@ -25,7 +25,11 @@ _LABELS = {
     "gst": "the GStreamer element",
     "fortran": "the Fortran module",
     "schema": "the GSettings schema",
+    "qml": "the QML module (Qt 6)",
+    "qml5": "the QML module (Qt 5)",
+    "dbus": "the D-Bus service",
     "erlang": "the Erlang application",
+    "cmakepkg": "the CMake package",  # asked for as cmake:Name, see survey.provider
     "pgext": "the PostgreSQL extension",
 }
 KINDS = tuple(f"{kind}:" for kind in _LABELS)
