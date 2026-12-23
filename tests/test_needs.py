@@ -90,6 +90,7 @@ def test_xmlsec_needs_an_lxml_of_the_same_libxml2(capsys):
     assert cli.main(["needs", "xmlsec", "--distro", "fedora:45"]) == 0
     out = capsys.readouterr().out
     assert "libtool-ltdl-devel" in out and "libxslt-devel" in out
+    assert "xmlsec1-openssl" in out  # opened by name when the module loads
     assert "--no-binary lxml --no-binary xmlsec" in out
     error = "xmlsec.InternalError: (-1, 'lxml & xmlsec libxml2 library version mismatch')"
     assert hook.might_be_missing(error)

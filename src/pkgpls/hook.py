@@ -16,6 +16,7 @@ import os
 import re
 import sys
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -33,6 +34,7 @@ SIGNS = (
     "execvp",
     "eaders for kernel",
     "library version mismatch",
+    "cannot load crypto",
     ": MISSING",
     "issing",
     "trying to start process",
@@ -224,7 +226,13 @@ def verify(packages: Sequence[str]) -> list[Check]:
     return check(packages)
 
 
+# While this file exists the hook says nothing: to compare an agent with and without it
+OFF = Path.home() / ".config" / "pkgpls" / "hook-off"
+
+
 def main(stdin: IO[str] | None = None) -> int:
+    if OFF.exists():
+        return 0
     try:
         payload = json.loads((stdin or sys.stdin).read(MAX_INPUT) or "null")
         answer = _answer(payload) if isinstance(payload, dict) else None

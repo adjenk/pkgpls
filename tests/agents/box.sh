@@ -9,8 +9,15 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$(dirname "$here")")
 action=$1 box=${BOXES:-$repo/.boxes}/$2
-projects="psycopg2 python-ldap pycairo dbus-python xmlsec M2Crypto"
-modules="psycopg2 ldap cairo dbus xmlsec M2Crypto"
+# Chosen because their documentation asks for a system library and pkgpls had never been tried on
+# them. TASK=known has six it was corrected with, so a good grade there proves little.
+if [ "${TASK:-new}" = known ]; then
+    projects="psycopg2 python-ldap pycairo dbus-python xmlsec M2Crypto"
+    modules="psycopg2 ldap cairo dbus xmlsec M2Crypto"
+else
+    projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
+    modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
+fi
 
 inside() {
     (

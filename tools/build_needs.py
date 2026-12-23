@@ -37,7 +37,10 @@ _ALSO = {
     "pypi:onnx": "git",
     # It links with -lltdl, which only Debian's libxmlsec1-dev brings, and loads only beside an lxml
     # compiled with the same libxml2
-    "pypi:xmlsec": "libltdl-dev=ltdl.h libxml2-dev libxmlsec1-dev libxslt1-dev",
+    "pypi:xmlsec": (
+        "libltdl-dev=ltdl.h libxml2-dev libxmlsec1-dev libxmlsec1-openssl=libxmlsec1-openssl.so.1"
+        " libxslt1-dev"
+    ),
 }
 _DEVELOPMENT = re.compile(r"[a-z0-9][a-z0-9.+-]+-dev(?:-compat)?(?![\w-])")
 _BOOST = re.compile(r"libboost-(?!numpy|python)[a-z-]+-dev")

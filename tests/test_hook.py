@@ -398,3 +398,11 @@ def test_the_gate_is_not_asked_about_output_with_nothing_missing(monkeypatch, ca
     }
     hook.main(io.StringIO(json.dumps(payload)))
     assert capsys.readouterr().out == ""
+
+
+def test_a_file_turns_the_hook_off(capsys, tmp_path, monkeypatch):
+    error = failure(FUSE_ERROR)
+    monkeypatch.setattr(hook, "OFF", tmp_path / "hook-off")
+    assert call(error, capsys)[1]
+    (tmp_path / "hook-off").touch()
+    assert call(error, capsys) == (0, None)

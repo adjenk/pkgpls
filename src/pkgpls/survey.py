@@ -391,6 +391,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"(?<![\w.+-])({_PACKAGE}) \(no such package\):", "package:{}"),  # apk
         (rf"target not found: ({_PACKAGE})", "package:{}"),  # pacman
         (rf"Package '({_PACKAGE})' not found in repository pool", "package:{}"),  # xbps
+        (r"cannot load crypto library for (xmlsec)", "libxmlsec1-openssl.so.1"),
         # What languages and frameworks load by name, see modules.py
         (r"Unable to load dynamic library '(\w+)(?:\.so)?' \(tried", "php:{}"),
         (rf"Can't locate ({_PATH})\.pm in @INC", _perl_module),
