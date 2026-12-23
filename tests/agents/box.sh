@@ -44,6 +44,15 @@ elif [ "${TASK:-new}" = rare4 ]; then
     # Both agents with pkgpls also read the output file of their own command, outside the box.
     projects="xxhash libzim duplicity dm-tree apsw pypairix"
     modules="xxhash._xxhash libzim duplicity._librsync tree._tree apsw pypairix"
+elif [ "${TASK:-new}" = rare5 ]; then
+    # The first six of the draw with seed 20261229, never built here, after the two waits that the
+    # fifth test showed were cut. The same goal, model and system, two rounds on each side, fixed
+    # before the first one: each round with pkgpls costs less than each one without, and on average
+    # at most half of the replies and of the tokens read, with no project lost. The names are of
+    # the compiled modules.
+    projects="uvloop fuse-python pyopencl mpi4py-fft thrift ovs"
+    modules="uvloop.loop fuseparts._fuse pyopencl._cl mpi4py_fft.fftw.fftw_xfftn"
+    modules="$modules thrift.protocol.fastbinary ovs._json"
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
