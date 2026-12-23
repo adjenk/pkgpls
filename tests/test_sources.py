@@ -1,0 +1,75 @@
+import hashlib
+import io
+import json
+import tarfile
+import zipfile
+
+import pytest
+
+from pkgpls import sources
+from pkgpls.needs import _table
+
+FILES = {
+    "setup.py": "Extension('x', libraries=['pq', 'z'], extra_link_args=['-lm'])",
+    "meson.build": "dep = dependency('cairo')\n",
+    "CMakeLists.txt": "find_package(OpenSSL REQUIRED)\npkg_check_modules(FOO REQUIRED libfoo)\n",
+    "Cargo.lock": '[[package]]\nname = "openssl-sys"\nversion = "0.9"\n',
+    "src/x.c": '#include <zlib.h>\n#include "own.h"\n#  include "sub/deep.h"\n',
+    "src/x.pyx": "cdef extern from 'libpq-fe.h':\n",
+    "include/own.h": "",
+    "vendor/sub/deep.h": "",
+    "tests/t.c": "#include <check.h>\n",
+}
+
+
+def _tar(files):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as packed:
+        for name, text in files.items():
+            member = tarfile.TarInfo(f"x-1.0/{name}")
+            member.size = len(text)
+            packed.addfile(member, io.BytesIO(text.encode()))
+    return data.getvalue()
+
+
+def _zip(files):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as packed:
+        for name, text in files.items():
+            packed.writestr(f"x-1.0/{name}", text)
+    return data.getvalue()
+
+
+@pytest.mark.parametrize("pack", [_tar, _zip])
+def test_the_source_says_what_it_asks_for(pack):
+    names = set(sources.names_of_source(pack(FILES)))
+    assert {"zlib.h", "libpq-fe.h", "-lpq", "-lz", "-lm", "pc:cairo", "pc:libfoo"} <= names
+    assert {"cmake:OpenSSL", "crate:openssl-sys"} <= names
+    assert not {"own.h", "sub/deep.h", "check.h"} & names  # its own, and its tests
+
+
+@pytest.mark.parametrize("data", [b"", b"PK\x03\x04 broken", b"not an archive", _tar(FILES)[:90]])
+def test_what_cannot_be_read_says_nothing(data):
+    assert sources.names_of_source(data) == []
+
+
+def test_only_the_file_that_pypi_vouches_for_is_read(monkeypatch):
+    data = _tar(FILES)
+    file = {
+        "packagetype": "sdist",
+        "size": len(data),
+        "url": sources.FILES + "x.tar.gz",
+        "digests": {"sha256": hashlib.sha256(data).hexdigest()},
+    }
+    replies = {sources.PYPI + "x/1.0/json": json.dumps({"urls": [file]}).encode()}
+    replies[file["url"]] = data
+    monkeypatch.setattr(sources, "_get", replies.__getitem__)
+    assert sources.source_of("x", "1.0") == data
+    replies[file["url"]] = data + b"changed"
+    assert sources.source_of("x", "1.0") == b""
+    assert sources.source_of("absent") == b""
+
+
+def test_a_project_that_only_shares_its_name_is_not_in_the_map():
+    assert not {"pypi:mrpt", "pypi:tf", "pypi:zookeeper", "pypi:cockpit"} & set(_table())
+    assert "pypi:psycopg2" in set(_table())

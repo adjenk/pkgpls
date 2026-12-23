@@ -927,3 +927,13 @@ def test_code_for_openssl_3_with_the_headers_of_openssl_4(error):
     (wrong,) = survey.wrong_versions(error)
     assert "openssl3-devel" in wrong.advice
     assert not survey.wrong_versions(error.replace("asn1_string_st", "mine"))
+
+
+def test_meson_says_that_a_subproject_wants_cmake():
+    assert names_in("../meson.build:23:26: ERROR: Unable to find CMake\n") == ["bin:cmake"]
+
+
+def test_an_install_that_a_log_shows_is_not_an_advice():
+    log = "missing, in no package known here: x\n{}zypper install -y --no-recommends gcc make\n"
+    assert names_in(log.format("$ ")) == [] and names_in(log.format("$ sudo ")) == []
+    assert names_in(log.format("Try: ")) == ["package:gcc", "package:make"]

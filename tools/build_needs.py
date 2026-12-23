@@ -44,6 +44,17 @@ _ALSO = {
         " libxslt1-dev"
     ),
 }
+# On PyPI these names are of other programs than the ones Debian packages: tf is of Terraform there
+# and of robots here. Found by comparing home pages, then descriptions, by TypeSafe's Jev and by eye
+_NAMESAKES = set(
+    re.findall(
+        r"\S+",
+        "pypi:bcc pypi:bondpy pypi:camera-calibration pypi:cockpit pypi:crit pypi:genometools"
+        " pypi:ipp pypi:louis pypi:mirage pypi:mrpt pypi:music pypi:ntp pypi:opendrop pypi:pcs"
+        " pypi:plt pypi:pysvn pypi:rpm pypi:selinux pypi:setools pypi:shredder pypi:spexpy"
+        " pypi:sword pypi:tf pypi:uncalled pypi:unicycler pypi:zenmap pypi:zookeeper",
+    )
+)
 _DEVELOPMENT = re.compile(r"[a-z0-9][a-z0-9.+-]+-dev(?:-compat)?(?![\w-])")
 _BOOST = re.compile(r"libboost-(?!numpy|python)[a-z-]+-dev")
 MAX_BEHIND = 4  # one that stands for more is a whole desktop, not what a project needs
@@ -229,6 +240,7 @@ def main() -> None:
     known = looked_up_by(names, headers)
     behind = behind_names(names - set(known), paragraphs(packages), known)
     index = build(sources, packages, projects, behind, known) | _ALSO
+    index = {name: needs for name, needs in index.items() if name not in _NAMESAKES}
     if len(index) < MINIMUM:
         raise SystemExit(f"needs: only {len(index)} projects found, refusing to write")
     write(NEEDS, {}, index)

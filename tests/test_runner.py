@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 
 from pkgpls import runner
@@ -14,6 +17,7 @@ class Machine:
     def __init__(self, lacks, verdict=OFFICIAL):
         self.lacks, self.verdict, self.calls = dict(lacks), verdict, []
         self.loads = {}
+        self.sources = {}
 
     def execute(self, argv, log):
         self.calls.append(list(argv))
@@ -36,6 +40,7 @@ class Machine:
             install=install,
             execute=self.execute,
             check=self.check,
+            read=lambda command: self.sources,
             load=lambda python, project: self.loads.pop(project, "") if self.loads else "",
         )
 
@@ -51,6 +56,7 @@ CURL = {"libgsl-dev": "fatal error: gsl/gsl_math.h: No such file or directory"}
 @pytest.fixture(autouse=True)
 def _root(monkeypatch):
     monkeypatch.setattr(runner, "is_root", lambda: True)
+    monkeypatch.setattr(runner, "source_of", lambda name, version: b"")
 
 
 def test_it_installs_what_each_failure_lacks_until_the_command_works():
@@ -336,3 +342,63 @@ def test_a_package_manager_that_takes_nothing_is_not_asked_for_each():
     report = machine.run(["pip", "install", "--no-binary", ":all:", "lxml", "pygit2", "rasterio"])
     assert report.stopped and not report.installed
     assert sum("apt-get" in call for call in machine.calls) <= 1 + runner.MAX_REFUSED + 1
+
+
+def test_what_the_source_does_not_ask_for_is_not_installed():
+    machine = Machine({})
+    machine.sources = {"pypi:pillow": ["zlib.h", "-lz", "jpeglib.h", "Python.h"]}
+    report = machine.run(["pip", "install", "--no-binary", "pillow", "pillow"])
+    assert "zlib1g-dev" in report.installed and "libjpeg62-turbo-dev" in report.installed
+    assert not {"libtiff-dev", "tcl-dev", "tk-dev", "libwebp-dev"} & set(report.installed)
+
+
+def test_what_was_left_out_comes_when_the_failure_speaks_of_it():
+    machine = Machine({"libtiff-dev": "RequiredDependencyException: tiff"})
+    machine.sources = {"pypi:pillow": ["zlib.h"]}
+    report = machine.run(["pip", "install", "--no-binary", "pillow", "pillow"])
+    assert report.code == 0 and "libtiff-dev" in report.installed
+
+
+def test_a_project_no_distribution_builds_gets_what_its_source_includes_and_links():
+    machine = Machine({})
+    machine.sources = {"pypi:nobody-has-it": ["gsl/gsl_math.h", "-lgsl", "curl/curl.h"]}
+    report = machine.run(["pip", "install", "--no-binary", "nobody-has-it", "nobody-has-it"])
+    assert "libgsl-dev" in report.installed  # curl.h alone can be for another system
+    assert not [name for name in report.installed if "curl" in name]
+
+
+def test_crates_that_a_source_locks_count_as_what_it_asks_for():
+    asked = ["crate:openssl-sys"]
+    forecast = runner._forecast({"libssl-dev": "libssl-dev"}, asked, DEBIAN)
+    assert forecast.now == {"libssl-dev"}
+
+
+def test_the_version_that_is_pinned_is_the_one_that_is_read(monkeypatch):
+    asked = []
+    monkeypatch.setattr(runner, "source_of", lambda name, version: asked.append((name, version)))
+    command = ["pip", "install", "--no-binary", ":all:", "psycopg2==2.9.9", "lxml>=5"]
+    assert runner.read_sources(command) == {}
+    assert sorted(asked) == [("lxml", ""), ("psycopg2", "2.9.9")]
+    asked.clear()
+    assert runner.read_sources([*command, "--index-url=https://example.org/simple"]) == {}
+    assert not asked  # another index has its own project under that name
+
+
+def test_a_plain_library_and_an_example_are_not_failures_to_load(tmp_path):
+    code = runner._IMPORTS.replace("importlib.metadata.files(sys.argv[1])", "FILES")
+    for name in ("real", "example"):
+        (tmp_path / f"{name}.py").write_text("import nowhere\n" if name == "example" else "")
+    start = f"import sys; sys.path.insert(0, {str(tmp_path)!r})\nfrom pathlib import Path\n"
+
+    def imports(*files):
+        argv = [sys.executable, "-c", f"{start}FILES = [Path(f) for f in {files!r}]\n{code}"]
+        return subprocess.run(argv, capture_output=True, text=True, check=False).stderr.strip()
+
+    assert imports("example.py", "real.py") == ""
+    assert "No module named 'nowhere'" in imports("example.py")
+
+
+@pytest.mark.parametrize("word", ["librsync.h", "-lrsync", "pc:rsync", "librsync-dev"])
+def test_one_word_for_a_library_however_it_is_called(word):
+    assert runner._stem(word) == "rsync"
+    assert runner._stem("-lz") == ""

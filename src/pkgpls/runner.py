@@ -15,15 +15,17 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
 
-from .distro import Distro
+from .distro import Distro, find_distro
 from .hook import is_root
 from .modules import VIRTUALENV, needs_system_python
-from .needs import BESIDE, is_manifest, named, needs_of, projects_in
+from .needs import BESIDE, RECIPES, is_manifest, named, needs_of, projects_in
+from .sources import names_of_source, source_of
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
 
@@ -52,6 +54,12 @@ _PIP_VALUES |= {"--extra-index-url", "--find-links", "--constraint", "--prefix",
 _PIP_VALUES |= {"--python", "--progress-bar", "--cache-dir", "--config-settings", "--log"}
 # The package manager's own lists, which a new container does not have
 _REFRESH = {"debian": "apt-get update -q", "ubuntu": "apt-get update -q"}
+
+# Another index than PyPI's own: what it has under a name is not known here
+_INDEX = ("-i", "--index-url", "--extra-index-url", "-f", "--find-links", "--no-index")
+# A build says which of these it lacks, and its log speaks of them when it does not
+_TOOLS = {"cmake", "swig", "gfortran", "pkgconf", "bison", "flex", "nasm", "yasm", "gperf", "git"}
+_TOOLS |= {"autoconf", "automake", "libtool"}
 
 # What a build of a Python project needs whatever it is
 _TOOLCHAIN = ("bin:gcc", "bin:g++", "bin:make", "bin:pkg-config", "Python.h")
@@ -115,6 +123,66 @@ def _one_by_one(command: Sequence[str]) -> dict[str, list[str]]:
     }
 
 
+def read_sources(command: Sequence[str]) -> dict[str, list[str]]:
+    """What the source of each project asks for, of those whose source could be had."""
+    index = any(word.partition("=")[0] in _INDEX for word in command)
+    if index or any(name in os.environ for name in ("PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL")):
+        return {}
+    pinned = {}
+    for project, position in _projects_at(command):
+        version = re.search(r"==([\w.!+-]+)$", command[position]) if position >= 0 else None
+        pinned[project.partition(":")[2]] = version[1] if version else ""
+    with ThreadPoolExecutor(4) as pool:
+        archives = pool.map(source_of, pinned, pinned.values())
+        had = [(name, data) for name, data in zip(pinned, archives, strict=True) if data]
+    return {f"pypi:{name}": names_of_source(data) for name, data in had}
+
+
+@dataclass
+class _Forecast:
+    now: set[str] = field(default_factory=set)
+    later: dict[str, str] = field(default_factory=dict)  # word of a log -> package
+    absent: list[str] = field(default_factory=list)  # Debian's names of what is not packaged
+
+
+def _stem(name: str) -> str:
+    """rsync for librsync-dev, librsync.h and -lrsync; nothing for what is too short to tell."""
+    name = name.lower().removeprefix("pc:").removeprefix("cmake:").removeprefix("-l")
+    name = re.sub(r"[\d.-]*(?:-dev|\.h)?$", "", re.sub(r"-dev$", "", name)).removeprefix("lib")
+    return name if len(name) > 2 else ""
+
+
+def _forecast(
+    needs: Mapping[str, str | None], asked: Sequence[str] | None, distro: Distro
+) -> _Forecast:
+    """The recipe's packages that the source asks for too. The recipe can be longer than the build,
+    or of a program that only shares the name: the rest waits for a failure that speaks of it."""
+    absent = [name for name, package in needs.items() if not package]
+    if asked is None:
+        return _Forecast({p for p in needs.values() if p}, {}, absent)
+    crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
+    words = [word for word in asked if not word.startswith("crate:")]
+    proofs: dict[str, set[bool]] = {}
+    for word in words:
+        if package := provider(word, distro):
+            proofs.setdefault(package, set()).add(word.startswith(("-l", "pc:")))
+    seen = set(proofs) | {p for need in crates.values() for p in need.values() if p}
+    called = {_stem(word) for word in words} - {""}
+    seen |= {package for name, package in needs.items() if package and _stem(name) in called}
+    forecast = _Forecast({p for p in needs.values() if p in seen})
+    # No recipe has it, and the source both includes it and links with it
+    forecast.now |= {package for package, kinds in proofs.items() if len(kinds) == 2}
+    for name, package in needs.items():
+        word = "" if name in _TOOLS else _stem(name)
+        if word and package and package not in forecast.now:
+            forecast.later[word] = package
+    if absent:
+        debian = find_distro(RECIPES)
+        there = {provider(word, debian) for word in words}
+        forecast.absent = [name for name in absent if name in there] or absent
+    return forecast
+
+
 def run(
     command: Sequence[str],
     distro: Distro,
@@ -123,6 +191,7 @@ def run(
     execute: Callable[[Sequence[str], IO[bytes]], int] | None = None,
     check: Callable[[Sequence[str]], list[Check]] = verify,
     load: Callable[[str, str], str] | None = None,
+    read: Callable[[Sequence[str]], dict[str, list[str]]] | None = None,
     progress: IO[str] | None = None,
 ) -> Report:
     load = load or _load
@@ -171,7 +240,12 @@ def run(
 
         projects = projects_of(command)
         found = needs_of(projects, distro)
-        before = {package for need in found.values() for package in need.values() if package}
+        asked = (read or read_sources)(command) if projects else {}
+        forecasts = {p: _forecast(found.get(p, {}), asked.get(p), distro) for p in projects}
+        # Seen to need all of theirs, for what they are loaded beside
+        forecasts |= {p: _forecast(found[p], None, distro) for p in found if p in BESIDE}
+        later = {word: p for one in forecasts.values() for word, p in one.later.items()}
+        before = {package for one in forecasts.values() for package in one.now}
         if projects:
             before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
         get(before)
@@ -201,7 +275,12 @@ def run(
                 log.flush()
                 begins = log.tell()
                 code = execute(command, log)
-                if code == 0 or not lacks(_read(report.log, begins)):
+                if code == 0:
+                    break
+                text = _read(report.log, begins)
+                # Only the end: a build says what it looks for long before it fails
+                end = "\n".join(telling(text, TAIL)).lower()
+                if not lacks(text) and not get(p for word, p in later.items() if word in end):
                     break
             return code
 
@@ -229,8 +308,7 @@ def run(
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
         native = [p for p, error in report.not_loading.items() if not _PYTHON_ONLY.search(error)]
         for project in [*(report.failed or (projects if report.code else [])), *native]:
-            absent = [name for name, package in found.get(project, {}).items() if not package]
-            if absent:
+            if absent := forecasts[project].absent:
                 report.not_packaged[project] = absent
     report.seconds = time.monotonic() - start
     return report
@@ -247,15 +325,25 @@ for file in importlib.metadata.files(sys.argv[1]) or []:
     names[parts[0]] = 0
     if file.suffix == ".so":
         names[".".join(parts)] = 1
+loaded, missing = 0, ""
 for name in sorted(names, key=names.get)[:30]:
     if name.split(".")[0] not in ("test", "tests", "setup"):
         try:
             importlib.import_module(name)
+            loaded += 1
         except Exception as error:
-            # An inner module for an optional companion, as Pillow's for tkinter, is not a failure
-            if "." in name and isinstance(error, ModuleNotFoundError):
+            text = f"import {name}: {type(error).__name__}: {error}"
+            # A library for the others to load, as spglib's libsymspg.so
+            if "does not define module export function" in text:
                 continue
-            sys.exit(f"import {name}: {type(error).__name__}: {error}")
+            # Nor is a failure an inner module for an optional companion, as Pillow's for tkinter,
+            # or an example that is installed beside what the project is
+            if isinstance(error, ModuleNotFoundError):
+                missing = missing or ("" if "." in name else text)
+                continue
+            sys.exit(text)
+if missing and not loaded:
+    sys.exit(missing)
 """
 MAX_LOAD = 120  # seconds
 

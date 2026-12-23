@@ -1,0 +1,129 @@
+"""What the source of a project asks the system for, read before anything is built.
+
+A recipe of another distribution can be of a program that only shares the name, and it builds what
+is optional. The source itself says which headers it includes, which modules it asks pkg-config or
+CMake for and what it links with. Nothing of it is run.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import re
+import tarfile
+import urllib.request
+import zipfile
+import zlib
+from collections.abc import Callable, Iterator
+from pathlib import PurePosixPath
+
+PYPI = "https://pypi.org/pypi/"
+FILES = "https://files.pythonhosted.org/"
+MAX_SOURCE = 20 * 1024 * 1024
+TIMEOUT = 20  # seconds
+
+MAX_FILE = 2 * 1024 * 1024
+MAX_FILES = 20_000
+_CODE = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".pyx", ".pxd", ".pxi", ".i"}
+_BUILD = {"setup.py", "meson.build", "CMakeLists.txt", "setup.cfg", "pyproject.toml", "build.py"}
+_BUILD.add("Cargo.lock")
+# Not what an install compiles
+_ASIDE = re.compile(
+    r"(?:^|/)(?:tests?|testing|docs?|examples?|samples?|benchmarks?|demos?|tutorials?|contrib)/",
+    re.I,
+)
+_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([\w./+-]{1,120})[>"]', re.M)
+_EXTERN = re.compile(r'\bextern[ \t]+from[ \t]+["\']<?([\w./+-]{1,120}\.h\w*)>?["\']')
+_WORD = r"[\w.+-]{1,60}"
+_MODULE = re.compile(
+    rf"\bdependency\(\s*['\"]({_WORD})['\"]"
+    rf"|pkg-config[^\n]{{0,80}}?\s--(?:cflags|libs|exists)[^\n\w]{{1,8}}({_WORD})"
+    rf"|pkgconfig\.\w+\(\s*['\"]({_WORD})['\"]"
+    rf"|pkg_(?:check|search)_module[s]?\(\s*\w+\s+(?:(?:REQUIRED|QUIET|IMPORTED_TARGET)\s+)*({_WORD})"
+)
+_CMAKE = re.compile(rf"^\s*find_package\s*\(\s*({_WORD})", re.M | re.I)
+_LIBRARIES = re.compile(
+    r"\blibraries\b\s*(?:=|\+=|:|\.extend\(|\.append\()\s*[\[(]?([^\])\n]{1,300})"
+)
+_LINK = re.compile(r"['\"]-l([\w+.-]{1,40})['\"]")
+_CRATE = re.compile(r'^name = "([\w-]{1,60})"', re.M)
+_QUOTED = re.compile(r"['\"]([\w+.-]{1,40})['\"]")
+
+
+def source_of(project: str, version: str = "") -> bytes:
+    """The source archive on PyPI that pip would build, or nothing: it is only to know more."""
+    wanted = f"{project}/{version}" if version else project
+    try:
+        found = json.loads(_get(f"{PYPI}{wanted}/json"))
+        for file in found["urls"]:
+            if file["packagetype"] == "sdist" and file["size"] <= MAX_SOURCE:
+                data = _get(file["url"]) if file["url"].startswith(FILES) else b""
+                if hashlib.sha256(data).hexdigest() == file["digests"]["sha256"]:
+                    return data
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return b""
+
+
+def _get(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=TIMEOUT) as reply:  # noqa: S310 the two above, https
+        data: bytes = reply.read(MAX_SOURCE + 1)
+    return data
+
+
+def names_of_source(archive: bytes) -> list[str]:
+    """zlib.h, pc:libpq, cmake:OpenSSL, -lpq: in the words survey.provider takes; and crate:x."""
+    try:
+        texts, there = _read(archive)
+    except (OSError, EOFError, ValueError, tarfile.TarError, zipfile.BadZipFile, zlib.error):
+        return []
+    ends = {"/".join(path.parts[-n:]) for path in there for n in (1, 2, 3, 4)}
+    names: dict[str, None] = {}
+    for path, text in texts:
+        if path.name == "Cargo.lock":
+            names |= {f"crate:{name}": None for name in _CRATE.findall(text)}
+        elif path.name in _BUILD or path.suffix in (".cmake", ".py"):
+            for match in _MODULE.finditer(text):
+                names[f"pc:{next(filter(None, match.groups()))}"] = None
+            if path.name == "CMakeLists.txt" or path.suffix == ".cmake":
+                names |= {f"cmake:{name}": None for name in _CMAKE.findall(text)}
+            for words in _LIBRARIES.findall(text):
+                names |= {f"-l{name}": None for name in _QUOTED.findall(words)}
+            names |= {f"-l{name}": None for name in _LINK.findall(text)}
+        if path.suffix in _CODE:
+            for header in _INCLUDE.findall(text) + _EXTERN.findall(text):
+                if header.lstrip("./") not in ends:
+                    names[header] = None
+    return list(names)
+
+
+def _read(archive: bytes) -> tuple[list[tuple[PurePosixPath, str]], list[PurePosixPath]]:
+    """The texts worth reading, and the path of every file."""
+    texts, there = [], []
+    for name, read in _members(archive):
+        path = PurePosixPath(name)
+        there.append(path)
+        inside = "/".join(path.parts[1:])
+        wanted = path.suffix in _CODE or path.name in _BUILD or path.suffix == ".cmake"
+        wanted = wanted or (path.suffix == ".py" and "setup" in path.name.lower())
+        if wanted and not _ASIDE.search(inside):
+            texts.append((path, read().decode(errors="replace")))
+    return texts, there
+
+
+def _members(archive: bytes) -> Iterator[tuple[str, Callable[[], bytes]]]:
+    """Each file and how to read it. Nothing is written to the disk."""
+    if archive.startswith(b"PK"):
+        with zipfile.ZipFile(io.BytesIO(archive)) as opened:
+            for item in opened.infolist()[:MAX_FILES]:
+                if not item.is_dir():
+                    with opened.open(item) as entry:
+                        yield item.filename, lambda entry=entry: entry.read(MAX_FILE)  # type: ignore[misc]
+        return
+    with tarfile.open(fileobj=io.BytesIO(archive)) as packed:
+        for count, member in enumerate(packed):
+            if count >= MAX_FILES:
+                return
+            if member.isfile() and (file := packed.extractfile(member)):
+                yield member.name, lambda file=file: file.read(MAX_FILE)  # type: ignore[misc]

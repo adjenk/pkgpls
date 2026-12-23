@@ -299,6 +299,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"command '({_PROGRAM})' failed: No such file or directory", "bin:{}"),  # setuptools
         (rf"Error: not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # node-gyp
         (rf"(?<![\w+-])({_PROGRAM}) executable not found\. Please set", "bin:{}"),  # pyproj
+        (r"ERROR: Unable to find (CMake)(?!\S)", "bin:cmake"),  # Meson, for a CMake subproject
         (r"(CMake) executable is not found\. Please use", "bin:cmake"),  # cmake-js (taglib3)
         # ruby-gnome's gems (cairo): "checking for cairo version (>= 1.2.0)... no (nonexistent)"
         (
@@ -760,8 +761,9 @@ _OTHER_BUILD = re.compile(r"\b[A-Z]:\\|windows|apple-darwin|-src: failed to buil
 _LS_FLAGS = {"-la", "-lh", "-lah", "-lha", "-lt", "-ltr", "-lR", "-ld"}
 _CRATE = re.compile(r"failed to run custom build command for `([\w-]+)[ `]")
 _COMPLAINT = re.compile(r"not installed|not found|[Mm]issing|is required|[Cc]annot find|MISSING")
+# Not after a prompt, where it is a command that a log shows
 _ADVICE = re.compile(
-    r"\b(?:apt|apt-get|dnf|yum|zypper) install (?:-{1,2}[\w-]+ ){0,4}"
+    r"(?<!\$ )(?<!\$ sudo )\b(?:apt|apt-get|dnf|yum|zypper) install (?:-{1,2}[\w-]+ ){0,4}"
     rf"({_PACKAGE}(?: {_PACKAGE}){{0,20}})"
 )
 _NEAR = 300  # characters between what is missing and how to install it
