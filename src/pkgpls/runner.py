@@ -42,6 +42,7 @@ _NOISE = re.compile(
     r"^\s*(?:[~^\s|]+$|[\u00d7│╰]|\[end of output\]|\[notice\]|(?:note|hint): (?:See above|This )"
     r"|error: (?:subprocess-exited-with-error|metadata-generation-failed|failed-wheel-build)"
     r"|(?:ERROR: )?Failed (?:to build|building wheel)|Traceback \(most recent"
+    r"|(?:\S*-)?(?:gcc|g\+\+|cc|c\+\+|clang|clang\+\+) -|error: Command '?\["
     r"|(?:Collecting|Downloading|Using cached) |.*(?:: started|finished with status '\w+')$)"
 )
 _ERROR = re.compile(r"\berror\b[^\w]*:|Error: |\*\*\* ", re.I)
@@ -63,6 +64,7 @@ _TOOLS |= {"autoconf", "automake", "libtool"}
 
 # Debian and Fedora end the name with Python's version, and openSUSE does not. Seen with py3exiv2
 _BOOST = "-lboost_python"
+_LIBRARY_FOLDERS = ("/usr/lib64", "/usr/lib", "/usr/lib/*-linux-gnu")
 BOOST_PYTHON = (
     "The linker looks for lib{0}.so. If this system has Boost.Python under another name (ls"
     " /usr/lib*/libboost_python*.so) for the same Python, give it that name in a folder of yours:"
@@ -271,12 +273,29 @@ def run(
             if not report.stopped and get(filter(None, packages.values())):
                 return True
             report.advice += [item.advice for item in wrong_versions(text)]
-            report.advice += [BOOST_PYTHON.format(n[2:]) for n in names if n.startswith(_BOOST)]
             if any(map(needs_system_python, names)):
                 report.advice.append(VIRTUALENV)
             return False
 
         begins = 0
+        links = ""
+
+        def linked(text: str) -> bool:
+            """Whether a library that is here under another name was given the one looked for."""
+            nonlocal links
+            wanted = [n[2:] for n in errors_in(text, probes=True) if n.startswith(_BOOST)]
+            for name in wanted:
+                file = _under_another_name(name) if install else ""
+                if not file:
+                    report.advice.append(BOOST_PYTHON.format(name))
+                else:
+                    links = links or tempfile.mkdtemp(prefix="pkgpls-lib-")
+                    link = Path(links, f"lib{name}.so")
+                    if not link.is_symlink():
+                        link.symlink_to(file)
+                        _say(progress, f"lib{name}.so is {file} here, linked for this build only")
+                        return True
+            return False
 
         def attempt(command: Sequence[str], left: Iterable[_Forecast]) -> int:
             nonlocal begins
@@ -288,13 +307,15 @@ def run(
                 _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
                 log.flush()
                 begins = log.tell()
-                code = execute(command, log)
+                code = execute([*_searching(links), *command], log)
                 if code == 0:
                     break
                 text = _read(report.log, begins)
                 # Only the end: a build says what it looks for long before it fails
                 end = "\n".join(telling(text, TAIL)).lower()
                 if lacks(text) or get(p for word, p in hints.items() if word in end):
+                    continue
+                if linked(text):
                     continue
                 # The failure names nothing that a package has: what its build runs and is not here
                 if not get(p for name, p in programs.items() if not shutil.which(name)):
@@ -324,6 +345,8 @@ def run(
                     report.not_loading[project] = error
                 else:
                     loads.add(project)
+        if links:
+            shutil.rmtree(links, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
         native = [p for p, error in report.not_loading.items() if not _PYTHON_ONLY.search(error)]
@@ -332,6 +355,25 @@ def run(
                 report.not_packaged[project] = absent
     report.seconds = time.monotonic() - start
     return report
+
+
+def _searching(folder: str) -> list[str]:
+    """What makes the linker look in this folder too, and keeps where it looked before."""
+    before = os.environ.get("LIBRARY_PATH")
+    return ["env", f"LIBRARY_PATH={folder}{':' + before if before else ''}"] if folder else []
+
+
+def _under_another_name(name: str) -> str:
+    """The only Boost.Python here, if its name does not say that it is for another Python."""
+    files: dict[Path, Path] = {}
+    for folder in _LIBRARY_FOLDERS:
+        for file in sorted(Path("/").glob(f"{folder[1:]}/libboost_python*.so")):
+            files.setdefault(file.resolve(), file)
+    if len(files) != 1:
+        return ""
+    found = next(iter(files.values()))
+    ours, theirs = (re.sub(r"\D", "", text) for text in (name, found.stem))
+    return "" if min(len(ours), len(theirs)) > 1 and ours != theirs else str(found)
 
 
 # Everything the project installed that Python can import: its packages, then its native modules

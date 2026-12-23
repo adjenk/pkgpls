@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -436,9 +437,51 @@ def test_the_programs_of_a_build_are_not_installed_before_it_fails():
     assert report.code == 0 and "autoconf" not in report.installed
 
 
-def test_boost_python_with_the_name_of_another_distribution_is_told():
+def test_boost_python_with_the_name_of_another_distribution_is_told(monkeypatch):
+    monkeypatch.setattr(runner, "_LIBRARY_FOLDERS", ())
     error = "/usr/bin/ld: cannot find -lboost_python313: No such file or directory"
     machine = Machine({"never": error})
     report = machine.run(["make"])
     assert report.installed == ["libboost-python-dev"]
     assert any("libboost_python313.so" in advice for advice in report.advice)
+
+
+def _boost(tmp_path, monkeypatch, *names):
+    for name in names:
+        (tmp_path / name).write_text(name)
+    monkeypatch.setattr(runner, "_LIBRARY_FOLDERS", (str(tmp_path),))
+
+
+def test_boost_python_under_another_name_is_linked_for_the_build(tmp_path, monkeypatch):
+    _boost(tmp_path, monkeypatch, "libboost_python-py3.so")
+    (tmp_path / "libboost_python3.so").symlink_to(tmp_path / "libboost_python-py3.so")
+    seen = []
+
+    class Linker(Machine):
+        def execute(self, argv, log):
+            if argv[0] == "env":
+                link = Path(argv[1].partition("=")[2].split(":")[0], "libboost_python313.so")
+                seen.append((link, link.read_text()))
+                self.lacks = {}
+            return super().execute(argv, log)
+
+    error = "/usr/bin/ld: cannot find -lboost_python313: No such file or directory"
+    report = Linker({"never": error}).run(["make"])
+    assert report.code == 0 and not report.advice
+    assert seen[0][1] == "libboost_python-py3.so" and not seen[0][0].parent.exists()
+
+
+def test_boost_python_of_another_python_is_not_linked(tmp_path, monkeypatch):
+    _boost(tmp_path, monkeypatch, "libboost_python314.so")
+    assert not runner._under_another_name("boost_python313")
+    assert runner._under_another_name("boost_python3").endswith("libboost_python314.so")
+    _boost(tmp_path, monkeypatch, "libboost_python313.so")
+    assert not runner._under_another_name("boost_python3")
+
+
+def test_the_command_line_of_a_compiler_does_not_hide_the_cause():
+    text = """gcc -O2 -Wall -c a.c
+/usr/bin/ld: cannot find -lfoo: No such file or directory
+error: Command '['g++', '-O2']' returned non-zero exit status 1.
+"""
+    assert runner.telling(text, 6) == ["/usr/bin/ld: cannot find -lfoo: No such file or directory"]
