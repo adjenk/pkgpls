@@ -661,3 +661,36 @@ def test_qmake_is_found_under_each_name(tmp_path, monkeypatch):
         runner.shutil, "which", lambda name: {"qmake6": "/usr/bin/qmake6"}.get(name)
     )
     assert runner._qmake_of("6") == "/usr/bin/qmake6"
+
+
+def test_builds_share_the_processors_and_wait_for_memory(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "WAIT", 0.01)
+    free = iter([0, 0, runner.MEMORY_OF_A_BUILD])
+    monkeypatch.setattr(runner, "_free", lambda: next(free, runner.MEMORY_OF_A_BUILD))
+    mine, shares = runner._processors(), []
+
+    def execute(command, log):
+        shares.append(runner._processors())
+        log.write(b"broken" if command == ["b"] else b"")
+        return command == ["b"]
+
+    with (tmp_path / "log").open("wb") as log:
+        failed = runner._at_once({"a": ["a"], "b": ["b"]}, execute, log, 2)
+    assert failed == {"b": "broken"} and runner._processors() == mine
+    if len(mine) > 1:
+        assert all(len(share) < len(mine) for share in shares)
+
+
+def test_no_more_builds_than_there_is_memory_for(monkeypatch):
+    monkeypatch.undo()
+    monkeypatch.setattr(runner, "_processors", lambda: list(range(16)))
+    for builds, width in ((0, 1), (1, 1), (2, 2), (9, runner.MAX_WIDE)):
+        monkeypatch.setattr(runner, "_free", lambda n=builds: n * runner.MEMORY_OF_A_BUILD)
+        assert runner._width() == width
+
+
+def test_a_build_is_killed_before_the_programs_of_the_user(tmp_path):
+    with (tmp_path / "log").open("w+b") as log:
+        assert runner._execute(["sh", "-c", "sleep 0.2; cat /proc/self/oom_score_adj"], log) == 0
+        log.seek(0)
+        assert b"\n800\n" in log.read()

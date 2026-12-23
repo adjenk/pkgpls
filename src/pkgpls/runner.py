@@ -7,6 +7,7 @@ and only packages that the package manager takes from the distribution's own sig
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shlex
@@ -19,6 +20,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from queue import Queue
+from threading import Condition
 from typing import IO
 
 from .distro import Distro, find_distro
@@ -56,7 +59,9 @@ _PIP_VALUES |= {"--python", "--progress-bar", "--cache-dir", "--config-settings"
 # And those that change what is built, not where it goes
 _BUILD_OPTIONS = {"-c", "-i", "-f", "--no-binary", "--only-binary", "--index-url", "--constraint"}
 _BUILD_OPTIONS |= {"--extra-index-url", "--find-links", "--config-settings", "--cache-dir"}
-MEMORY_OF_A_BUILD = 1536 * 1024 * 1024
+MEMORY_OF_A_BUILD = 2560 * 1024 * 1024
+WAIT = 5  # seconds between two looks at the free memory
+_NOT_TO_BE_KILLED = {"sudo", "apt-get", "dnf", "yum", "zypper", "pacman", "apk", "xbps-install"}
 MAX_WIDE = 4
 # The package manager's own lists, which a new container does not have
 _REFRESH = {"debian": "apt-get update -q", "ubuntu": "apt-get update -q"}
@@ -167,14 +172,28 @@ def _wheels(command: Sequence[str], folder: str) -> dict[str, list[str]]:
     return {project: [*build, command[position]] for project, position in at}
 
 
-def _width() -> int:
-    """How many builds this machine takes at the same time."""
+def _free() -> int:
+    """The bytes of memory that builds can take: a container can have less than its machine."""
+    free = 0
     try:
-        free = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
-    except OSError:
-        free = None
-    room = int(free[1]) * 1024 // MEMORY_OF_A_BUILD if free else 1
-    return max(1, min(os.cpu_count() or 1, room, MAX_WIDE))
+        found = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
+        free = int(found[1]) * 1024 if found else 0
+        limit = Path("/sys/fs/cgroup/memory.max").read_text().strip()
+        if limit.isdigit():
+            used = int(Path("/sys/fs/cgroup/memory.current").read_text())
+            free = min(free, int(limit) - used)
+    except (OSError, ValueError):
+        pass  # no such files outside a container
+    return free
+
+
+def _processors() -> list[int]:
+    return sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
+
+
+def _width() -> int:
+    """How many builds this machine takes at the same time. Each starts several compilers."""
+    return max(1, min(len(_processors()) // 2, _free() // MEMORY_OF_A_BUILD, MAX_WIDE))
 
 
 def _at_once(
@@ -184,12 +203,33 @@ def _at_once(
     width: int,
 ) -> dict[str, str]:
     """What each of those that failed says. The log has them one after another."""
+    processors = _processors()
+    shares: Queue[list[int]] = Queue()
+    for number in range(width):
+        shares.put(processors[number::width])
+    turn, running = Condition(), 0
 
     def one(command: Sequence[str]) -> tuple[int, bytes]:
-        with tempfile.TemporaryFile() as own:
-            code = execute(command, own)
-            own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
-            return code, own.read()
+        nonlocal running
+        with turn:
+            while running and _free() < MEMORY_OF_A_BUILD:
+                turn.wait(WAIT)
+            running += 1
+        share = shares.get()
+        try:
+            if share:
+                # Of this thread, and its build inherits it: ninja and nproc count these, and
+                # start as many compilers. All of them for each build took all the memory
+                os.sched_setaffinity(0, share)
+            with tempfile.TemporaryFile() as own:
+                code = execute(command, own)
+                own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
+                return code, own.read()
+        finally:
+            shares.put(share)
+            with turn:
+                running -= 1
+                turn.notify_all()
 
     failed = {}
     with ThreadPoolExecutor(width) as pool:
@@ -676,15 +716,24 @@ def _execute(argv: Sequence[str], log: IO[bytes]) -> int:
     start = time.monotonic()
     try:
         # The command is the one the user gave, or fixed words with checked package names
-        return subprocess.run(  # noqa: S603
+        with subprocess.Popen(  # noqa: S603
             argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env
-        ).returncode
+        ) as process:
+            if argv[0] not in _NOT_TO_BE_KILLED:
+                _offer(process.pid)
+            return process.wait()
     except OSError as error:
         log.write(f"{argv[0]}: {error.strerror}\n".encode())
         return 127
     finally:
         log.write(f"# {time.monotonic() - start:.0f} s\n".encode())
         log.flush()
+
+
+def _offer(pid: int) -> None:
+    """If the memory ends, the kernel takes a compiler and not the user's own programs."""
+    with contextlib.suppress(OSError):
+        Path(f"/proc/{pid}/oom_score_adj").write_text("800")
 
 
 def _read(log: Path, start: int) -> str:
