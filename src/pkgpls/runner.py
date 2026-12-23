@@ -25,7 +25,7 @@ from .distro import Distro, find_distro
 from .hook import is_root
 from .modules import VIRTUALENV, needs_system_python
 from .needs import BESIDE, RECIPES, is_manifest, named, needs_of, projects_in
-from .sources import NO_CONFIGURE, names_of_source, source_of
+from .sources import NO_CONFIGURE, QMAKE, names_of_source, source_of
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
 
@@ -221,6 +221,7 @@ class _Forecast:
     now: set[str] = field(default_factory=set)
     later: dict[str, str] = field(default_factory=dict)  # word of a log -> package
     programs: dict[str, str] = field(default_factory=dict)  # that its build runs -> package
+    qt: str = ""  # its version, for a build that runs qmake
     absent: list[str] = field(default_factory=list)  # Debian's names of what is not packaged
 
 
@@ -240,7 +241,7 @@ def _forecast(
     if asked is None:
         return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
-    words = [word for word in asked if not word.startswith(("crate:", "bin:"))]
+    words = [word for word in asked if not word.startswith(("crate:", "bin:", QMAKE))]
     proofs: dict[str, set[bool]] = {}
     for word in words:
         if package := provider(word, distro):
@@ -257,6 +258,11 @@ def _forecast(
             forecast.later[word] = package
     programs = {word[4:]: provider(word, distro) for word in asked if word.startswith("bin:")}
     forecast.programs = {name: package for name, package in programs.items() if package}
+    if qt := next((word[len(QMAKE) :] for word in asked if word.startswith(QMAKE)), ""):
+        forecast.qt = qt
+        parts = [f"pc:Qt{qt}{part}" for part in ("Core", "Gui", "Widgets", "PrintSupport")]
+        names = ["bin:qmake6" if qt == "6" else "bin:qmake-qt5", *parts]
+        forecast.now |= {package for n in names if (package := provider(n, distro))}
     if NO_CONFIGURE in asked:
         forecast.now |= {forecast.programs[n] for n in _AUTOTOOLS if n in forecast.programs}
     if any(word.startswith("boost/python") for word in words):  # which is not only headers
@@ -373,6 +379,21 @@ def run(
                         return True
             return False
 
+        qmakes: dict[str, str] = {}
+
+        def searching(left: Iterable[_Forecast]) -> list[str]:
+            """What the environment of these builds needs besides the packages."""
+            versions = {one.qt for one in left} - {""}
+            qt = versions.pop() if len(versions) == 1 else ""
+            if install and qt and not qmakes.get(qt) and (program := _qmake_of(qt)):
+                qmakes[qt] = tempfile.mkdtemp(prefix="pkgpls-bin-")
+                # Not a link: qmake looks for Qt from where it was called
+                wrapper = Path(qmakes[qt], "qmake")
+                wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(program)} "$@"\n')
+                wrapper.chmod(0o755)
+                _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
+            return _searching(links, qmakes.get(qt, ""))
+
         def helps(text: str, left: Iterable[_Forecast]) -> bool:
             """Whether something was done about what this failure says."""
             # Only the end: a build says what it looks for long before it fails
@@ -416,7 +437,8 @@ def run(
                 _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
                 log.flush()
                 begins = log.tell()
-                code = execute([*_searching(links), *command], log)
+                mine = forecasts.values() if together else left
+                code = execute([*searching(mine), *command], log)
                 if code == 0:
                     break
                 text = _read(report.log, begins)
@@ -446,8 +468,7 @@ def run(
                 report.rounds += 1
                 names = " ".join(project.partition(":")[2] for project in left)
                 _say(progress, f"round {report.rounds}: building {names}, {width} at a time")
-                searching = _searching(links)
-                again = {project: [*searching, *build] for project, build in left.items()}
+                again = {p: [*searching([forecasts[p]]), *build] for p, build in left.items()}
                 texts = _at_once(again, execute, log, width)
                 if not texts:
                     return not lost
@@ -492,8 +513,8 @@ def run(
                     report.not_loading[project] = error
                 else:
                     loads.add(project)
-        if links:
-            shutil.rmtree(links, ignore_errors=True)
+        for folder in filter(None, (links, *qmakes.values())):
+            shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
         native = [p for p, error in report.not_loading.items() if not _PYTHON_ONLY.search(error)]
@@ -504,10 +525,22 @@ def run(
     return report
 
 
-def _searching(folder: str) -> list[str]:
-    """What makes the linker look in this folder too, and keeps where it looked before."""
-    before = os.environ.get("LIBRARY_PATH")
-    return ["env", f"LIBRARY_PATH={folder}{':' + before if before else ''}"] if folder else []
+def _searching(libraries: str, programs: str) -> list[str]:
+    """What makes a build look in these folders first, and then where it looked before."""
+    paths = []
+    for name, folder in (("LIBRARY_PATH", libraries), ("PATH", programs)):
+        if folder:
+            before = os.environ.get(name)
+            paths.append(f"{name}={folder}{':' + before if before else ''}")
+    return ["env", *paths] if paths else []
+
+
+def _qmake_of(qt: str) -> str:
+    """The qmake of this version of Qt, whatever this distribution calls it."""
+    if found := shutil.which(f"qmake{qt}") or shutil.which(f"qmake-qt{qt}"):
+        return found
+    folders = (f"{folder[1:]}/qt{qt}/bin/qmake" for folder in _LIBRARY_FOLDERS)
+    return next((str(file) for folder in folders for file in Path("/").glob(folder)), "")
 
 
 def _has_library(name: str) -> bool:

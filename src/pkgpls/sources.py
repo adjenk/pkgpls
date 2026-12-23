@@ -43,6 +43,9 @@ _MODULE = re.compile(
     rf"|pkgconfig\.\w+\(\s*['\"]({_WORD})['\"]"
     rf"|pkg_(?:check|search)_module[s]?\(\s*\w+\s+(?:(?:REQUIRED|QUIET|IMPORTED_TARGET)\s+)*({_WORD})"
 )
+# PyQt's own way to build: it runs qmake, which each distribution names in its way
+_PYQT_BUILD = re.compile(r"^\s*requires\s*=.*\bPyQt-builder\b", re.M | re.I)
+QMAKE = "qmake:"  # and the version of Qt
 _CMAKE = re.compile(rf"^\s*find_package\s*\(\s*({_WORD})", re.M | re.I)
 _LIBRARIES = re.compile(
     r"\blibraries\b\s*(?:=|\+=|:|\.extend\(|\.append\()\s*[\[(]?([^\])\n]{1,300})"
@@ -96,6 +99,8 @@ def names_of_source(archive: bytes) -> list[str]:
             if path.name == "CMakeLists.txt" or path.suffix == ".cmake":
                 names |= {f"cmake:{name}": None for name in _CMAKE.findall(text)}
             names |= {f"bin:{name}": None for name in _PROGRAM.findall(text)}
+            if path.name == "pyproject.toml" and _PYQT_BUILD.search(text):
+                names[f"{QMAKE}{6 if re.search('PyQt6', text, re.I) else 5}"] = None
             for words in _LIBRARIES.findall(text):
                 names |= {f"-l{name}": None for name in _QUOTED.findall(words)}
             names |= {f"-l{name}": None for name in _LINK.findall(text)}

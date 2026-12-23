@@ -629,3 +629,35 @@ def test_nothing_is_built_ahead_when_pip_would_not_keep_it(monkeypatch):
 def test_the_width_is_what_the_machine_has_room_for(monkeypatch):
     monkeypatch.undo()
     assert 1 <= runner._width() <= runner.MAX_WIDE
+
+
+@pytest.mark.parametrize("qt, package", [("5", "qtbase5-dev"), ("6", "qt6-base-dev")])
+def test_a_pyqt_project_gets_the_qmake_of_its_qt(qt, package, monkeypatch):
+    monkeypatch.setattr(runner, "_qmake_of", lambda version: f"/opt/qt {version}/qmake")
+    seen = []
+
+    class Qt(Machine):
+        def execute(self, argv, log):
+            if argv[0] == "env":
+                folder = argv[1].removeprefix("PATH=").split(":")[0]
+                seen.append(Path(folder, "qmake").read_text())
+            return super().execute(argv, log)
+
+    machine = Qt({})
+    machine.sources = {"pypi:some": [f"qmake:{qt}"]}
+    report = machine.run(["pip", "install", "--no-binary", "some", "some"])
+    assert report.code == 0 and package in report.installed
+    assert seen == [f"#!/bin/sh\nexec '/opt/qt {qt}/qmake' \"$@\"\n"]
+
+
+def test_qmake_is_found_under_each_name(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    monkeypatch.setattr(runner, "_LIBRARY_FOLDERS", (str(tmp_path),))
+    assert runner._qmake_of("5") == ""
+    (tmp_path / "qt5/bin").mkdir(parents=True)
+    (tmp_path / "qt5/bin/qmake").touch()
+    assert runner._qmake_of("5") == str(tmp_path / "qt5/bin/qmake")
+    monkeypatch.setattr(
+        runner.shutil, "which", lambda name: {"qmake6": "/usr/bin/qmake6"}.get(name)
+    )
+    assert runner._qmake_of("6") == "/usr/bin/qmake6"

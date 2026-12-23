@@ -7,7 +7,7 @@ from elfbuilder import write_elf
 from mapbuilder import write_map
 
 from pkgpls import cli, survey
-from pkgpls.distro import Distro
+from pkgpls.distro import Distro, find_distro
 from pkgpls.survey import names_in, provider
 
 OLD = Distro("debian:12", {"libGL.so.1": "libgl1"}, {"GLIBC": "2.36", "GLIBCXX": "3.4.30"})
@@ -937,3 +937,19 @@ def test_an_install_that_a_log_shows_is_not_an_advice():
     log = "missing, in no package known here: x\n{}zypper install -y --no-recommends gcc make\n"
     assert names_in(log.format("$ ")) == [] and names_in(log.format("$ sudo ")) == []
     assert names_in(log.format("Try: ")) == ["package:gcc", "package:make"]
+
+
+@pytest.mark.parametrize(
+    "name, release, package",
+    [
+        ("QtWidgets/QWidget", "debian:13", "qt6-base-dev"),
+        ("QtWidgets/qwidget.h", "fedora:45", "qt6-qtbase-devel"),
+        ("QtWidgets/QWidget", "opensuse:16.0", "qt6-widgets-devel"),
+        ("cmake:Qt5Widgets", "opensuse:16.0", "libQt5Widgets-devel"),
+        ("cmake:Qt6PrintSupport", "tumbleweed", "qt6-printsupport-devel"),
+        ("cmake:Qt5Widgets", "debian:13", "qtbase5-dev"),
+        ("QtNoSuchModule/x.h", "debian:13", None),
+    ],
+)
+def test_a_module_of_qt_is_in_its_own_package_and_not_in_pyside(name, release, package):
+    assert provider(name, find_distro(release)) == package

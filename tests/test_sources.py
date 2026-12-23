@@ -86,3 +86,10 @@ def test_a_source_that_must_make_its_configure_says_so(ready):
         **({"lib/configure": ""} if ready else {}),
     }
     assert (sources.NO_CONFIGURE in sources.names_of_source(_tar(files))) is not ready
+
+
+@pytest.mark.parametrize("name, qt", [("QScintilla", "5"), ("PyQt6-QScintilla", "6")])
+def test_a_pyqt_project_says_which_qmake_it_runs(name, qt):
+    text = f"[build-system]\nrequires = ['sip', 'PyQt-builder >=1.6']\n[project]\nname = '{name}'\n"
+    names = sources.names_of_source(_tar({"pyproject.toml": text}))
+    assert [n for n in names if n.startswith(sources.QMAKE)] == [f"qmake:{qt}"]

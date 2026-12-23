@@ -1164,6 +1164,11 @@ _IN_SUBDIRECTORY = {
 }
 
 
+# Qt's modules have the same names in each version, and the index has them as pkg-config calls them.
+# PySide has headers in folders of the same names too, and is not what a C++ project includes
+_QT = re.compile(r"cmake:Qt(?P<version>[56])(?P<part>[A-Z]\w+)|Qt(?P<folder>[A-Z]\w+)/.+")
+
+
 def _own(packages: Mapping[str, str] | None, distro: Distro) -> str | None:
     """The release's own entry, which can be empty, or else its family's."""
     return packages.get(distro.id, packages.get(distro.name)) if packages else None
@@ -1178,6 +1183,11 @@ def provider(name: str, distro: Distro) -> str | None:
         return f"{family} {offered}" if enough else None
     if re.fullmatch(r"(?:-l|lib)boost_python-?(?:py)?\d*(?:\.so)?", name):
         return _own(_DEVELOPMENT["boost_python"], distro)
+    if (qt := _QT.fullmatch(name)) and name not in distro.packages:
+        part = qt["part"] or qt["folder"]
+        found = (distro.packages.get(f"pc:Qt{v}{part}") for v in qt["version"] or "65")
+        if (package := next(filter(None, found), None)) or qt["folder"]:
+            return package
     if name.startswith("package:"):
         return _same_files(name.removeprefix("package:"), distro)
     if is_module(name):
