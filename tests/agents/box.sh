@@ -50,6 +50,10 @@ elif [ "${TASK:-new}" = rare5 ]; then
     # before the first one: each round with pkgpls costs less than each one without, and on average
     # at most half of the replies and of the tokens read, with no project lost. The names are of
     # the compiled modules.
+    # Lost at the second round, and stopped there: 1130 s against 1145, 27 replies against 34 and
+    # 1.80 M tokens read against 2.27. The agent gave its whole script to pkgpls in one `sh -c`,
+    # which pkgpls did not read, and then went on without it. ovs needed an older release, and
+    # mpi4py-fft an MPI that the system does not look for.
     projects="uvloop fuse-python pyopencl mpi4py-fft thrift ovs"
     modules="uvloop.loop fuseparts._fuse pyopencl._cl mpi4py_fft.fftw.fftw_xfftn"
     modules="$modules thrift.protocol.fastbinary ovs._json"
