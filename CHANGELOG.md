@@ -27,6 +27,9 @@ Each is then imported, because a build that passed is not yet one that works, an
 which failed, which do not load, and which library this release does not package, with the releases
 that do.
 
+A plain script works too, as agents write them: `pkgpls run --install -- sh -c "python3 -m venv v &&
+v/bin/pip install --no-binary lxml lxml"` runs one command at a time, and each gets all of this.
+
 Before it installs anything, `pkgpls run` reads the source of each project on PyPI, and takes only
 the packages that both the recipe and the source ask for. A recipe can be longer than the build, or
 of another program with the same name: 27 of those are out of the map, after one brought 393

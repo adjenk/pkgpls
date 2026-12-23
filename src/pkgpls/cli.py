@@ -741,12 +741,23 @@ def _run_command(args: argparse.Namespace) -> int:
     from .before import elsewhere  # only this command needs these
     from .needs import RECIPES
     from .runner import run, tail
+    from .script import UNREAD, run_steps, script_of, steps_of
 
     wanted = host_distro_id()
     if not wanted:
         raise UnknownDistro("this system is not supported")
     distro = find_distro(wanted)
-    report = run(args.words, distro, install=args.install)
+    script = script_of(args.words)
+    steps = steps_of(script)
+    report = run_steps(steps, lambda words: run(words, distro, install=args.install))
+    if report is None:
+        report = run(
+            ["sh", "-c", script] if len(args.words) == 1 and script else args.words,
+            distro,
+            install=args.install,
+        )
+        if report.code and "--no-binary" in script:
+            report.advice.append(UNREAD)
     if report.code and not report.failed:
         print("\n".join(map(_safe, tail(report))) + "\n")
     outcome = f"failed with {report.code}" if report.code else "worked"
