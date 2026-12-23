@@ -29,6 +29,9 @@ that do.
 
 On Arch the install command has `--needed`, so that it does not install again what is there.
 
+Of a command that still fails, `pkgpls run` shows the first error and the last lines, without the
+ones that pip writes around them.
+
 `tests/e2e/pip-source.sh` now also imports what it built. On Debian 13 all 15 packages build and 14
 load. The counts of earlier runs are of builds only.
 

@@ -30,7 +30,18 @@ from .verify import OFFICIAL, Check, verify
 MAX_ROUNDS = 8
 MAX_READ = 4 * 1024 * 1024  # the end of a log, where the error is
 TAIL = 25  # lines shown of a command that still fails
-TAIL_OF_EACH = 8
+TAIL_OF_EACH = 6
+# What pip writes around the error of a build, and Python around the line that raised it
+_FRAME = re.compile(
+    r'^[ \t]*File "[^"\n]*(?:/pip/|pip-build-env)[^\n]*\n(?:(?![ \t]*File ")[ \t]+[^\n]*\n)?', re.M
+)
+_NOISE = re.compile(
+    r"^\s*(?:[~^\s|]+$|[\u00d7│╰]|\[end of output\]|\[notice\]|(?:note|hint): (?:See above|This )"
+    r"|error: (?:subprocess-exited-with-error|metadata-generation-failed|failed-wheel-build)"
+    r"|(?:ERROR: )?Failed (?:to build|building wheel)|Traceback \(most recent"
+    r"|(?:Collecting|Downloading|Using cached) |.*(?:: started|finished with status '\w+')$)"
+)
+_ERROR = re.compile(r"\berror\b[^\w]*:|Error: |\*\*\* ", re.I)
 # A Python project that another one imports and does not declare: no system package is the cause
 _PYTHON_ONLY = re.compile(r"No module named '([\w.]+)'")
 MAX_WIDTH = 300
@@ -164,7 +175,10 @@ def run(
                 report.advice.append(VIRTUALENV)
             return False
 
+        begins = 0
+
         def attempt(command: Sequence[str]) -> int:
+            nonlocal begins
             # Once even if the install failed: part of it, or what was here, may be enough
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
@@ -183,7 +197,7 @@ def run(
                 if code := attempt(one):
                     report.code = code
                     log.flush()
-                    report.failed[project] = tail(report.log)[-TAIL_OF_EACH:]
+                    report.failed[project] = telling(_read(report.log, begins), TAIL_OF_EACH)
                 else:
                     report.worked.append(project)
         loads = set()
@@ -315,8 +329,19 @@ def _read(log: Path, start: int) -> str:
 
 
 def tail(log: Path) -> list[str]:
-    lines = [line.rstrip() for line in _read(log, 0).splitlines() if line.strip()]
-    return [line[:MAX_WIDTH] for line in lines[-TAIL:]]
+    return telling(_read(log, 0), TAIL)
+
+
+def telling(text: str, most: int) -> list[str]:
+    """The end of a failure without pip's words around it, and its first error if that is before:
+    compilers go on after it, and the last lines only say that something failed."""
+    raw = [line.rstrip() for line in text.splitlines() if line.strip()]
+    lines = [line.rstrip() for line in _FRAME.sub("", text).splitlines() if line.strip()]
+    lines = [line for line in lines if not _NOISE.match(line)] or raw
+    first = next((i for i, line in enumerate(lines) if _ERROR.search(line)), len(lines))
+    if first < len(lines) - most:
+        lines = [lines[first], *lines[-(most - 1) :]]
+    return [line[:MAX_WIDTH] for line in lines[-most:]]
 
 
 def _say(progress: IO[str] | None, text: str) -> None:

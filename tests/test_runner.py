@@ -249,3 +249,53 @@ def test_an_optional_inner_module_is_not_a_failure(tmp_path, top, inner, error):
         [sys.executable, "-c", script, "proj"], capture_output=True, text=True, check=False
     )
     assert bool(done.returncode) == bool(error) and error in done.stderr
+
+
+PIP_SAYS = """\
+Collecting pyzoltan
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'error'
+  error: subprocess-exited-with-error
+
+  CROSS Preparing metadata (pyproject.toml) did not run successfully.
+  │ exit code: 1
+  ╰─> [21 lines of output]
+      Zoltan Environment variable not set, not using ZOLTAN!
+      Traceback (most recent call last):
+        File "/v/lib/python3.13/site-packages/pip/_vendor/pyproject_hooks/_in_process.py", line 3
+          main()
+          ~~~~^^
+        File "/tmp/pip-build-env-5zg/overlay/lib/setuptools/build_meta.py", line 317, in run_setup
+          exec(code, locals())
+          ~~~~^^^^^^^^^^^^^^^^
+        File "<string>", line 375, in setup_package
+      RuntimeError: There are no extension modules, Nothing to do!
+      [end of output]
+
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+error: metadata-generation-failed
+
+CROSS Encountered error while generating package metadata.
+╰─> See above for output.
+
+note: This is an issue with the package mentioned above, not pip.
+hint: See above for details.
+""".replace("CROSS", "\u00d7")
+
+
+def test_a_failure_is_shown_without_what_pip_says_around_it():
+    assert [line.strip() for line in runner.telling(PIP_SAYS, 6)] == [
+        "Zoltan Environment variable not set, not using ZOLTAN!",
+        'File "<string>", line 375, in setup_package',
+        "RuntimeError: There are no extension modules, Nothing to do!",
+    ]
+
+
+def test_the_first_error_is_shown_even_if_many_follow():
+    text = "cc -c a.c\na.c:1:10: fatal error: hdf.h: No such file\n" + "more\n" * 50 + "gave up\n"
+    lines = runner.telling(text, 4)
+    assert "hdf.h" in lines[0] and lines[-1] == "gave up" and len(lines) == 4
+
+
+def test_a_failure_that_is_all_noise_is_shown_as_it_is():
+    assert runner.telling("Failed to build x\n", 4) == ["Failed to build x"]
