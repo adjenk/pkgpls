@@ -20,6 +20,14 @@ elif [ "${TASK:-new}" = rare ]; then
     # They say what pkgpls gives where it has an answer, not on any project.
     projects="openslide-python sdbus pystemd glcontext pyhdf pybigwig"
     modules="openslide sdbus pystemd.systemd1 glcontext.x11 pyhdf.SD pyBigWig"
+elif [ "${TASK:-new}" = rare2 ]; then
+    # The same draw with seed 20261225, after what TASK=rare taught. Fixed before the first round:
+    # Claude Haiku 5.5, openSUSE Leap 16.0, two rounds on each side. The goal is that each round
+    # with pkgpls costs less than each one without, with at most half the model replies and half
+    # the tokens read on average, and no project less.
+    projects="spglib mrpt rdiff-backup pyeclib python-libdiscid primecountpy"
+    modules="spglib._spglib mrptlib rdiff_backup._librsync pyeclib_c libdiscid
+        primecountpy.primecount"
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
