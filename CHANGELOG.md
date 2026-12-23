@@ -32,6 +32,9 @@ On Arch the install command has `--needed`, so that it does not install again wh
 Of a command that still fails, `pkgpls run` shows the first error and the last lines, without the
 ones that pip writes around them.
 
+Code written for OpenSSL 3 that does not compile with OpenSSL 4 is recognized, with the cure on
+Fedora 45: `openssl3-devel`.
+
 `tests/e2e/pip-source.sh` now also imports what it built. On Debian 13 all 15 packages build and 14
 load. The counts of earlier runs are of builds only.
 

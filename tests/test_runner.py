@@ -299,3 +299,10 @@ def test_the_first_error_is_shown_even_if_many_follow():
 
 def test_a_failure_that_is_all_noise_is_shown_as_it_is():
     assert runner.telling("Failed to build x\n", 4) == ["Failed to build x"]
+
+
+def test_less_of_the_output_is_shown_when_the_cause_is_known(tmp_path):
+    log = tmp_path / "log"
+    log.write_text("line\n" * 100)
+    assert len(runner.tail(runner.Report(1, log))) == runner.TAIL
+    assert len(runner.tail(runner.Report(1, log, advice=["known"]))) == runner.TAIL_OF_EACH

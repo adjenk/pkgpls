@@ -1260,6 +1260,17 @@ TWO_LIBXML2 = (
 )
 
 
+# OpenSSL 4 no longer shows what is inside ASN1_STRING. Seen with yara-python on Fedora 45, where
+# this cure compiled it, and it loaded beside a Python that uses OpenSSL 4
+_OPENSSL_4 = re.compile(r"incomplete (?:typedef|type|definition of type)[^\n]{0,80}asn1_string_st")
+OPENSSL_4 = (
+    "This code is written for OpenSSL 3, and OpenSSL 4 is installed: no package is missing. Fedora"
+    " 45 also has the headers of OpenSSL 3, in place of the others: dnf install --allowerasing"
+    " openssl3-devel. Programs already installed keep their OpenSSL 4. Elsewhere, look for a newer"
+    " version of the project."
+)
+
+
 def wrong_versions(text: str) -> list[WrongVersion]:
     """The libraries that error messages say are there with the wrong version."""
     found = [
@@ -1273,6 +1284,8 @@ def wrong_versions(text: str) -> list[WrongVersion]:
     ]
     if _TWO_LIBXML2.search(text):
         found.append(WrongVersion("libxml2", "", "", TWO_LIBXML2))
+    if _OPENSSL_4.search(text):
+        found.append(WrongVersion("OpenSSL", "", "", OPENSSL_4))
     return list({wrong.name: wrong for wrong in reversed(found)}.values())[::-1]
 
 

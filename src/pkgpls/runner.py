@@ -328,8 +328,9 @@ def _read(log: Path, start: int) -> str:
         return file.read().decode(errors="replace")
 
 
-def tail(log: Path) -> list[str]:
-    return telling(_read(log, 0), TAIL)
+def tail(report: Report) -> list[str]:
+    """Less of it when the cause is known."""
+    return telling(_read(report.log, 0), TAIL_OF_EACH if report.advice else TAIL)
 
 
 def telling(text: str, most: int) -> list[str]:

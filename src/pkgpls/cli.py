@@ -748,7 +748,7 @@ def _run_command(args: argparse.Namespace) -> int:
     distro = find_distro(wanted)
     report = run(args.words, distro, install=args.install)
     if report.code and not report.failed:
-        print("\n".join(map(_safe, tail(report.log))) + "\n")
+        print("\n".join(map(_safe, tail(report))) + "\n")
     outcome = f"failed with {report.code}" if report.code else "worked"
     print(f"{outcome} after {report.rounds} rounds, {report.seconds:.0f} s, log {report.log}")
     if report.installed:

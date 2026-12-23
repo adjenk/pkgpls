@@ -913,3 +913,17 @@ def test_a_library_to_link_is_found_by_the_name_of_its_module():
 
     assert provider("-lpcre", find_distro("ubuntu:24.04", "x86_64")) == "libpcre3-dev"
     assert provider("-lnosuchthing", find_distro("ubuntu:24.04", "x86_64")) is None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "a.c:81:47: error: invalid use of incomplete typedef \u2018ASN1_STRING\u2019 {aka"
+        " \u2018struct asn1_string_st\u2019}",  # gcc, yara-python on Fedora 45
+        "a.c:3:9: error: incomplete definition of type 'struct asn1_string_st'",  # clang
+    ],
+)
+def test_code_for_openssl_3_with_the_headers_of_openssl_4(error):
+    (wrong,) = survey.wrong_versions(error)
+    assert "openssl3-devel" in wrong.advice
+    assert not survey.wrong_versions(error.replace("asn1_string_st", "mine"))
