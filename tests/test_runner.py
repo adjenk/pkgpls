@@ -599,15 +599,18 @@ NEED_ZLIB = ("zlib1g-dev", "fatal error: zlib.h: No such file or directory")
 NEED_GSL = ("libgsl-dev", "fatal error: gsl/gsl_math.h: No such file or directory")
 
 
-def test_projects_are_built_at_the_same_time_and_the_command_installs_them(monkeypatch):
+def test_projects_are_built_at_the_same_time_and_the_command_installs_them(monkeypatch, capsys):
     monkeypatch.setattr(runner, "_width", lambda: 2)
     machine = Wide({"one": NEED_ZLIB, "two": NEED_GSL})
     report = machine.run(THREE)
     builds = [call for call in machine.calls if "wheel" in call]
     assert report.code == 0 and machine.calls[-1] == THREE and machine.built == set(THREE[-3:])
+    said = capsys.readouterr().err
+    assert "three built (0 s" in said and "one not built (0 s" in said and "2 of 2)" in said
     # The third was built once, and -U is not an option of pip wheel
     assert len(builds) == 5 and not any("-U" in call for call in builds)
     assert all("--no-binary" in call and "--no-deps" in call for call in builds)
+    assert all(call[0] == "env" and call[1].startswith("DIST_EXTRA_CONFIG=") for call in builds)
 
 
 def test_what_cannot_be_built_does_not_hold_the_others(monkeypatch):
@@ -616,7 +619,9 @@ def test_what_cannot_be_built_does_not_hold_the_others(monkeypatch):
     report = machine.run(THREE)
     assert report.code == 1 and list(report.failed) == ["pypi:two"]
     assert report.worked == ["pypi:one", "pypi:three"]
-    assert THREE not in machine.calls  # known to fail, and each has its turn alone
+    assert THREE not in machine.calls  # known to fail
+    rest = [word for word in THREE if word != "two"]
+    assert [call for call in machine.calls if call[0] == "pip" and "one" in call] == [rest]
 
 
 def test_nothing_is_built_ahead_when_pip_would_not_keep_it(monkeypatch):

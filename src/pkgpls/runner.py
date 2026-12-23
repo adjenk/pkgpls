@@ -201,16 +201,17 @@ def _at_once(
     execute: Callable[[Sequence[str], IO[bytes]], int],
     log: IO[bytes],
     width: int,
+    progress: IO[str] | None = None,
 ) -> dict[str, str]:
     """What each of those that failed says. The log has them one after another."""
     processors = _processors()
     shares: Queue[list[int]] = Queue()
     for number in range(width):
         shares.put(processors[number::width])
-    turn, running = Condition(), 0
+    turn, running, ended = Condition(), 0, 0
 
-    def one(command: Sequence[str]) -> tuple[int, bytes]:
-        nonlocal running
+    def one(project: str) -> tuple[int, bytes]:
+        nonlocal running, ended
         with turn:
             while running and _free() < MEMORY_OF_A_BUILD:
                 turn.wait(WAIT)
@@ -222,7 +223,13 @@ def _at_once(
                 # start as many compilers. All of them for each build took all the memory
                 os.sched_setaffinity(0, share)
             with tempfile.TemporaryFile() as own:
-                code = execute(command, own)
+                start = time.monotonic()
+                code = execute(commands[project], own)
+                with turn:
+                    ended += 1
+                    how = "not built" if code else "built"
+                    took = f"{time.monotonic() - start:.0f} s, {ended} of {len(commands)}"
+                    _say(progress, f"{project.partition(':')[2] or project} {how} ({took})")
                 own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
                 return code, own.read()
         finally:
@@ -233,7 +240,7 @@ def _at_once(
 
     failed = {}
     with ThreadPoolExecutor(width) as pool:
-        for project, (code, said) in zip(commands, pool.map(one, commands.values()), strict=True):
+        for project, (code, said) in zip(commands, pool.map(one, commands), strict=True):
             log.write(said)
             if code:
                 failed[project] = said.decode(errors="replace")
@@ -504,12 +511,20 @@ def run(
             if len(builds) < 2 or width < 2:
                 return True
             left, said = dict(builds), dict.fromkeys(builds, "")
+            # Setuptools compiles the modules of a project one after another unless it is told.
+            # Two modules that share a source can get in each other's way: that one goes alone
+            settings = Path(folder, "setup.cfg")
+            settings.write_text(f"[build_ext]\nparallel = {max(1, len(_processors()) // width)}\n")
+            quick = [] if "DIST_EXTRA_CONFIG" in os.environ else [f"DIST_EXTRA_CONFIG={settings}"]
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
                 names = " ".join(project.partition(":")[2] for project in left)
                 _say(progress, f"round {report.rounds}: building {names}, {width} at a time")
-                again = {p: [*searching([forecasts[p]]), *build] for p, build in left.items()}
-                texts = _at_once(again, execute, log, width)
+                again = {
+                    p: [*(searching([forecasts[p]]) or ["env"]), *quick, *build]
+                    for p, build in left.items()
+                }
+                texts = _at_once(again, execute, log, width, progress)
                 if not texts:
                     return not lost
                 # What one of them lacked can be what another lacks, but not if it says the same
@@ -534,6 +549,13 @@ def run(
             ready = ahead(_wheels(command, folder))
         if ready:
             report.code = attempt(command, [] if alone else list(forecasts.values()), bool(alone))
+        if not ready and len(alone) - len(set(lost)) > 1:
+            # Those that were built go in together: only the others need a turn alone
+            out = {position for project, position in _projects_at(command) if project in lost}
+            rest = [word for position, word in enumerate(command) if position not in out]
+            if attempt(rest, [], True) == 0:
+                report.worked = [project for project in alone if project not in lost]
+                alone = {project: one for project, one in alone.items() if project in lost}
         if report.code and alone:
             report.code = 0
             for project, one in alone.items():
