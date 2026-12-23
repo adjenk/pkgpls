@@ -449,3 +449,16 @@ def test_apt_says_which_are_installed_already(apt_root):
     assert checks["zlib1g-dev"].installed == "1:1.3.dfsg-1"
     assert checks["libfuse2t64"].installed == ""
     assert checks["libfuse2"].installed == ""
+
+
+def test_dnf_tells_what_is_already_installed():
+    checks = verify.verify(
+        ["fuse-libs", "copr-tool"],
+        run=lambda argv: (
+            "fuse-libs 2.9.9-26.fc45\npackage copr-tool is not installed\n"
+            if argv[0] == "rpm"
+            else ""
+        ),
+        manager="dnf",
+    )
+    assert [check.installed for check in checks] == ["2.9.9-26.fc45", ""]

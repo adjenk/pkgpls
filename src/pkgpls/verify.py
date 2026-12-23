@@ -268,14 +268,15 @@ def _dnf(names: list[str], run: Run, root: Path) -> list[Check]:
             offers.setdefault(words[0], []).append((words[1], words[2]))
     repos = {repo for found in offers.values() for repo, _ in found}
     judged = {repo: _dnf_repo(repo, dnf5, run, root) for repo in sorted(repos)}
+    here = _name_and_version(run(["rpm", "-q", "--qf", "%{NAME} %{EVR}\n", *names]))
     checks = []
     for name in names:
         if name not in offers:
-            checks.append(Check(name, NOT_FOUND))
+            checks.append(Check(name, NOT_FOUND, installed=here.get(name, "")))
             continue
         repo, version = min(offers[name], key=lambda offer: _RANK.index(judged[offer[0]][0]))
         verdict, detail = judged[repo]
-        checks.append(Check(name, verdict, version, repo, detail))
+        checks.append(Check(name, verdict, version, repo, detail, here.get(name, "")))
     return checks
 
 
@@ -303,6 +304,11 @@ def _dnf_repo(repo: str, dnf5: bool, run: Run, root: Path) -> tuple[str, str]:
     if _RPM_KEYS.search(keys):
         return OFFICIAL, "signed with the distribution's key, checked by dnf"
     return THIRD_PARTY, "signed with its own key"
+
+
+def _name_and_version(text: str) -> dict[str, str]:
+    """From lines of two words; "package x is not installed" has more."""
+    return dict(line.split() for line in text.splitlines() if len(line.split()) == 2)
 
 
 def _fields(text: str, separator: str) -> dict[str, str]:
@@ -357,9 +363,7 @@ def _pacman(names: list[str], run: Run, root: Path) -> list[Check]:
         fields = _fields(stanza, ":")
         if fields.get("name"):
             found.setdefault(fields["name"], fields)
-    here = dict(
-        line.split() for line in run(["pacman", "-Q", *names]).splitlines() if line.count(" ") == 1
-    )
+    here = _name_and_version(run(["pacman", "-Q", *names]))
     checks = []
     for name in names:
         fields = found.get(name, {})
