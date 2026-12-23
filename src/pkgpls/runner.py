@@ -8,6 +8,7 @@ and only packages that the package manager takes from the distribution's own sig
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -29,6 +30,9 @@ from .verify import OFFICIAL, Check, verify
 MAX_ROUNDS = 8
 MAX_READ = 4 * 1024 * 1024  # the end of a log, where the error is
 TAIL = 25  # lines shown of a command that still fails
+TAIL_OF_EACH = 8
+# A Python project that another one imports and does not declare: no system package is the cause
+_PYTHON_ONLY = re.compile(r"No module named '([\w.]+)'")
 MAX_WIDTH = 300
 # pip's options that take the next word, which is then not a project
 _PIP_VALUES = {"-c", "-t", "-i", "-f", "--no-binary", "--only-binary", "--index-url", "--target"}
@@ -53,27 +57,49 @@ class Report:
     unknown: list[str] = field(default_factory=list)  # missing, and in no package known here
     advice: list[str] = field(default_factory=list)
     stopped: str = ""
+    worked: list[str] = field(default_factory=list)  # when projects were tried one by one
+    failed: dict[str, list[str]] = field(default_factory=dict)  # with the end of its output
+    not_loading: dict[str, str] = field(default_factory=dict)  # installed, and its import fails
+    not_packaged: dict[str, list[str]] = field(default_factory=dict)  # of those two, what lacks
 
 
 def projects_of(command: Sequence[str]) -> list[str]:
     """What `pip install --no-binary` builds from source, to know its packages before it fails."""
+    return [project for project, _ in _projects_at(command)]
+
+
+def _projects_at(command: Sequence[str]) -> list[tuple[str, int]]:
+    """Each project with its position in the command, or -1 when a file names it."""
     words = list(command)
     if "install" not in words or not any("pip" in Path(w).name for w in words[:4]):
         return []
     if not any(word.startswith("--no-binary") for word in words):
         return []  # wheels need nothing to be built
-    projects: list[str] = []
-    rest = iter(words[words.index("install") + 1 :])
-    for word in rest:
+    projects: list[tuple[str, int]] = []
+    first = words.index("install") + 1
+    rest = iter(enumerate(words[first:], first))
+    for position, word in rest:
         if word in ("-r", "--requirement"):
-            path = Path(next(rest, ""))
+            path = Path(next(rest, (0, ""))[1])
             if path.is_file() and is_manifest(path):
-                projects += projects_in(path)
+                projects += [(project, -1) for project in projects_in(path)]
         elif word in _PIP_VALUES:
-            next(rest, "")
+            next(rest, None)
         elif word[:1].isalnum() and "/" not in word:
-            projects.append(named(word.split("[")[0].split("=")[0].strip("<>!~ ")))
+            projects.append((named(re.split(r"[\[<>=!~; ]", word)[0]), position))
     return projects
+
+
+def _one_by_one(command: Sequence[str]) -> dict[str, list[str]]:
+    """The same command for each project alone: pip installs none of them if one fails."""
+    at = _projects_at(command)
+    if len(at) < 2 or any(position < 0 for _, position in at):
+        return {}
+    every = {position for _, position in at}
+    return {
+        project: [word for i, word in enumerate(command) if i == position or i not in every]
+        for project, position in at
+    }
 
 
 def run(
@@ -83,8 +109,10 @@ def run(
     install: bool,
     execute: Callable[[Sequence[str], IO[bytes]], int] | None = None,
     check: Callable[[Sequence[str]], list[Check]] = verify,
+    load: Callable[[str, str], str] | None = None,
     progress: IO[str] | None = None,
 ) -> Report:
+    load = load or _load
     execute = execute or _execute
     descriptor, name = tempfile.mkstemp(prefix="pkgpls-run-", suffix=".log")
     report = Report(1, Path(name))
@@ -122,29 +150,110 @@ def run(
             before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
         report.advice += [BESIDE[project] for project in found if project in BESIDE]
         get(before)
-        # Once even if the install failed: part of it, or what was here before, may be enough
-        while report.rounds < MAX_ROUNDS:
-            report.rounds += 1
-            _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
-            log.flush()
-            begins = log.tell()
-            report.code = execute(command, log)
-            if report.code == 0:
-                break
-            text = _read(report.log, begins)
+
+        def lacks(text: str) -> bool:
+            """Whether something that this output misses was installed."""
             names = list(dict.fromkeys(logged_errors(text) + errors_in(text, probes=True)))
             names = one_of_each(names, distro)
             names = [n for n in names if not (n.startswith("bin:") and shutil.which(n[4:]))]
             packages = {n: provider(n, distro) for n in names}
-            report.unknown = [n for n, package in packages.items() if not package]
-            wrong = [item.advice for item in wrong_versions(text)]
+            report.unknown += [n for n, p in packages.items() if not p and n not in report.unknown]
+            if not report.stopped and get(filter(None, packages.values())):
+                return True
+            report.advice += [item.advice for item in wrong_versions(text)]
             if any(map(needs_system_python, names)):
-                wrong.append(VIRTUALENV)
-            if report.stopped or not get(filter(None, packages.values())):
-                report.advice += wrong
-                break
+                report.advice.append(VIRTUALENV)
+            return False
+
+        def attempt(command: Sequence[str]) -> int:
+            # Once even if the install failed: part of it, or what was here, may be enough
+            for _ in range(MAX_ROUNDS):
+                report.rounds += 1
+                _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
+                log.flush()
+                begins = log.tell()
+                code = execute(command, log)
+                if code == 0 or not lacks(_read(report.log, begins)):
+                    break
+            return code
+
+        report.code = attempt(command)
+        if report.code and (alone := _one_by_one(command)):
+            report.code = 0
+            for project, one in alone.items():
+                if code := attempt(one):
+                    report.code = code
+                    log.flush()
+                    report.failed[project] = tail(report.log)[-TAIL_OF_EACH:]
+                else:
+                    report.worked.append(project)
+        if python := _python_of(command):
+            for project in report.worked or ([] if report.code else projects):
+                error = load(python, project.partition(":")[2])
+                if error and lacks(error):
+                    error = load(python, project.partition(":")[2])
+                if error:
+                    report.not_loading[project] = error
+        native = [p for p, error in report.not_loading.items() if not _PYTHON_ONLY.search(error)]
+        for project in [*(report.failed or (projects if report.code else [])), *native]:
+            absent = [name for name, package in found.get(project, {}).items() if not package]
+            if absent:
+                report.not_packaged[project] = absent
     report.seconds = time.monotonic() - start
     return report
+
+
+# Everything the project installed that Python can import: its packages, then its native modules
+_IMPORTS = """
+import importlib, importlib.metadata, sys
+names = {}
+for file in importlib.metadata.files(sys.argv[1]) or []:
+    parts = [*file.parts[:-1], file.name.split(".")[0]]
+    if file.suffix not in (".py", ".so") or not all(part.isidentifier() for part in parts):
+        continue
+    names[parts[0]] = 0
+    if file.suffix == ".so":
+        names[".".join(parts)] = 1
+for name in sorted(names, key=names.get)[:30]:
+    if name.split(".")[0] not in ("test", "tests", "setup"):
+        try:
+            importlib.import_module(name)
+        except Exception as error:
+            sys.exit(f"import {name}: {type(error).__name__}: {error}")
+"""
+MAX_LOAD = 120  # seconds
+
+
+def _python_of(command: Sequence[str]) -> str:
+    """The Python that this pip installs for: /venv/bin/python for /venv/bin/pip."""
+    program = Path(command[0])
+    if program.name.startswith("python"):
+        return str(program)
+    if program.name.startswith("pip") and program.parent != Path():
+        beside = program.with_name("python" + program.name[3:])
+        return next((str(p) for p in (beside, program.with_name("python3")) if p.exists()), "")
+    return ""
+
+
+def _load(python: str, project: str) -> str:
+    """Why what was just installed cannot be imported, or nothing: a build that passed is not
+    yet one that works."""
+    try:
+        # The Python of the user's own command, a fixed script and a project's name
+        done = subprocess.run(  # noqa: S603
+            [python, "-I", "-c", _IMPORTS, project],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=MAX_LOAD,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    lines = [line for line in done.stderr.splitlines() if line.strip()]
+    if done.returncode < 0:
+        return f"killed by signal {-done.returncode} when imported"
+    return "\n".join(lines[-5:])[:1000] if done.returncode else ""
 
 
 def _checked(

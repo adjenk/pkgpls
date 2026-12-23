@@ -738,14 +738,16 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _run_command(args: argparse.Namespace) -> int:
-    from .runner import run, tail  # only this command needs it
+    from .before import elsewhere  # only this command needs these
+    from .needs import RECIPES
+    from .runner import run, tail
 
     wanted = host_distro_id()
     if not wanted:
         raise UnknownDistro("this system is not supported")
     distro = find_distro(wanted)
     report = run(args.words, distro, install=args.install)
-    if report.code:
+    if report.code and not report.failed:
         print("\n".join(map(_safe, tail(report.log))) + "\n")
     outcome = f"failed with {report.code}" if report.code else "worked"
     print(f"{outcome} after {report.rounds} rounds, {report.seconds:.0f} s, log {report.log}")
@@ -753,6 +755,20 @@ def _run_command(args: argparse.Namespace) -> int:
         print(f"installed: {' '.join(report.installed)}")
     if report.wanted:
         print(f"to install: {distro.install_command(report.wanted, unattended=True)}")
+    if report.worked:
+        print(f"one by one, worked: {_safe(' '.join(report.worked))}")
+    for project, lines in report.failed.items():
+        print(f"one by one, failed: {_safe(project)}")
+        if project not in report.not_packaged:
+            print("\n".join(f"  {_safe(line)}" for line in lines))
+    for project, error in report.not_loading.items():
+        print(f"installed, but does not load: {_safe(project)}: {_safe(error.splitlines()[0])}")
+    for project, names in report.not_packaged.items():
+        where = (f"{n} (packaged in {', '.join(elsewhere(n, distro) or [RECIPES])})" for n in names)
+        print(
+            f"{_safe(project)} is built with {', '.join(where)}, and {distro.id} has no package of"
+            " it: installing cannot fix this here"
+        )
     for check in report.refused:
         print(f"not installed, {check.verdict}: {_safe(check.package)} {_safe(check.detail)}")
     if report.code and report.unknown:

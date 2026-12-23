@@ -410,7 +410,8 @@ def _zypper(names: list[str], run: Run, root: Path) -> list[Check]:
             verdict, detail = OFFICIAL, "openSUSE repository, signatures checked by zypper"
         else:
             verdict, detail = THIRD_PARTY, "signed with its own key"
-        checks.append(Check(name, verdict, version, url or repo, detail))
+        here = version if fields.get("installed", "").startswith("Yes") else ""
+        checks.append(Check(name, verdict, version, url or repo, detail, here))
     return checks
 
 

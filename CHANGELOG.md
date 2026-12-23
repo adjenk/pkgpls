@@ -22,7 +22,10 @@ when there is no index yet, or when the command uses another repository.
 `pkgpls run -- COMMAND` runs a command and says what it lacks. With `--install` it installs that,
 only from the distribution's own signed repositories, and repeats until the command works, in one
 call with a short output. Commands with `pip install --no-binary` get their packages before the
-first try.
+first try. If one of several projects cannot be built, the others are still installed, one by one.
+Each is then imported, because a build that passed is not yet one that works, and the report says
+which failed, which do not load, and which library this release does not package, with the releases
+that do.
 
 `pkgpls needs` now names the projects it knows nothing about, in its text and as `not_known` in
 JSON. Leaving them out read as "needs nothing", and an agent took it so.

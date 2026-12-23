@@ -13,6 +13,7 @@ class Machine:
 
     def __init__(self, lacks, verdict=OFFICIAL):
         self.lacks, self.verdict, self.calls = dict(lacks), verdict, []
+        self.loads = {}
 
     def execute(self, argv, log):
         self.calls.append(list(argv))
@@ -29,7 +30,14 @@ class Machine:
         return [Check(name, self.verdict) for name in names]
 
     def run(self, command, install=True):
-        return runner.run(command, DEBIAN, install=install, execute=self.execute, check=self.check)
+        return runner.run(
+            command,
+            DEBIAN,
+            install=install,
+            execute=self.execute,
+            check=self.check,
+            load=lambda python, project: self.loads.pop(project, "") if self.loads else "",
+        )
 
     @property
     def installs(self):
@@ -122,3 +130,80 @@ def test_the_command_line(capsys, monkeypatch):
     assert cli.main(["run", "--", "sh", "-c", "echo broken; exit 3"]) == 3
     out = capsys.readouterr().out
     assert "broken" in out and "failed with 3" in out
+
+
+def test_one_project_that_cannot_be_built_does_not_stop_the_others():
+    class Pip(Machine):
+        def execute(self, argv, log):
+            self.calls.append(list(argv))
+            return 1 if "pyhdf" in argv else 0
+
+    machine = Pip({})
+    report = machine.run(["pip", "install", "--no-binary", "sdbus,pyhdf", "sdbus", "pyhdf", "-q"])
+    assert report.worked == ["pypi:sdbus"] and list(report.failed) == ["pypi:pyhdf"]
+    assert report.code == 1
+    assert machine.calls[-2:] == [
+        ["pip", "install", "--no-binary", "sdbus,pyhdf", "sdbus", "-q"],
+        ["pip", "install", "--no-binary", "sdbus,pyhdf", "pyhdf", "-q"],
+    ]
+
+
+def test_what_this_release_does_not_package_is_told_for_what_failed():
+    leap = find_distro("opensuse:16.0")
+    report = runner.run(
+        ["pip", "install", "--no-binary", ":all:", "pyhdf"],
+        leap,
+        install=False,
+        execute=lambda argv, log: 1,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+    )
+    assert report.not_packaged == {"pypi:pyhdf": ["libhdf4-alt-dev"]}
+
+
+def test_what_was_built_must_also_load():
+    machine = Machine({})
+    machine.loads = {"psycopg2": "ImportError: libzbar.so.0: cannot open shared object file"}
+    report = machine.run(["/usr/bin/python3", "-m", *PIP])
+    assert "libzbar0t64" in report.installed and not report.not_loading
+
+    machine.loads = {"psycopg2": "ModuleNotFoundError: No module named 'numpy'"}
+    report = machine.run(["/usr/bin/python3", "-m", *PIP])
+    assert "numpy" in report.not_loading["pypi:psycopg2"]
+
+
+def test_a_missing_python_project_is_not_blamed_on_the_system():
+    leap = find_distro("opensuse:16.0")
+
+    def report(error):
+        return runner.run(
+            ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", ":all:", "pybigwig"],
+            leap,
+            install=False,
+            execute=lambda argv, log: 0,
+            check=lambda names: [Check(name, OFFICIAL) for name in names],
+            load=lambda python, project: error,
+        )
+
+    assert not report("ModuleNotFoundError: No module named 'numpy'").not_packaged
+    assert report("OSError: libBigWig is not here").not_packaged
+
+
+def test_loading_imports_what_the_project_installed(tmp_path):
+    import sys
+
+    assert runner._load(sys.executable, "pytest") == ""
+    assert "PackageNotFoundError" in runner._load(sys.executable, "no-such-project")
+    assert runner._load(str(tmp_path / "python"), "pytest") == ""
+
+
+@pytest.mark.parametrize(
+    ("command", "python"),
+    [
+        (["/usr/bin/python3", "-m", "pip"], "/usr/bin/python3"),
+        (["pip", "install"], ""),  # some Python of the PATH
+        (["/nowhere/bin/pip", "install"], ""),
+        (["make"], ""),
+    ],
+)
+def test_the_python_of_a_pip_is_the_one_beside_it(command, python):
+    assert runner._python_of(command) == python

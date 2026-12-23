@@ -140,10 +140,10 @@ def right_names(names: Sequence[str], distro: Distro, manager: str, run: Run = _
         close = [other for other in alike.get(name, []) if other in real]
         if package in real and package != name:
             lines.append(f"- {name}: here it is {package}")
-        elif elsewhere := _elsewhere(name, distro):
+        elif others := elsewhere(name, distro):
             lines.append(
                 f"- {name}: no package of {distro.id} has what it has. Packaged in"
-                f" {', '.join(elsewhere)}"
+                f" {', '.join(others)}"
             )
         elif close:
             lines.append(f"- {name}: unknown. Names that look like it: {', '.join(close)}")
@@ -174,7 +174,7 @@ def _for_builds(package: str) -> bool:
     return package.endswith(("-dev", "-devel"))
 
 
-def _elsewhere(name: str, distro: Distro) -> list[str]:
+def elsewhere(name: str, distro: Distro) -> list[str]:
     """Up to three other distributions, each with its newest release that has these files."""
     found: dict[str, str] = {}
     for release in supported():
