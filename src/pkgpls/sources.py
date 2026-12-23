@@ -23,6 +23,7 @@ FILES = "https://files.pythonhosted.org/"
 MAX_SOURCE = 20 * 1024 * 1024
 TIMEOUT = 20  # seconds
 
+NO_CONFIGURE = "configure.ac"  # its source has this and not the script that it becomes
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 20_000
 _CODE = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".pyx", ".pxd", ".pxi", ".i"}
@@ -104,6 +105,10 @@ def names_of_source(archive: bytes) -> list[str]:
                     names[header] = None
     if "bin:autoreconf" in names:  # which runs these two
         names |= {"bin:automake": None, "bin:libtoolize": None}
+        # Without the configure that it makes, the build cannot do without it
+        makes = {path.parent for path in there if path.name in ("configure.ac", "configure.in")}
+        if makes - {path.parent for path in there if path.name == "configure"}:
+            names[NO_CONFIGURE] = None
     return list(names)
 
 

@@ -25,7 +25,7 @@ from .distro import Distro, find_distro
 from .hook import is_root
 from .modules import VIRTUALENV, needs_system_python
 from .needs import BESIDE, RECIPES, is_manifest, named, needs_of, projects_in
-from .sources import names_of_source, source_of
+from .sources import NO_CONFIGURE, names_of_source, source_of
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
 
@@ -61,6 +61,8 @@ _INDEX = ("-i", "--index-url", "--extra-index-url", "-f", "--find-links", "--no-
 # A build says which of these it lacks, and its log speaks of them when it does not
 _TOOLS = {"cmake", "swig", "gfortran", "pkgconf", "bison", "flex", "nasm", "yasm", "gperf", "git"}
 _TOOLS |= {"autoconf", "automake", "libtool"}
+_AUTOTOOLS = ("autoreconf", "automake", "libtoolize")
+_FAILED = re.compile(r"Failed building (?:wheel|editable) for (\S+)")
 
 # Debian and Fedora end the name with Python's version, and openSUSE does not. Seen with py3exiv2
 _BOOST = "-lboost_python"
@@ -190,6 +192,11 @@ def _forecast(
             forecast.later[word] = package
     programs = {word[4:]: provider(word, distro) for word in asked if word.startswith("bin:")}
     forecast.programs = {name: package for name, package in programs.items() if package}
+    if NO_CONFIGURE in asked:
+        forecast.now |= {forecast.programs[n] for n in _AUTOTOOLS if n in forecast.programs}
+    if any(word.startswith("boost/python") for word in words):  # which is not only headers
+        both = provider("boost/python.hpp", distro), provider(f"{_BOOST}3", distro)
+        forecast.now |= {package for package in both if package}
     if absent:
         debian = find_distro(RECIPES)
         there = {provider(word, debian) for word in words}
@@ -297,7 +304,9 @@ def run(
                         return True
             return False
 
-        def attempt(command: Sequence[str], left: Iterable[_Forecast]) -> int:
+        def attempt(
+            command: Sequence[str], left: Iterable[_Forecast], together: bool = False
+        ) -> int:
             nonlocal begins
             hints = {word: p for one in left for word, p in one.later.items()}
             programs = {name: p for one in left for name, p in one.programs.items()}
@@ -313,6 +322,10 @@ def run(
                 text = _read(report.log, begins)
                 # Only the end: a build says what it looks for long before it fails
                 end = "\n".join(telling(text, TAIL)).lower()
+                if together and len(set(_FAILED.findall(text))) > 1:
+                    # Each on its own from here: together, all of them are built again for one
+                    lacks(text)
+                    break
                 if lacks(text) or get(p for word, p in hints.items() if word in end):
                     continue
                 if linked(text):
@@ -325,7 +338,7 @@ def run(
         alone = _one_by_one(command)
         # pip ends with the names of all the projects, and hiredis there says nothing of libhiredis:
         # what was left out waits for the project that fails alone
-        report.code = attempt(command, [] if alone else list(forecasts.values()))
+        report.code = attempt(command, [] if alone else list(forecasts.values()), bool(alone))
         if report.code and alone:
             report.code = 0
             for project, one in alone.items():
@@ -476,6 +489,7 @@ def _execute(argv: Sequence[str], log: IO[bytes]) -> int:
     log.write(f"\n$ {shlex.join(argv)}\n".encode())
     log.flush()
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+    start = time.monotonic()
     try:
         # The command is the one the user gave, or fixed words with checked package names
         return subprocess.run(  # noqa: S603
@@ -484,6 +498,9 @@ def _execute(argv: Sequence[str], log: IO[bytes]) -> int:
     except OSError as error:
         log.write(f"{argv[0]}: {error.strerror}\n".encode())
         return 127
+    finally:
+        log.write(f"# {time.monotonic() - start:.0f} s\n".encode())
+        log.flush()
 
 
 def _read(log: Path, start: int) -> str:

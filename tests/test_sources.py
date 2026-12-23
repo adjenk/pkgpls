@@ -76,3 +76,13 @@ def test_only_the_file_that_pypi_vouches_for_is_read(monkeypatch):
 def test_a_project_that_only_shares_its_name_is_not_in_the_map():
     assert not {"pypi:mrpt", "pypi:tf", "pypi:zookeeper", "pypi:cockpit"} & set(_table())
     assert "pypi:psycopg2" in set(_table())
+
+
+@pytest.mark.parametrize("ready", [True, False])
+def test_a_source_that_must_make_its_configure_says_so(ready):
+    files = {
+        "setup.py": "subprocess.run(['autoreconf', '-i'])",
+        "lib/configure.ac": "",
+        **({"lib/configure": ""} if ready else {}),
+    }
+    assert (sources.NO_CONFIGURE in sources.names_of_source(_tar(files))) is not ready

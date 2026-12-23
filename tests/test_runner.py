@@ -485,3 +485,25 @@ def test_the_command_line_of_a_compiler_does_not_hide_the_cause():
 error: Command '['g++', '-O2']' returned non-zero exit status 1.
 """
     assert runner.telling(text, 6) == ["/usr/bin/ld: cannot find -lfoo: No such file or directory"]
+
+
+def test_when_two_projects_fail_each_goes_on_alone():
+    """Together, both would be compiled again for each package that one of them lacks."""
+    machine = Machine(ZLIB | CURL)
+    two = "ERROR: Failed building wheel for one\nERROR: Failed building wheel for two\n"
+    machine.lacks["zlib1g-dev"] = two + machine.lacks["zlib1g-dev"]
+    report = machine.run(["pip", "install", "--no-binary", ":all:", "one", "two"])
+    whole = [call for call in machine.calls if "one" in call and "two" in call]
+    assert report.code == 0 and len(whole) == 1 and report.worked == ["pypi:one", "pypi:two"]
+
+
+def test_what_a_source_cannot_be_built_without_is_there_before_the_first_try():
+    machine = Machine({})
+    machine.sources = {
+        "pypi:cyvcf2": ["bin:autoreconf", "bin:automake", "bin:libtoolize", "configure.ac"],
+        "pypi:py3exiv2": ["boost/python.hpp"],
+    }
+    report = machine.run(["pip", "install", "--no-binary", ":all:", "cyvcf2", "py3exiv2"])
+    assert {"autoconf", "automake", "libtool"} <= set(report.installed)
+    assert {"libboost-dev", "libboost-python-dev"} <= set(report.installed)
+    assert report.rounds == 1
