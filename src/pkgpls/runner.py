@@ -844,7 +844,11 @@ def run(
         def aside_of(error: str, project: str) -> bool:
             """Whether it loads with a library that is here, in a folder of its own."""
             for name in dict.fromkeys(_NO_LIBRARY.findall(error)):
-                for file in (f for place in _ASIDE for f in Path("/").glob(f"{place[1:]}/{name}")):
+                there = [f for place in _ASIDE for f in Path("/").glob(f"{place[1:]}/{name}")]
+                # Or beside the module itself: simgrid's is not told to look there
+                venv = Path(python).parent.parent
+                there += venv.glob(f"lib/python3*/site-packages/{name}")
+                for file in there:
                     before = os.environ.get("LD_LIBRARY_PATH")
                     os.environ["LD_LIBRARY_PATH"] = f"{file.parent}{':' + before if before else ''}"
                     try:
@@ -1199,6 +1203,9 @@ files = importlib.metadata.files(sys.argv[1]) or []
 single = {file.name.split(".")[0] for file in files if len(file.parts) == 1}
 for file in files:
     parts = [*file.parts[:-1], file.name.split(".")[0]]
+    # pywfa's modules are written as ../../../lib64/python3.13/site-packages/pywfa/align.so
+    if parts[0] == ".." and "site-packages" in parts:
+        parts = parts[parts.index("site-packages") + 1 :]
     if file.suffix not in (".py", ".so") or not all(part.isidentifier() for part in parts):
         continue
     names[parts[0]] = 0

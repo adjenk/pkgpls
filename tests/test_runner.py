@@ -1425,3 +1425,34 @@ def test_what_one_brings_is_for_another_that_had_nothing_left_to_try(monkeypatch
     monkeypatch.setattr(runner, "_width", lambda: 2)
     machine = Wide({"one": ("libgsl-dev", "error: some library is missing"), "two": NEED_GSL})
     assert machine.run(THREE).code == 0
+
+
+def test_a_module_in_the_other_folder_of_libraries_is_imported(tmp_path):
+    code = runner._IMPORTS.replace("importlib.metadata.files(sys.argv[1])", "FILES")
+    (tmp_path / "align.py").write_text("import nowhere\n")
+    file = "../../../lib64/python3.13/site-packages/align.py"
+    start = f"import sys; sys.path.insert(0, {str(tmp_path)!r})\nfrom pathlib import Path\n"
+    argv = [sys.executable, "-c", f"{start}FILES = [Path({file!r})]\n{code}"]
+    done = subprocess.run(argv, capture_output=True, text=True, check=False)
+    assert "No module named 'nowhere'" in done.stderr
+
+
+def test_a_library_beside_its_module_is_told_with_its_folder(tmp_path):
+    folder = tmp_path / "lib" / "python3.13" / "site-packages"
+    folder.mkdir(parents=True)
+    (folder / "libsimgrid.so.4.1").touch()
+    error = "ImportError: libsimgrid.so.4.1: cannot open shared object file: No such file"
+
+    def load(python, project):
+        return "" if str(folder) in runner.os.environ.get("LD_LIBRARY_PATH", "") else error
+
+    report = runner.run(
+        [f"{tmp_path}/bin/python3", "-m", "pip", "install", "--no-binary", "simgrid", "simgrid"],
+        DEBIAN,
+        install=True,
+        execute=lambda argv, log: 0,
+        check=lambda names: [Check(name, OFFICIAL, installed="1") for name in names],
+        load=load,
+        read=lambda command: {},
+    )
+    assert f"LD_LIBRARY_PATH={folder}`" in " ".join(report.advice)
