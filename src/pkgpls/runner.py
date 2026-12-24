@@ -106,6 +106,9 @@ _OF_THE_SYSTEM = re.compile(r"system (RPM) module|(selinux) python bindings", re
 # What setuptools took away in its release 81, and older projects still call
 _OLD_SETUPTOOLS = re.compile(r"unexpected keyword argument 'dry_run'")
 _OLD_CMAKE = re.compile(r"add -DCMAKE_POLICY_VERSION_MINIMUM=([\d.]+) to try configuring anyway")
+# pkg-config leaves out the system's own folders, and some look there for the file themselves
+_NOT_IN_PLACE = re.compile(r"not found (?:in|under) (?:the )?standard (?:locations|places|paths)")
+_ALL_FOLDERS = ("PKG_CONFIG_ALLOW_SYSTEM_LIBS", "PKG_CONFIG_ALLOW_SYSTEM_CFLAGS")
 # One compiler alone took more than there is: without the notes for a debugger, that SUSE's Python
 # asks for, it needs much less, and without its longest optimizations less again
 _NO_MEMORY = re.compile(
@@ -573,6 +576,9 @@ def run(
                 return True
             if (old := _OLD_CMAKE.search(text)) and "CMAKE_POLICY_VERSION_MINIMUM" not in given:
                 given["CMAKE_POLICY_VERSION_MINIMUM"] = [old[1]]
+                new = True
+            if _NOT_IN_PLACE.search(text) and _ALL_FOLDERS[0] not in given:
+                given |= {name: ["1"] for name in _ALL_FOLDERS}
                 new = True
             if _NO_MEMORY.search(text):
                 smaller = [flag for flag in _SMALLER if flag not in given.get("CXXFLAGS", ())][:1]

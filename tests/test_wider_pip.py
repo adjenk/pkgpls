@@ -151,3 +151,11 @@ def test_what_a_build_says_is_read_the_same_inside_pip() -> None:
 def test_cmake_without_a_fortran_compiler() -> None:
     text = "(enable_language):\n  No CMAKE_Fortran_COMPILER could be found.\n"
     assert errors_in(text, probes=False) == ["bin:gfortran"]
+
+
+def test_projects_that_name_the_software_and_no_file() -> None:
+    berkeley = "Can't find a local Oracle Berkeley DB installation.\n"
+    assert errors_in(berkeley, probes=False) == ["-ldb"]
+    assert provider("-ldb", find_distro("opensuse:16.0", "x86_64")) == "libdb-4_8-devel"
+    prolog = "RuntimeError: Failed to find SWI-Prolog components\n"
+    assert errors_in(prolog, probes=False) == ["bin:swipl"]

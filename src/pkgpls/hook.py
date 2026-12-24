@@ -119,6 +119,7 @@ SIGNS = (
     " was found",
     " requires lib",
     "You need a compatible ",
+    "find a local Oracle ",
     "no (nonexistent)",
     "root directory and/or headers",
     "ClangDiagnostic",

@@ -1253,3 +1253,9 @@ def test_a_compiler_that_runs_out_of_memory_is_asked_for_less(monkeypatch):
 def test_the_flags_of_a_python_are_asked_to_it():
     assert "-O" in runner._flags_of(sys.executable)
     assert runner._flags_of("") == runner._flags_of("/nowhere/python") == "-O2"
+
+
+def test_a_library_in_the_systems_own_folder_is_told_by_pkg_config():
+    error = "libsndfile library was not found in standard locations: ['/usr', '/usr/local']\n"
+    report, _ = _built_once(error, "PKG_CONFIG_ALLOW_SYSTEM_LIBS=1")
+    assert report.code == 0
