@@ -105,7 +105,15 @@ _NO_BINDINGS = re.compile(r"'(Qt\w+)/\1mod\.sip' could not be found")
 # The rpm and selinux of PyPI are only a way to those of the system
 _OF_THE_SYSTEM = re.compile(r"system (RPM) module|(selinux) python bindings", re.I)
 # What setuptools took away in its release 81, and older projects still call
-_OLD_SETUPTOOLS = re.compile(r"unexpected keyword argument 'dry_run'")
+# What a build brings from PyPI is the newest, and a source can be from before it
+_LIMITS = (
+    (re.compile(r"unexpected keyword argument 'dry_run'"), "setuptools<81"),
+    (re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: static assertion failed"), "pybind11<3"),
+    (re.compile(r"undeclared name not builtin: long\b"), "Cython<3.1"),
+)
+# A Makefile that does not say what comes before what, and an environment that asks for more than
+# one job at a time
+_UNORDERED = re.compile(r"Fatal error: can't create \S+\.o: No such file or directory")
 _OLD_CMAKE = re.compile(r"add -DCMAKE_POLICY_VERSION_MINIMUM=([\d.]+) to try configuring anyway")
 # pkg-config leaves out the system's own folders, and some look there for the file themselves
 _NOT_IN_PLACE = re.compile(r"not found (?:in|under) (?:the )?standard (?:locations|places|paths)")
@@ -564,8 +572,10 @@ def run(
 
         def usual(name: str) -> str:
             """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
-            if name not in ("CFLAGS", "CXXFLAGS"):
-                return ""
+            if name == "MAKEFLAGS":
+                return ""  # one job, in the place of what the environment asks for
+            if os.environ.get(name) or name not in ("CFLAGS", "CXXFLAGS"):
+                return os.environ.get(name, "")
             if not own_flags:
                 own_flags.append(_flags_of(_python_of(command)))
             return own_flags[0]
@@ -591,18 +601,28 @@ def run(
                 if _ALL_WARNINGS not in text or warning in _STAY:
                     continue
                 # A flag of one language is itself a warning in the other
-                in_c = ending == "c" or (ending == "h" and "++" not in text)
+                in_c = ending == "c" or (ending == "h" and f"cc1: {_ALL_WARNINGS}" in text)
                 name = "CFLAGS" if in_c else "CXXFLAGS"
                 if (flag := f"-Wno-error={warning}") not in given.setdefault(name, []):
                     given[name].append(flag)
                     new = True
-            if _OLD_SETUPTOOLS.search(text) and "PIP_BUILD_CONSTRAINT" not in given:
-                limits = Path(tempfile.mkdtemp(prefix="pkgpls-limits-"), "limits.txt")
-                limits.write_text("setuptools<81\n")
-                # Before 25.3, pip takes for a build the limits of what it installs
-                given["PIP_BUILD_CONSTRAINT"] = given["PIP_CONSTRAINT"] = [str(limits)]
-                _say(progress, "building with setuptools<81, that its setup.py was written for")
-                return True
+            for says, limit in _LIMITS:
+                if not says.search(text):
+                    continue
+                if "PIP_BUILD_CONSTRAINT" not in given:
+                    limits = Path(tempfile.mkdtemp(prefix="pkgpls-limits-"), "limits.txt")
+                    limits.write_text("")
+                    # Before 25.3, pip takes for a build the limits of what it installs
+                    given["PIP_BUILD_CONSTRAINT"] = given["PIP_CONSTRAINT"] = [str(limits)]
+                limits = Path(given["PIP_BUILD_CONSTRAINT"][0])
+                if limit not in (before := limits.read_text()).split():
+                    limits.write_text(f"{before}{limit}\n")
+                    _say(progress, f"building with {limit}, that its source was written for")
+                    return True
+            jobs = "j" in os.environ.get("MAKEFLAGS", "")
+            if jobs and "MAKEFLAGS" not in given and _UNORDERED.search(text):
+                given["MAKEFLAGS"] = ["-j1"]
+                new = True
             if (old := _OLD_CMAKE.search(text)) and "CMAKE_POLICY_VERSION_MINIMUM" not in given:
                 given["CMAKE_POLICY_VERSION_MINIMUM"] = [old[1]]
                 new = True
@@ -674,7 +694,7 @@ def run(
             paths = _searching(links, qmakes.get(qt, ""), str(found))
             given = flags.get(id(left[0]), {}) if len(left) == 1 else {}
             more = [
-                f"{name}={' '.join(filter(None, (os.environ.get(name) or usual(name), *some)))}"
+                f"{name}={' '.join(filter(None, (usual(name), *some)))}"
                 for name, some in given.items()
                 if some
             ]

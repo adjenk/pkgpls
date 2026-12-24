@@ -321,6 +321,9 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"No CMAKE_(Fortran)_COMPILER could be found", "bin:gfortran"),
         (r"Can't find a local Oracle (Berkeley DB) installation", "-ldb"),
         (r"Failed to find (SWI-Prolog) components", "bin:swipl"),  # janus-swi
+        (rf"Could not find required package: ({_MODULE})\.(?!\S)", "{}.pc"),  # ffcv
+        (r"Could not load (OpenGL) library", "libGL.so.1"),  # vispy
+        (r"(GL ES) 2\.0 library not found", "libGLESv2.so.2"),
         # rpy2 asks the program where R is, and then compiles with its headers
         (r"cannot be built without (R) in the PATH", "bin:R libR.pc"),
         # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no

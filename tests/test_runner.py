@@ -1336,3 +1336,51 @@ def test_a_release_from_before_what_the_library_lacks_is_installed(monkeypatch):
 def test_it_is_installed_too_when_the_last_one_does_not_compile(monkeypatch, error):
     report, _, looked = _rpy2(monkeypatch, "rpy2", error, builds=False)
     assert report.code == 0 and looked == ["VK_NEW"]
+
+
+def test_a_warning_in_a_header_goes_to_the_language_that_was_compiled(monkeypatch):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    error = (
+        "-- Check for working CXX compiler: /usr/bin/g++\n"
+        "safe_math.h:11:47: error: comparison of promoted [-Werror=sign-compare]\n"
+        "cc1: all warnings being treated as errors\n"
+    )
+    assert _built_once(error, "CFLAGS=-O2 -Wno-error=sign-compare")[0].code == 0
+
+
+def test_a_makefile_without_an_order_is_run_one_job_at_a_time(monkeypatch):
+    error = "Fatal error: can't create ../build/a.o: No such file or directory\n"
+    monkeypatch.setenv("MAKEFLAGS", "-j2")
+    assert _built_once(error, "MAKEFLAGS=-j1")[0].code == 0
+    monkeypatch.delenv("MAKEFLAGS")
+    report, calls = _built_once(error, "never")
+    assert report.code and not any("MAKEFLAGS=-j1" in call for call in calls)
+
+
+def test_a_source_from_before_the_newest_tools_gets_the_ones_before():
+    errors = [
+        "/x/pybind11/pybind11.h:2693:25: error: static assertion failed: def_property\n",
+        "a.pyx:3:8: undeclared name not builtin: long\n",
+    ]
+    seen = []
+
+    def execute(argv, log):
+        file = next((w.partition("=")[2] for w in argv if w.startswith("PIP_BUILD_CONS")), "")
+        limits = Path(file).read_text().split() if file else []
+        seen.append(limits)
+        if "old" in argv and len(limits) < len(errors):
+            log.write(errors[len(limits)].encode())
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == 0 and seen[-1] == ["pybind11<3", "Cython<3.1"]

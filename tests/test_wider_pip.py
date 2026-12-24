@@ -166,3 +166,14 @@ def test_rpy2_needs_the_program_and_the_headers_of_r() -> None:
     assert errors_in(error, probes=False) == ["bin:R", "libR.pc"]
     suse = find_distro("opensuse:16.0", "x86_64")
     assert [provider(name, suse) for name in ("bin:R", "libR.pc")] == ["R-core", "R-core-devel"]
+
+
+def test_a_package_of_pkg_config_and_opengl_asked_in_words() -> None:
+    suse = find_distro("opensuse:16.0", "x86_64")
+    for said, name, package in (
+        ("RuntimeError: Could not find required package: opencv4.\n", "opencv4.pc", "opencv-devel"),
+        ("WARNING: Could not load OpenGL library.\n", "libGL.so.1", "libglvnd"),
+        ("OSError: GL ES 2.0 library not found\n", "libGLESv2.so.2", "libglvnd"),
+    ):
+        assert errors_in(said, probes=False) == [name]
+        assert provider(name, suse) == package
