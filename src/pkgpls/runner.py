@@ -137,7 +137,7 @@ _STRICTER = re.compile(r"error: .*\[-W(?:error=)?(incompatible-pointer-types)\]"
 # SUSE's Python makes an error of this one, that is a warning elsewhere. In C such a function is
 # only wrong if its value is used (gevent's libev); in C++ the program can go anywhere from there
 _NO_RETURN = re.compile(r"\.[ch]:\d+:\d+: error: .*\[-Werror=(return-type)\]")
-FLAGS = "{0} was compiled with {1}: the compiler that is here refuses its source without it"
+FLAGS = "{0} was built with {1}, set for that build only: it does not build here without it"
 INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2} has {3}"
 
 # What a build of a Python project needs whatever it is

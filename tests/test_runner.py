@@ -1197,7 +1197,7 @@ def test_a_setup_py_older_than_setuptools_81_is_built_with_the_one_before():
         read=lambda command: {},
     )
     assert report.code == 0 and seen and not seen[0].exists()
-    assert not any("compiled with" in line for line in report.advice)
+    assert not any("built with" in line for line in report.advice)
 
 
 def test_a_long_build_is_not_repeated_when_nothing_was_found_for_it(monkeypatch, tmp_path):
@@ -1246,7 +1246,7 @@ def test_a_compiler_that_runs_out_of_memory_is_asked_for_less(monkeypatch):
     assert _built_once(error, "CXXFLAGS=-O2 -g0")[0].rounds == 2
     report, _ = _built_once(error, "CXXFLAGS=-O2 -g0 -O1")
     assert report.code == 0 and report.rounds == 3
-    assert any("compiled with -g0 -O1" in line for line in report.advice)
+    assert any("built with -g0 -O1" in line for line in report.advice)
     assert _built_once(error, "never")[0].code
 
 
