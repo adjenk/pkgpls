@@ -1281,3 +1281,58 @@ def test_a_projects_own_werror_lets_a_newer_compilers_warning_through(monkeypatc
     wrong = "a.cpp:1:2: error: no return statement [-Werror=return-type]\n" + ending
     _, calls = _built_once(wrong, "never")
     assert not any("return-type" in word for argv in calls for word in argv)
+
+
+def _rpy2(monkeypatch, word, error, *, builds=True):
+    """A project whose last release uses a name that the library here is too old to have."""
+    looked = []
+    monkeypatch.setattr(runner, "releases_of", lambda name: [])
+    monkeypatch.setattr(
+        runner, "release_without", lambda name, missing: looked.append(missing) or "3.6.5"
+    )
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if not builds and "rpy2==3.6.5" not in argv:
+            log.write(error.encode())
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "rpy2", word],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(n, OFFICIAL) for n in names],
+        load=lambda python, project: "" if "rpy2==3.6.5" in calls[-1] or not builds else error,
+        read=lambda command: {},
+    )
+    return report, calls, looked
+
+
+def test_a_release_from_before_what_the_library_lacks_is_installed(monkeypatch):
+    error = "ImportError: /x/_api.abi3.so: undefined symbol: R_ClosureEnv"
+    report, calls, looked = _rpy2(monkeypatch, "rpy2", error)
+    assert report.code == 0 and "rpy2==3.6.5" in calls[-1] and looked == ["R_ClosureEnv"]
+    assert not report.not_loading and "rpy2==3.6.5 was installed" in " ".join(report.advice)
+    # Not when the user chose the release, and not for a name of Python or of C++
+    report, calls, looked = _rpy2(monkeypatch, "rpy2==3.6.7", error)
+    assert report.not_loading and not looked
+    for name in ("PyUnicode_New", "_PyLong_New", "_ZN3foo3barEv"):
+        assert not _rpy2(monkeypatch, "rpy2", f"undefined symbol: {name}")[2]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "a.c:1:2: error: 'VK_NEW' undeclared (first use in this function)\n",
+        "a.cpp:1:2: error: \u2018VK_NEW\u2019 was not declared in this scope\n",
+        "a.c:1:2: error: implicit declaration of function \u2018VK_NEW\u2019\n",
+        "ld: a.o: undefined reference to `VK_NEW'\n",
+    ],
+)
+def test_it_is_installed_too_when_the_last_one_does_not_compile(monkeypatch, error):
+    report, _, looked = _rpy2(monkeypatch, "rpy2", error, builds=False)
+    assert report.code == 0 and looked == ["VK_NEW"]

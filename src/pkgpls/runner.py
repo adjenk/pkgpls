@@ -36,6 +36,7 @@ from .sources import (
     QMAKE,
     RUNS,
     names_of_source,
+    release_without,
     releases_of,
     source_of,
 )
@@ -144,6 +145,20 @@ _AS_ERROR = re.compile(r"\.(\w+):\d+:\d+: error: .*\[-Werror=([\w+-]+)=?\]")
 _STAY = {"return-type", "int-conversion", "implicit-int", "implicit-function-declaration"}
 FLAGS = "{0} was built with {1}, set for that build only: it does not build here without it"
 INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2} has {3}"
+
+# What a source asks of a library that does not have it. Of Python itself, an older release of the
+# project would ask for even older things; and a name of C++ is not written so in any source
+_Q = "[`'\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
+_TOO_NEW = re.compile(
+    rf"(?:undefined symbol: |undefined reference to {_Q}"
+    rf"|error: implicit declaration of function {_Q}"
+    rf"|error: {_Q}(?=\w+{_Q} (?:undeclared|was not declared)))"
+    r"(?!_?Py|_Z)(\w+)"
+)
+FITS = (
+    "{0}=={1} was installed, and not the last one, that uses {2}: the library that is here does not"
+    " have it"
+)
 
 # What a build of a Python project needs whatever it is
 _TOOLCHAIN = ("bin:gcc", "bin:g++", "bin:make", "bin:pkg-config", "Python.h")
@@ -890,16 +905,19 @@ def run(
                 if attempt([*rest, *chosen], [], True) == 0:
                     report.worked = [project for project in alone if project not in lost]
                     alone = {project: one for project, one in alone.items() if project in lost}
+        ends = {} if alone else {project: _read(report.log, begins) for project in projects}
         if report.code and alone:
             report.code = 0
             for project, one in alone.items():
                 if project in hopeless:
                     report.code = 1
+                    ends[project] = hopeless[project]
                     report.failed[project] = telling(hopeless[project], TAIL_OF_EACH)
                 elif code := by_itself(project, one):
                     report.code = code
                     log.flush()
-                    report.failed[project] = telling(_read(report.log, begins), TAIL_OF_EACH)
+                    ends[project] = _read(report.log, begins)
+                    report.failed[project] = telling(ends[project], TAIL_OF_EACH)
                 else:
                     report.worked.append(project)
 
@@ -918,12 +936,36 @@ def run(
             report.advice.append(OLDER.format(*older))
             return []
 
+        def without_it(project: str, one: Sequence[str], text: str) -> list[str]:
+            """The command that installed a release from before a name that is missing here."""
+            position = _projects_at(one)[0][1]
+            if not install or position < 0 or not re.fullmatch(r"[\w.-]+", one[position]):
+                return []
+            for name in list(dict.fromkeys(_TOO_NEW.findall(text)))[:MAX_NAMES]:
+                if version := release_without(project.partition(":")[2], name):
+                    _say(progress, f"{name} is not in the library here, and {version} is before it")
+                    fits = [*one[:position], f"{one[position]}=={version}", *one[position + 1 :]]
+                    if attempt(fits, [forecasts[project]]) == 0:
+                        report.advice.append(FITS.format(one[position], version, name))
+                        return fits
+                    return []
+            return []
+
         for project in list(report.failed):
-            if with_older(project, alone.get(project) or list(command)):
+            own = alone.get(project) or list(command)
+            if with_older(project, own) or without_it(project, own, ends.get(project, "")):
                 report.failed.pop(project)
                 report.worked.append(project)
                 report.code = 1 if report.failed else 0
-        if report.code and not alone and len(projects) == 1 and with_older(projects[0], command):
+        if (
+            report.code
+            and not alone
+            and len(projects) == 1
+            and (
+                with_older(projects[0], command)
+                or without_it(projects[0], command, ends.get(projects[0], ""))
+            )
+        ):
             report.code = 0
         loads = set()
         singles = _one_by_one(command) or (
@@ -945,6 +987,8 @@ def run(
                     whole(project, singles[project])
                     error = load(python, project.partition(":")[2])
                 if error and (system_module(error) or lacks(error)):
+                    error = load(python, project.partition(":")[2])
+                if error and project in singles and without_it(project, singles[project], error):
                     error = load(python, project.partition(":")[2])
                 if error:
                     aside_of(error, project)
@@ -1165,6 +1209,7 @@ if not names and any(".so" in file.name for file in files):
     sys.exit("nothing that Python can import was installed, only libraries")
 """
 NOTHING = "nothing that Python can import"  # as said above
+MAX_NAMES = 3  # missing from a library, that are looked for in the releases of a project
 MAX_LOAD = 120  # seconds
 
 

@@ -22,6 +22,7 @@ PYPI = "https://pypi.org/pypi/"
 FILES = "https://files.pythonhosted.org/"
 MAX_SOURCE = 20 * 1024 * 1024
 TIMEOUT = 20  # seconds
+MAX_RELEASES = 12  # that are read, to find one that is not too new for a library
 
 NO_CONFIGURE = "configure.ac"  # its source has this and not the script that it becomes
 MAX_FILE = 2 * 1024 * 1024
@@ -90,6 +91,30 @@ def releases_of(project: str) -> list[str]:
         return [v for v, files in found.items() if any(f["packagetype"] == "sdist" for f in files)]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return []
+
+
+def release_without(project: str, word: str) -> str:
+    """The newest release whose source does not use this name, if the last one does: a library that
+    is too old for the last can be the one that this other was written for."""
+
+    def numbers(version: str) -> list[int]:
+        return [int(number) for number in version.split(".")]
+
+    plain = [r for r in releases_of(project) if re.fullmatch(r"\d+(\.\d+)*", r)]
+    whole = re.compile(rb"(?<!\w)" + re.escape(word.encode()) + rb"(?!\w)")
+    for place, version in enumerate(sorted(plain, key=numbers, reverse=True)[:MAX_RELEASES]):
+        archive = source_of(project, version)
+        try:
+            uses = any(
+                whole.search(read())
+                for name, read in _members(archive)
+                if PurePosixPath(name).suffix in _CODE | {".py", ".rs"}
+            )
+        except (OSError, EOFError, ValueError, tarfile.TarError, zipfile.BadZipFile, zlib.error):
+            return ""
+        if not uses:
+            return version if place else ""  # not a name of this project, if not in the last
+    return ""
 
 
 def _get(url: str) -> bytes:

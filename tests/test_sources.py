@@ -116,3 +116,15 @@ def test_a_pyqt_project_says_which_qmake_it_runs(name, qt):
 def test_a_program_that_setup_calls_is_known_before_it_fails(files, runs):
     names = sources.names_of_source(_tar(files))
     assert [n for n in names if n.startswith(sources.RUNS)] == runs
+
+
+def test_the_release_from_before_a_name_is_the_newest_that_does_not_use_it(monkeypatch):
+    new = _tar({"src/api.h": "SEXP R_ClosureEnv(SEXP env);\n"})
+    old = _tar({"src/api.h": "SEXP CLOENV(SEXP env);\n"})
+    source = {"3.10": new, "3.9": new, "3.6": old, "3.5": old}
+    monkeypatch.setattr(sources, "releases_of", lambda name: ["3.6", "3.10", "4.0a1", "3.5", "3.9"])
+    monkeypatch.setattr(sources, "source_of", lambda name, version: source.get(version, b""))
+    assert sources.release_without("rpy2-rinterface", "R_ClosureEnv") == "3.6"
+    assert sources.release_without("rpy2-rinterface", "R_Closure") == ""  # part of a name
+    source["3.9"] = b""  # not read: nothing is guessed about those before it
+    assert sources.release_without("rpy2-rinterface", "R_ClosureEnv") == ""
