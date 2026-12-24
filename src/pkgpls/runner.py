@@ -19,7 +19,7 @@ import tempfile
 import time
 import zipfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 from queue import Queue
@@ -313,29 +313,52 @@ def _width() -> int:
     return max(1, min(len(_processors()) // 2, _free() // MEMORY_OF_A_BUILD, MAX_WIDE))
 
 
-def _at_once(
-    commands: Mapping[str, Sequence[str]],
-    execute: Callable[[Sequence[str], IO[bytes]], int],
-    log: IO[bytes],
-    width: int,
-    progress: IO[str] | None = None,
-    took: dict[str, float] | None = None,
-) -> dict[str, str]:
-    """What each of those that failed says. The log has them one after another. The seconds of each
-    go into `took`."""
-    processors = _processors()
-    shares: Queue[list[int]] = Queue()
-    for number in range(width):
-        shares.put(processors[number::width])
-    turn, running, ended = Condition(), 0, 0
+class _Builds:
+    """Builds that run at the same time, each with its share of the processors."""
 
-    def one(project: str) -> tuple[int, bytes]:
-        nonlocal running, ended
-        with turn:
-            while running and _free() < MEMORY_OF_A_BUILD:
-                turn.wait(WAIT)
-            running += 1
-        share = shares.get()
+    def __init__(
+        self,
+        execute: Callable[[Sequence[str], IO[bytes]], int],
+        log: IO[bytes],
+        width: int,
+        progress: IO[str] | None = None,
+    ) -> None:
+        self.execute, self.log, self.width, self.progress = execute, log, width, progress
+        self.running: dict[Future[tuple[int, bytes, float]], str] = {}
+        self._pool = ThreadPoolExecutor(width)
+        self._turn, self._busy = Condition(), 0
+        self._shares: Queue[list[int]] = Queue()
+        processors = _processors()
+        for number in range(width):
+            self._shares.put(processors[number::width])
+
+    def __enter__(self) -> _Builds:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._pool.shutdown()
+
+    def start(self, project: str, command: Sequence[str]) -> None:
+        self.running[self._pool.submit(self._one, project, command)] = project
+
+    def ended(self) -> dict[str, tuple[str | None, float]]:
+        """Those that ended, one at least: what each said if it failed, and its seconds. The log
+        has them one after another."""
+        done, _ = wait(self.running, return_when=FIRST_COMPLETED)
+        said: dict[str, tuple[str | None, float]] = {}
+        for one in done:
+            code, text, seconds = one.result()
+            self.log.write(text)
+            said[self.running.pop(one)] = text.decode(errors="replace") if code else None, seconds
+        self.log.flush()
+        return said
+
+    def _one(self, project: str, command: Sequence[str]) -> tuple[int, bytes, float]:
+        with self._turn:
+            while self._busy and _free() < MEMORY_OF_A_BUILD:
+                self._turn.wait(WAIT)
+            self._busy += 1
+        share = self._shares.get()
         try:
             if share:
                 # Of this thread, and its build inherits it: ninja and nproc count these, and
@@ -343,31 +366,18 @@ def _at_once(
                 os.sched_setaffinity(0, share)
             with tempfile.TemporaryFile() as own:
                 start = time.monotonic()
-                code = execute(commands[project], own)
-                with turn:
-                    ended += 1
-                    how = "not built" if code else "built"
-                    seconds = time.monotonic() - start
-                    if took is not None:
-                        took[project] = seconds
-                    when = f"{seconds:.0f} s, {ended} of {len(commands)}"
-                    _say(progress, f"{project.partition(':')[2] or project} {how} ({when})")
+                code = self.execute(command, own)
+                seconds = time.monotonic() - start
+                how = "not built" if code else "built"
+                name = project.partition(":")[2] or project
+                _say(self.progress, f"{name} {how} ({seconds:.0f} s)")
                 own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
-                return code, own.read()
+                return code, own.read(), seconds
         finally:
-            shares.put(share)
-            with turn:
-                running -= 1
-                turn.notify_all()
-
-    failed = {}
-    with ThreadPoolExecutor(width) as pool:
-        for project, (code, said) in zip(commands, pool.map(one, commands), strict=True):
-            log.write(said)
-            if code:
-                failed[project] = said.decode(errors="replace")
-    log.flush()
-    return failed
+            self._shares.put(share)
+            with self._turn:
+                self._busy -= 1
+                self._turn.notify_all()
 
 
 def read_sources(command: Sequence[str]) -> dict[str, list[str]]:
@@ -785,7 +795,7 @@ def run(
             width = _width() if install else 1
             if len(builds) < 2 or width < 2:
                 return True
-            left, said = dict(builds), dict.fromkeys(builds, "")
+            waiting, said = list(builds), dict.fromkeys(builds, "")
             # Setuptools compiles the modules of a project one after another unless it is told.
             # Two modules that share a source can get in each other's way: that one goes alone
             settings = Path(folder, "setup.cfg")
@@ -793,42 +803,43 @@ def run(
             nonlocal settling
             settling = aside.submit(_settle, command, folder, execute)
             quick = [] if "DIST_EXTRA_CONFIG" in os.environ else [f"DIST_EXTRA_CONFIG={settings}"]
-            for _ in range(MAX_ROUNDS):
-                report.rounds += 1
-                names = " ".join(project.partition(":")[2] for project in left)
-                _say(progress, f"round {report.rounds}: building {names}, {width} at a time")
-                again = {
-                    p: [*(searching([forecasts[p]]) or ["env"]), *quick, *build]
-                    for p, build in left.items()
-                }
-                took: dict[str, float] = {}
-                had = set(report.installed)
-                texts = _at_once(again, execute, log, width, progress, took)
-                if not texts:
-                    return not lost
-                # What one of them lacked can be what another lacks, but not if it says the same
-                new = {
-                    p: helps(t, [forecasts[p]]) or runs([forecasts[p]]) for p, t in texts.items()
-                }
-                got = set(report.installed) - had
-                for p, t in texts.items():
-                    lacking = one_of_each(errors_in(t, probes=True), distro)
-                    if (
-                        took[p] > LONG
-                        and not new[p]
-                        and not got & {provider(name, distro) for name in lacking}
-                    ):
-                        hopeless[p] = t
-                left = {
-                    p: left[p]
-                    for p, t in texts.items()
-                    if any(new.values()) and end_of(t) != said[p] and p not in hopeless
-                }
-                lost.extend(p for p in texts if p not in left)
-                said |= {p: end_of(t) for p, t in texts.items()}
-                if not left:
-                    break
-            return False
+            names = " ".join(project.partition(":")[2] for project in builds)
+            _say(progress, f"building {names}, {width} at a time")
+            tries, since = dict.fromkeys(builds, 0), dict.fromkeys(builds, 0)
+            parked: list[str] = []  # nothing was found for these, but another can bring it
+            # A short build does not wait for a long one to be tried again
+            with _Builds(execute, log, width, progress) as pool:
+                while waiting or pool.running:
+                    while waiting and len(pool.running) < width:
+                        p = waiting.pop(0)
+                        tries[p] += 1
+                        report.rounds = max(report.rounds, tries[p])
+                        since[p] = len(report.installed)
+                        own = searching([forecasts[p]]) or ["env"]
+                        pool.start(p, [*own, *quick, *builds[p]])
+                    for p, (text, seconds) in pool.ended().items():
+                        if text is None:
+                            continue
+                        had = len(report.installed)
+                        helped = helps(text, [forecasts[p]]) or runs([forecasts[p]])
+                        if len(report.installed) > had:
+                            waiting += parked
+                            parked.clear()
+                        # What one lacked can be what another lacks, but not if it says the same
+                        got = set(report.installed[since[p] :])
+                        same, said[p] = end_of(text) == said[p], end_of(text)
+                        lacking = one_of_each(errors_in(text, probes=True), distro)
+                        useful = helped or got & {provider(name, distro) for name in lacking}
+                        if seconds > LONG and not useful:
+                            hopeless[p] = text
+                        if p in hopeless or same or tries[p] >= MAX_ROUNDS:
+                            lost.append(p)
+                        elif helped or got:
+                            waiting.append(p)
+                        else:
+                            parked.append(p)
+            lost.extend(parked)
+            return not lost
 
         def aside_of(error: str, project: str) -> bool:
             """Whether it loads with a library that is here, in a folder of its own."""

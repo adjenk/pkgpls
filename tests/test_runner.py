@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -632,7 +633,7 @@ def test_projects_are_built_at_the_same_time_and_the_command_installs_them(monke
     builds = [call for call in machine.calls if "wheel" in call]
     assert report.code == 0 and machine.calls[-1] == THREE and machine.built == set(THREE[-3:])
     said = capsys.readouterr().err
-    assert "three built (0 s" in said and "one not built (0 s" in said and "2 of 2)" in said
+    assert "three built (0 s" in said and "one not built (0 s" in said
     # The third was built once, and -U is not an option of pip wheel
     assert len(builds) == 5 and not any("-U" in call for call in builds)
     assert all("--no-binary" in call and "--no-deps" in call for call in builds)
@@ -737,8 +738,13 @@ def test_builds_share_the_processors_and_wait_for_memory(monkeypatch, tmp_path):
         return command == ["b"]
 
     with (tmp_path / "log").open("wb") as log:
-        failed = runner._at_once({"a": ["a"], "b": ["b"]}, execute, log, 2)
-    assert failed == {"b": "broken"} and runner._processors() == mine
+        said = {}
+        with runner._Builds(execute, log, 2) as builds:
+            for name in "ab":
+                builds.start(name, [name])
+            while builds.running:
+                said |= {name: text for name, (text, _) in builds.ended().items()}
+    assert said == {"a": None, "b": "broken"} and runner._processors() == mine
     if len(mine) > 1:
         assert all(len(share) < len(mine) for share in shares)
 
@@ -1384,3 +1390,38 @@ def test_a_source_from_before_the_newest_tools_gets_the_ones_before():
         read=lambda command: {},
     )
     assert report.code == 0 and seen[-1] == ["pybind11<3", "Cython<3.1"]
+
+
+def test_a_short_build_does_not_wait_for_a_long_one(monkeypatch):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    small_is_built = Event()
+    tries = []
+
+    def execute(argv, log):
+        if argv[-1] == "big" and "wheel" in argv:
+            assert small_is_built.wait(20)  # its second try, with the first of the other going on
+        if argv[-1] == "small" and "wheel" in argv:
+            tries.append(argv)
+            if len(tries) == 1:
+                log.write(b"a.c:1:10: fatal error: curl/curl.h: No such file or directory\n")
+                log.flush()
+                return 1
+            small_is_built.set()
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "big", "--no-binary", "small", "big", "small"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == 0 and len(tries) == 2
+
+
+def test_what_one_brings_is_for_another_that_had_nothing_left_to_try(monkeypatch):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    machine = Wide({"one": ("libgsl-dev", "error: some library is missing"), "two": NEED_GSL})
+    assert machine.run(THREE).code == 0
