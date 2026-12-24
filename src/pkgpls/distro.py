@@ -105,15 +105,19 @@ class Table(Mapping[str, str]):
         valid: re.Pattern[str] = PACKAGE,
         programs: Path | None = None,
         modules: Path | None = None,
+        files: Path | None = None,
     ) -> None:
         self._lines = lines
         self._valid = valid
         self._programs_path = programs
         self._modules_path = modules
+        self._files_path = files
 
     def __getitem__(self, name: str) -> str:
         if name.startswith("bin:") and self._programs_path:
             return self._programs[name]
+        if name.startswith("dev:") and self._files_path:
+            return self._files[name]
         if self._modules_path and is_module(name):
             return self._modules[name]
         key = f"\n{name}\t".encode("utf-8", "surrogateescape")
@@ -153,6 +157,8 @@ class Table(Mapping[str, str]):
             names = self._programs.names_of(package)
         if not names and self._modules_path:
             names = self._modules.names_of(package)
+        if not names and self._files_path:
+            names = [name.removeprefix("dev:") for name in self._files.names_of(package)]
         return names
 
     @cached_property
@@ -164,6 +170,11 @@ class Table(Mapping[str, str]):
     def _modules(self) -> Table:
         """What languages load by name, perl:XML::Parser, read only when one is missing."""
         return self._read(self._modules_path)
+
+    @cached_property
+    def _files(self) -> Table:
+        """Headers and libraries that the rest has no answer for, see tools/build_files.py."""
+        return self._read(self._files_path)
 
     def _read(self, path: Path | None) -> Table:
         return read_table(path, self._valid)[0] if path and path.exists() else Table(b"\n")
@@ -348,11 +359,12 @@ def read_table(
     *,
     programs: Path | None = None,
     modules: Path | None = None,
+    files: Path | None = None,
 ) -> tuple[Table, dict[str, str]]:
     """With `programs`, the file of bin: names, read the first time one is looked up. The same for
-    `modules` and what languages load."""
+    `modules` and what languages load, and for `files` and the headers that have no module."""
     header, _, lines = gzip.decompress(path.read_bytes()).partition(b"\n")
-    table = Table(b"\n" + lines, valid, programs, modules)
+    table = Table(b"\n" + lines, valid, programs, modules, files)
     return table, dict(item.split("=") for item in header.decode().split())
 
 
@@ -360,7 +372,10 @@ def read_table(
 def _read_map(data: Path, file: str, changed: int) -> tuple[Table, dict[str, str]]:
     """Once per process, as one missing library is looked up in every release."""
     table, versions = read_table(
-        data / file, programs=data / "programs" / file, modules=data / "modules" / file
+        data / file,
+        programs=data / "programs" / file,
+        modules=data / "modules" / file,
+        files=data / "files" / file,
     )
     return table, _with_gcc(versions)
 

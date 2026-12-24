@@ -1182,6 +1182,24 @@ def _own(packages: Mapping[str, str] | None, distro: Distro) -> str | None:
 
 def provider(name: str, distro: Distro) -> str | None:
     """The package with this library. For GLIBC_2.38, the version the distro has if enough."""
+    # A plugin can have the name of a library: compiz-plugins has a libpng.so of its own
+    linked = distro.packages.get(f"dev:{name}") if name.startswith("-l") else None
+    return linked or _known(name, distro) or _in_files(name, distro)
+
+
+def _in_files(name: str, distro: Distro) -> str | None:
+    """The package whose list of files has this header, or the library that the linker looks for."""
+    if name.startswith("-l") or not name.endswith((".h", ".hh", ".hpp", ".hxx", ".H")):
+        return None
+    if _KERNEL_ONLY.fullmatch(name):
+        return None
+    parts = name.split("/")
+    names = [name, *("/".join(parts[:end]) + "/" for end in range(len(parts) - 1, 0, -1))]
+    found = (distro.packages.get(f"dev:{one}") for one in names)
+    return next(filter(None, found), None)
+
+
+def _known(name: str, distro: Distro) -> str | None:
     if version := _VERSION.fullmatch(name):
         family, wanted = version.groups()
         offered = distro.versions.get(family)
