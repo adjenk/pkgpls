@@ -32,6 +32,7 @@ from .modules import VIRTUALENV, needs_system_python
 from .needs import BESIDE, RECIPES, is_manifest, named, needs_of, projects_in
 from .sources import (
     COMPILED,
+    IN_WHEEL,
     NO_CONFIGURE,
     QMAKE,
     RUNS,
@@ -125,9 +126,30 @@ _NO_MEMORY = re.compile(
     r"virtual memory exhausted|out of memory allocating|Killed signal terminated program cc1"
 )
 _SMALLER = ("-g0", "-O1")
+# A project can add its own -O3 after the flags that it is given, as diode does, and the last one
+# counts: only what comes after all of them is sure
+_COMPILERS = ("gcc", "g++", "cc", "c++")
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
+
+# pip puts what a build asks for in a folder of its own, that only PATH names, and CMake looks for a
+# package there if it is told to
+_TOOLCHAIN_FILE = "CMAKE_TOOLCHAIN_FILE"
+IN_WHEELS = """\
+string(REPLACE ":" ";" _pkgpls_path "$ENV{PATH}")
+foreach(_pkgpls_bin IN LISTS _pkgpls_path)
+  if(_pkgpls_bin MATCHES "pip-build-env")
+    get_filename_component(_pkgpls_env "${_pkgpls_bin}" DIRECTORY)
+    file(GLOB _pkgpls_found "${_pkgpls_env}/lib*/python3*/site-packages/*/share/cmake")
+    list(APPEND CMAKE_PREFIX_PATH ${_pkgpls_found})
+  endif()
+endforeach()
+"""
+# Its libraries change with each release: what is compiled with one does not load with another, so
+# the build has to have the one that will be installed
+_SAME_RELEASE = {"torch"}
+_LIMITED = ("PIP_BUILD_CONSTRAINT", "PIP_CONSTRAINT")  # the second for a pip before 25.3
 
 # Debian's libfftw3-dev has both, and so have the others: a project that wants FFTW can want this
 _COMPANIONS = {"fftw3-devel": "fftw3-threads-devel"}
@@ -415,6 +437,7 @@ class _Forecast:
     later: dict[str, str] = field(default_factory=dict)  # word of a log -> package
     programs: dict[str, str] = field(default_factory=dict)  # that its build runs -> package
     qt: str = ""  # its version, for a build that runs qmake
+    in_wheel: set[str] = field(default_factory=set)  # projects of PyPI that its CMake looks for
     absent: list[str] = field(default_factory=list)  # Debian's names of what is not packaged
 
 
@@ -442,9 +465,8 @@ def _forecast(
     if asked is None:
         return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
-    words = [
-        word for word in asked if not word.startswith(("crate:", "bin:", QMAKE, RUNS, COMPILED))
-    ]
+    others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL)
+    words = [word for word in asked if not word.startswith(others)]
     proofs: dict[str, set[bool]] = {}
     for word in words:
         if package := provider(word, distro):
@@ -465,6 +487,7 @@ def _forecast(
         package = provider(word, distro) if word.startswith(("-l", "pc:")) else None
         if package and package not in forecast.now and _stem(word):
             forecast.later.setdefault(_stem(word), package)
+    forecast.in_wheel = {word[len(IN_WHEEL) :] for word in asked if word.startswith(IN_WHEEL)}
     programs = {word[4:]: provider(word, distro) for word in asked if word.startswith("bin:")}
     forecast.programs = {name: package for name, package in programs.items() if package}
     if qt := next((word[len(QMAKE) :] for word in asked if word.startswith(QMAKE)), ""):
@@ -610,6 +633,20 @@ def run(
         flags: dict[int, dict[str, list[str]]] = {}  # of the forecast of each project
 
         own_flags: list[str] = []
+        small: set[int] = set()  # forecasts whose compiler gets the last word on its size
+        compilers = ""
+
+        def small_compilers() -> str:
+            nonlocal compilers
+            if not compilers:
+                compilers = tempfile.mkdtemp(prefix="pkgpls-cc-")
+                for name in _COMPILERS:
+                    if program := shutil.which(name):
+                        wrapper = Path(compilers, name)
+                        last = " ".join((*_SMALLER, "-fno-lto"))
+                        wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(program)} "$@" {last}\n')
+                        wrapper.chmod(0o755)
+            return compilers
 
         def usual(name: str) -> str:
             """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
@@ -620,6 +657,18 @@ def run(
             if not own_flags:
                 own_flags.append(_flags_of(_python_of(command)))
             return own_flags[0]
+
+        def limited(given: dict[str, list[str]], limit: str) -> bool:
+            """Whether what pip brings for this build has a limit that it did not have."""
+            if _LIMITED[0] not in given:
+                limits = Path(tempfile.mkdtemp(prefix="pkgpls-limits-"), "limits.txt")
+                limits.write_text("")
+                given |= {name: [str(limits)] for name in _LIMITED}
+            limits = Path(given[_LIMITED[0]][0])
+            if limit in (before := limits.read_text()).split():
+                return False
+            limits.write_text(f"{before}{limit}\n")
+            return True
 
         def flagged(text: str, left: Iterable[_Forecast]) -> bool:
             """Whether the compiler told what makes it take a source that is older than it."""
@@ -650,14 +699,7 @@ def run(
             for says, limit in _LIMITS:
                 if not says.search(text):
                     continue
-                if "PIP_BUILD_CONSTRAINT" not in given:
-                    limits = Path(tempfile.mkdtemp(prefix="pkgpls-limits-"), "limits.txt")
-                    limits.write_text("")
-                    # Before 25.3, pip takes for a build the limits of what it installs
-                    given["PIP_BUILD_CONSTRAINT"] = given["PIP_CONSTRAINT"] = [str(limits)]
-                limits = Path(given["PIP_BUILD_CONSTRAINT"][0])
-                if limit not in (before := limits.read_text()).split():
-                    limits.write_text(f"{before}{limit}\n")
+                if limited(given, limit):
                     _say(progress, f"building with {limit}, that its source was written for")
                     return True
             if _OLD_C.search(text) and "-std=gnu17" not in given.setdefault("CFLAGS", []):
@@ -681,6 +723,7 @@ def run(
                 for name in ("CFLAGS", "CXXFLAGS"):
                     given.setdefault(name, []).extend(smaller)
                 if smaller == [_SMALLER[-1]]:  # and then one compiler at a time
+                    small.add(id(mine[0]))
                     given |= {"MAKEFLAGS": ["-j1"], _CMAKE_JOBS: ["1"]}
                 new = new or bool(smaller)
             if new:
@@ -740,7 +783,10 @@ def run(
                 wrapper.chmod(0o755)
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
-            paths = _searching(links, qmakes.get(qt, ""), str(found))
+            programs = [qmakes.get(qt, "")]
+            if len(left) == 1 and id(left[0]) in small:
+                programs.append(small_compilers())
+            paths = _searching(links, ":".join(filter(None, programs)), str(found))
             given = flags.get(id(left[0]), {}) if len(left) == 1 else {}
             more = [
                 f"{name}={' '.join(filter(None, (usual(name), *some)))}"
@@ -848,6 +894,8 @@ def run(
             parked: list[str] = []  # nothing was found for these, but another can bring it
             built: list[str] = []
             positions = dict(_projects_at(command))
+            same = {p: forecasts[p].in_wheel & _SAME_RELEASE for p in builds}
+            held = {p for p in builds if same[p]}
 
             def so_far() -> None:
                 """Install those that were built, while others go on: who waits for this may not
@@ -863,11 +911,28 @@ def run(
                     _say(progress, f"installed so far: {names}")
                 built.clear()
 
+            def turn() -> str | None:
+                """The next to build. One that must be built with the release that pip will choose
+                waits for the choice, if there is nothing else to do."""
+                if held and settling and (settling.done() or not set(waiting) - held):
+                    if not settling.done():
+                        if pool.running:
+                            return None
+                        if built:
+                            so_far()
+                    pins = settling.result()[0]
+                    for one in Path(pins).read_text().split() if pins else []:
+                        for p in held:
+                            if one.partition("==")[0].lower() in same[p]:
+                                limited(flags.setdefault(id(forecasts[p]), {}), one)
+                    held.clear()
+                return next((p for p in waiting if p not in held), None)
+
             # A short build does not wait for a long one to be tried again
             with _Builds(execute, log, width, progress) as pool:
                 while waiting or pool.running:
-                    while waiting and len(pool.running) < width:
-                        p = waiting.pop(0)
+                    while len(pool.running) < width and (p := turn()):
+                        waiting.remove(p)
                         tries[p] += 1
                         report.rounds = max(report.rounds, tries[p])
                         since[p] = len(report.installed)
@@ -891,12 +956,12 @@ def run(
                             parked.clear()
                         # What one lacked can be what another lacks, but not if it says the same
                         got = set(report.installed[since[p] :])
-                        same, said[p] = end_of(text) == said[p], end_of(text)
+                        again, said[p] = end_of(text) == said[p], end_of(text)
                         lacking = one_of_each(errors_in(text, probes=True), distro)
                         useful = helped or got & {provider(name, distro) for name in lacking}
                         if seconds > LONG and not useful:
                             hopeless[p] = text
-                        if p in hopeless or same or tries[p] >= MAX_ROUNDS:
+                        if p in hopeless or again or tries[p] >= MAX_ROUNDS:
                             lost.append(p)
                         elif helped or got:
                             waiting.append(p)
@@ -982,6 +1047,11 @@ def run(
             if version and not _has_library(f"boost_python{version}"):
                 link_to([f"boost_python{version}"])
                 report.advice.clear()  # not looked for yet
+        for forecast in forecasts.values():
+            if install and forecast.in_wheel and not os.environ.get(_TOOLCHAIN_FILE):
+                toolchain = Path(tempfile.mkdtemp(prefix="pkgpls-cmake-"), "in-wheels.cmake")
+                toolchain.write_text(IN_WHEELS)
+                flags.setdefault(id(forecast), {})[_TOOLCHAIN_FILE] = [str(toolchain)]
         alone = _one_by_one(command)
         # pip ends with the names of all the projects, and hiredis there says nothing of libhiredis:
         # what was left out waits for the project that fails alone
@@ -1096,13 +1166,14 @@ def run(
                     loads.add(project)
         for project in projects:
             given = flags.get(id(forecasts[project]), {})
-            for limits in given.pop("PIP_BUILD_CONSTRAINT", []):
-                given.pop("PIP_CONSTRAINT")
-                shutil.rmtree(Path(limits).parent, ignore_errors=True)
+            for name in (_LIMITED[0], _TOOLCHAIN_FILE):
+                for file in given.pop(name, []):
+                    shutil.rmtree(Path(file).parent, ignore_errors=True)
+            given.pop(_LIMITED[1], None)
             if project not in report.failed and any(given.values()):
                 said_flags = _told(given)
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
-        for folder in filter(None, (links, headers, *qmakes.values())):
+        for folder in filter(None, (links, headers, compilers, *qmakes.values())):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
@@ -1204,7 +1275,9 @@ def _flags_of(python: str) -> str:
 def _told(given: Mapping[str, list[str]]) -> str:
     """These settings of a build in words, each flag once."""
     names = ("CFLAGS", "CXXFLAGS")
-    flags = [flag if name in names else f"{name}={flag}" for name in given for flag in given[name]]
+    files = (*_LIMITED, _TOOLCHAIN_FILE)
+    shown = {name: some for name, some in given.items() if name not in files}
+    flags = [flag if name in names else f"{name}={flag}" for name in shown for flag in shown[name]]
     return " ".join(dict.fromkeys(flags))
 
 

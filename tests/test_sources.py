@@ -128,3 +128,10 @@ def test_the_release_from_before_a_name_is_the_newest_that_does_not_use_it(monke
     assert sources.release_without("rpy2-rinterface", "R_Closure") == ""  # part of a name
     source["3.9"] = b""  # not read: nothing is guessed about those before it
     assert sources.release_without("rpy2-rinterface", "R_ClosureEnv") == ""
+
+
+def test_what_cmake_looks_for_and_pip_brings_is_told():
+    needs = '[build-system]\nrequires = [\n "scikit-build-core",\n "torch>=2.10",\n]\n'
+    cmake = "find_package(Torch REQUIRED)\nfind_package(OpenSSL)\n"
+    names = sources.names_of_source(_tar({"pyproject.toml": needs, "CMakeLists.txt": cmake}))
+    assert "cmake-in-wheel:torch" in names and "cmake-in-wheel:openssl" not in names

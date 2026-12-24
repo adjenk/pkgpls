@@ -1,4 +1,7 @@
 import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -15,6 +18,12 @@ from pkgpls.verify import NOT_FOUND, OFFICIAL, THIRD_PARTY, Check
 
 DEBIAN = find_distro("debian:13")
 PIP = ["pip", "install", "--no-binary", "psycopg2", "psycopg2"]
+
+
+@pytest.fixture(autouse=True)
+def _memory(monkeypatch):
+    """How many builds run at the same time does not depend on what else this machine does."""
+    monkeypatch.setattr(runner, "_free", lambda: 64 << 30)
 
 
 class Machine:
@@ -1541,3 +1550,81 @@ def test_a_build_without_memory_has_one_compiler_at_last(monkeypatch):
     machine.run(["pip", "install", "--no-binary", "a", "a"])
     last = [call for call in machine.calls if "a" in call][-1]
     assert {"MAKEFLAGS=-j1", "CMAKE_BUILD_PARALLEL_LEVEL=1"} <= set(last)
+
+
+def test_a_compiler_without_memory_has_the_last_word_on_its_size(monkeypatch, tmp_path):
+    """diode adds an -O3 of its own after the flags that it is given."""
+    for name in ("CFLAGS", "CXXFLAGS", "MAKEFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "g++").write_text('#!/bin/sh\necho "$@"\n')
+    (tmp_path / "g++").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    said = []
+
+    def execute(argv, log):
+        if argv[-1] == "a" and "env" in argv:
+            line = [*argv[: argv.index("pip")], "g++", "-O3", "a.cpp"]
+            said.append(subprocess.run(line, capture_output=True, text=True).stdout.split())
+        log.write(b"" if "-O1" in (said or [[]])[-1] else b"virtual memory exhausted: no\n")
+        log.flush()
+        return 0 if "-O1" in (said or [[]])[-1] else 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code == 0
+    assert said == [["-O3", "a.cpp"], ["-O3", "a.cpp", "-g0", "-O1", "-fno-lto"]]
+
+
+def test_a_build_with_torch_has_the_release_that_will_be_installed(monkeypatch):
+    monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    seen = {}
+    ended = threading.Event()
+
+    def settle(command, folder, execute):
+        ended.wait(20)
+        pins = Path(folder, "pins.txt")
+        pins.write_text("numpy==2.5\ntorch==2.10.0\n")
+        return str(pins), b""
+
+    machine = Wide({})
+    plain = machine.execute
+
+    def execute(argv, log):
+        if "wheel" in argv:
+            given = dict(word.split("=", 1) for word in argv if re.match("(PIP|CMAKE)_", word))
+            seen[argv[-1]] = {name: Path(file).read_text() for name, file in given.items()}
+            if len(seen) == 2:
+                ended.set()  # the other two did not wait for it
+        return plain(argv, log)
+
+    monkeypatch.setattr(runner, "_settle", settle)
+    monkeypatch.setattr(machine, "execute", execute)
+    machine.sources = {"pypi:one": ["cmake-in-wheel:torch"]}
+    report = machine.run(THREE)
+    assert report.code == 0 and list(seen)[-1] == "one" and seen["two"] == seen["three"] == {}
+    limit = "torch==2.10.0\n"
+    assert seen["one"] == {
+        "CMAKE_TOOLCHAIN_FILE": runner.IN_WHEELS,
+        "PIP_BUILD_CONSTRAINT": limit,
+        "PIP_CONSTRAINT": limit,
+    }
+    assert not any("CMAKE_TOOLCHAIN" in line or "PIP_" in line for line in report.advice)
+
+
+@pytest.mark.skipif(not shutil.which("cmake"), reason="it asks CMake itself")
+def test_cmake_finds_what_pip_brought_for_the_build(tmp_path):
+    env = tmp_path / "pip-build-env-x" / "overlay"
+    package = env / "lib64/python3.13/site-packages/torch/share/cmake/Torch"
+    package.mkdir(parents=True)
+    (package / "TorchConfig.cmake").write_text("set(Torch_FOUND 1)\n")
+    (tmp_path / "in-wheels.cmake").write_text(runner.IN_WHEELS)
+    (tmp_path / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.15)\nproject(a NONE)\nfind_package(Torch REQUIRED)\n"
+    )
+    given = {"CMAKE_TOOLCHAIN_FILE": str(tmp_path / "in-wheels.cmake")}
+    path = {"PATH": f"{env}/bin:{os.environ['PATH']}"}
+    line = ["cmake", "-S", str(tmp_path), "-B", str(tmp_path / "b")]
+    assert subprocess.run(line, env=os.environ | path, capture_output=True).returncode
+    shutil.rmtree(tmp_path / "b")
+    assert not subprocess.run(line, env=os.environ | path | given, capture_output=True).returncode

@@ -66,6 +66,10 @@ _RUNS = re.compile(rf"(?:{_CALL}|\[\s*['\"](?=\w+['\"],\s*['\"]-))(cmake|msgfmt)
 COMPILED = "compiled"  # its setup.py has modules to compile, and can go on without them
 _EXTENSION = re.compile(r"\bExtension\(")
 _REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings these as wheels
+# What CMake is asked for and pip brings for the build: the files are in the wheel, where CMake
+# does not look by itself. Seen with deepmd-gnn: it asks for torch and says find_package(Torch)
+IN_WHEEL = "cmake-in-wheel:"
+_REQUIRED = re.compile(r"['\"]([\w.-]{1,60})")
 _QUOTED = re.compile(r"['\"]([\w+.-]{1,40})['\"]")
 
 
@@ -157,6 +161,9 @@ def names_of_source(archive: bytes) -> list[str]:
                 if header.lstrip("./") not in ends:
                     names[header] = None
     names |= {f"{RUNS}{name}": None for name in sorted(runs) if name not in brought}
+    wheels = {name.lower() for name in _REQUIRED.findall(brought)}
+    asked = [name.partition(":")[2].lower() for name in names if name.startswith("cmake:")]
+    names |= {f"{IN_WHEEL}{name}": None for name in asked if name in wheels}
     if "bin:autoreconf" in names:  # which runs these two
         names |= {"bin:automake": None, "bin:libtoolize": None}
         # Without the configure that it makes, the build cannot do without it
