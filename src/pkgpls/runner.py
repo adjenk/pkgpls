@@ -124,6 +124,7 @@ _NO_MEMORY = re.compile(
     r"virtual memory exhausted|out of memory allocating|Killed signal terminated program cc1"
 )
 _SMALLER = ("-g0", "-O1")
+_CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
 
@@ -423,6 +424,14 @@ def _stem(name: str) -> str:
     return name if len(name) > 2 else ""
 
 
+def _for_bindgen(distro: Distro) -> dict[str, str | None]:
+    """What bindgen needs. SUSE's libclang comes without the headers of its own, clang has them."""
+    names = ["libclang.so"]
+    if distro.id.startswith(("opensuse", "tumbleweed")):
+        names.append("bin:clang")
+    return {name: provider(name, distro) for name in names}
+
+
 def _forecast(
     needs: Mapping[str, str | None], asked: Sequence[str] | None, distro: Distro
 ) -> _Forecast:
@@ -443,6 +452,8 @@ def _forecast(
     called = {_stem(word) for word in words} - {""}
     seen |= {package for name, package in needs.items() if package and _stem(name) in called}
     forecast = _Forecast({p for p in needs.values() if p in seen})
+    if "crate:clang-sys" in asked:  # each failure of a Rust project costs all of its build
+        forecast.now |= {package for package in _for_bindgen(distro).values() if package}
     # No recipe has it, and the source both includes it and links with it
     forecast.now |= {package for package, kinds in proofs.items() if len(kinds) == 2}
     for name, package in needs.items():
@@ -554,6 +565,8 @@ def run(
             names = one_of_each(names, distro)
             names = [n for n in names if not (n.startswith("bin:") and shutil.which(n[4:]))]
             packages = {n: provider(n, distro) for n in names}
+            if "libclang.so" in packages:
+                packages |= _for_bindgen(distro)
             if install:
                 for n in [n for n, package in packages.items() if not package]:
                     packages[n] = _development_of(n, distro, check)
@@ -599,7 +612,7 @@ def run(
 
         def usual(name: str) -> str:
             """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
-            if name == "MAKEFLAGS":
+            if name in ("MAKEFLAGS", _CMAKE_JOBS):
                 return ""  # one job, in the place of what the environment asks for
             if os.environ.get(name) or name not in ("CFLAGS", "CXXFLAGS"):
                 return os.environ.get(name, "")
@@ -666,6 +679,8 @@ def run(
                 smaller = [flag for flag in _SMALLER if flag not in given.get("CXXFLAGS", ())][:1]
                 for name in ("CFLAGS", "CXXFLAGS"):
                     given.setdefault(name, []).extend(smaller)
+                if smaller == [_SMALLER[-1]]:  # and then one compiler at a time
+                    given |= {"MAKEFLAGS": ["-j1"], _CMAKE_JOBS: ["1"]}
                 new = new or bool(smaller)
             if new:
                 said = _told(given)
@@ -830,6 +845,26 @@ def run(
             _say(progress, f"building {names}, {width} at a time")
             tries, since = dict.fromkeys(builds, 0), dict.fromkeys(builds, 0)
             parked: list[str] = []  # nothing was found for these, but another can bring it
+            built: list[str] = []
+            positions = dict(_projects_at(command))
+
+            def so_far() -> None:
+                """Install those that were built, when all that is left has already failed once:
+                who waits for this may not wait for the longest of them."""
+                left = [*waiting, *parked, *pool.running.values()]
+                ready = settling and settling.done()
+                if not built or not left or not ready or not all(said[p] for p in left):
+                    return
+                if min(positions.values()) < 0:
+                    return
+                out = {at for project, at in positions.items() if project not in built}
+                some = [word for at, word in enumerate(command) if at not in out]
+                pins = settling.result()[0] if settling else ""
+                if execute([*some, *(["-c", pins] if pins else [])], log) == 0:
+                    names = " ".join(project.partition(":")[2] for project in built)
+                    _say(progress, f"installed so far: {names}")
+                built.clear()
+
             # A short build does not wait for a long one to be tried again
             with _Builds(execute, log, width, progress) as pool:
                 while waiting or pool.running:
@@ -840,11 +875,15 @@ def run(
                         since[p] = len(report.installed)
                         own = searching([forecasts[p]]) or ["env"]
                         pool.start(p, [*own, *quick, *builds[p]])
+                    so_far()
                     for p, (text, seconds) in pool.ended().items():
                         if text is None:
+                            built.append(p)
                             continue
                         had = len(report.installed)
-                        helped = helps(text, [forecasts[p]]) or runs([forecasts[p]])
+                        helped = helps(text, [forecasts[p]])
+                        if not helped and not _NO_MEMORY.search(text):  # no program is missing
+                            helped = runs([forecasts[p]])
                         if len(report.installed) > had:
                             waiting += parked
                             parked.clear()

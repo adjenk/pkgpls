@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from threading import Event
 
@@ -1484,3 +1485,39 @@ def test_a_source_from_before_c23_is_read_as_the_c_it_was(monkeypatch, error):
 def test_what_an_older_cython_wrote_is_written_again():
     error = "enet.c:9:2: error: too few arguments to function \u2018_PyLong_AsByteArray\u2019\n"
     assert _built_once(error, "CYTHON_FORCE_REGEN=1")[0].code == 0
+
+
+def test_a_rust_project_with_bindgen_gets_clang_before_its_first_build():
+    suse = find_distro("opensuse:16.0", "x86_64")
+    assert {"libclang13", "clang21"} <= runner._forecast({}, ["crate:clang-sys"], suse).now
+    here = runner._forecast({}, ["crate:clang-sys"], DEBIAN).now
+    assert here == {"libclang-dev"}
+
+
+def test_what_was_built_is_installed_before_the_longest_ends(monkeypatch, capsys):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "_settle", lambda *_: ("", b""))
+    machine = Wide({"two": NEED_GSL})
+    slow, plain = [], machine.execute
+
+    def execute(argv, log):
+        if "wheel" in argv and argv[-1] == "two":
+            slow.append(argv)
+            time.sleep(0.4 * len(slow))
+        return plain(argv, log)
+
+    monkeypatch.setattr(machine, "execute", execute)
+    report = machine.run(THREE)
+    early = [word for word in THREE if word != "two"]
+    assert report.code == 0 and early in machine.calls and machine.calls[-1] == THREE
+    assert "installed so far: one three" in capsys.readouterr().err
+
+
+def test_a_build_without_memory_has_one_compiler_at_last(monkeypatch):
+    for name in ("CFLAGS", "CXXFLAGS", "MAKEFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    killed = "g++: fatal error: Killed signal terminated program cc1plus\n"
+    machine = Machine({"one": killed})
+    machine.run(["pip", "install", "--no-binary", "a", "a"])
+    last = [call for call in machine.calls if "a" in call][-1]
+    assert {"MAKEFLAGS=-j1", "CMAKE_BUILD_PARALLEL_LEVEL=1"} <= set(last)
