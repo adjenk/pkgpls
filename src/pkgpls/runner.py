@@ -74,6 +74,7 @@ MEMORY_OF_A_BUILD = 2560 * 1024 * 1024
 WAIT = 5  # seconds between two looks at the free memory
 _NOT_TO_BE_KILLED = {"sudo", "apt-get", "dnf", "yum", "zypper", "pacman", "apk", "xbps-install"}
 MAX_WIDE = 4
+PATIENCE = 20  # seconds without news of the last builds, to install those that are ready
 LONG = 120  # seconds of a build that is not repeated only to see
 # The package manager's own lists, which a new container does not have
 _REFRESH = {"debian": "apt-get update -q", "ubuntu": "apt-get update -q"}
@@ -354,10 +355,10 @@ class _Builds:
     def start(self, project: str, command: Sequence[str]) -> None:
         self.running[self._pool.submit(self._one, project, command)] = project
 
-    def ended(self) -> dict[str, tuple[str | None, float]]:
+    def ended(self, patience: float | None = None) -> dict[str, tuple[str | None, float]]:
         """Those that ended, one at least: what each said if it failed, and its seconds. The log
-        has them one after another."""
-        done, _ = wait(self.running, return_when=FIRST_COMPLETED)
+        has them one after another. None, if there was not one in the seconds of `patience`."""
+        done, _ = wait(self.running, patience, return_when=FIRST_COMPLETED)
         said: dict[str, tuple[str | None, float]] = {}
         for one in done:
             code, text, seconds = one.result()
@@ -849,13 +850,9 @@ def run(
             positions = dict(_projects_at(command))
 
             def so_far() -> None:
-                """Install those that were built, when all that is left has already failed once:
-                who waits for this may not wait for the longest of them."""
-                left = [*waiting, *parked, *pool.running.values()]
-                ready = settling and settling.done()
-                if not built or not left or not ready or not all(said[p] for p in left):
-                    return
-                if min(positions.values()) < 0:
+                """Install those that were built, while the last ones go on: who waits for this may
+                not wait for the longest of them."""
+                if not (settling and settling.done()) or min(positions.values()) < 0:
                     return
                 out = {at for project, at in positions.items() if project not in built}
                 some = [word for at, word in enumerate(command) if at not in out]
@@ -875,8 +872,12 @@ def run(
                         since[p] = len(report.installed)
                         own = searching([forecasts[p]]) or ["env"]
                         pool.start(p, [*own, *quick, *builds[p]])
-                    so_far()
-                    for p, (text, seconds) in pool.ended().items():
+                    # Nothing waits for a turn, and what still runs takes its time
+                    ended = pool.ended(PATIENCE if built and not waiting else None)
+                    if not ended:
+                        so_far()
+                        ended = pool.ended()
+                    for p, (text, seconds) in ended.items():
                         if text is None:
                             built.append(p)
                             continue

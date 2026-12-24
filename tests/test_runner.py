@@ -1496,14 +1496,14 @@ def test_a_rust_project_with_bindgen_gets_clang_before_its_first_build():
 
 def test_what_was_built_is_installed_before_the_longest_ends(monkeypatch, capsys):
     monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "PATIENCE", 0.1)
     monkeypatch.setattr(runner, "_settle", lambda *_: ("", b""))
-    machine = Wide({"two": NEED_GSL})
-    slow, plain = [], machine.execute
+    machine = Wide({})
+    plain = machine.execute
 
     def execute(argv, log):
         if "wheel" in argv and argv[-1] == "two":
-            slow.append(argv)
-            time.sleep(0.4 * len(slow))
+            time.sleep(0.6)
         return plain(argv, log)
 
     monkeypatch.setattr(machine, "execute", execute)
