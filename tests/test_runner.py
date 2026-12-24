@@ -1094,3 +1094,14 @@ def test_packages_that_conflict_do_not_end_a_run_that_installed_others():
     )
     assert report.code and not report.stopped
     assert report.conflicts == ["libevent-dev"]
+
+
+def test_a_package_and_a_flag_are_given_to_the_same_build(monkeypatch):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    error = (
+        "ev.c:300:1: error: no return statement in function [-Werror=return-type]\n"
+        "a.c:1:10: fatal error: curl/curl.h: No such file or directory\n"
+    )
+    report, _ = _built_once(error, "CFLAGS=-Wno-error=return-type")
+    assert report.code == 0 and report.rounds == 2
+    assert "libcurl4-openssl-dev" in report.installed

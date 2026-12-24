@@ -580,12 +580,13 @@ def run(
             # Only the end: a build says what it looks for long before it fails
             end = end_of(text).lower()
             hints = {word: p for one in left for word, p in one.later.items()}
+            flags_help = flagged(text, left)  # besides the packages: each build takes minutes
             return (
                 lacks(text)
                 or get(p for word, p in hints.items() if word in end)
                 or linked(text)
                 or numpy_for(text)
-                or flagged(text, left)
+                or flags_help
             )
 
         def runs(left: Iterable[_Forecast]) -> bool:
