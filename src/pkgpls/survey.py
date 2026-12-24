@@ -326,6 +326,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"(GL ES) 2\.0 library not found", "libGLESv2.so.2"),
         (rf"Could not locate ({_PROGRAM}) executable(?!\S)", "bin:{}"),  # PETSc
         (r"Could not find a functional (BLAS|LAPACK)\.", "-lblas -llapack"),
+        # PETSc finds Open MPI's own compiler, which calls one that is not there
+        (r"Cannot compile FC with \S*(mpif(?:ort|90|77))\b", "bin:gfortran"),
         # rpy2 asks the program where R is, and then compiles with its headers
         (r"cannot be built without (R) in the PATH", "bin:R libR.pc"),
         # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no

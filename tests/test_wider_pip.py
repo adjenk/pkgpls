@@ -193,3 +193,9 @@ def test_debian_has_blas_among_alternatives() -> None:
         assert provider("-lblas", here) == provider("blas.pc", here) == "libblas-dev"
         assert provider("-llapack", here) == provider("lapack.pc", here) == "liblapack-dev"
         assert provider("lapacke.h", here) == "liblapacke-dev"
+
+
+def test_petsc_with_mpi_and_no_fortran() -> None:
+    error = "    Cannot compile FC with /usr/bin/mpifort.\n"
+    assert errors_in(error, probes=False) == ["bin:gfortran"]
+    assert provider("bin:gfortran", find_distro("debian:13", "x86_64")) == "gfortran"
