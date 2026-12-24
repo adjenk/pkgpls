@@ -358,6 +358,30 @@ names such as `psycopg2` or `crate:openssl-sys`. The answers come from the recip
 those projects with, so they include optional parts, and a project Debian does not have is not known.
 With a ready wheel none of it is needed.
 
+### `run`: build it, and install what it lacks
+
+One command in place of the usual circle of build, read the error, install, build again:
+
+```bash
+pkgpls run --install -- pip install --no-binary lxml,psycopg2 lxml psycopg2
+```
+
+It installs what the recipes and the source of each project ask for, runs the command, reads what
+failed, installs what that names, and repeats until it works. Several projects are built at the same
+time, as many as the processors and the free memory allow. One that cannot be built does not hold
+the others back, and each is imported at the end, because a build that passed is not yet one that
+works. The report is short, and says which failed and why. A plain script works too:
+`pkgpls run --install -- sh -c "python3 -m venv v && v/bin/pip install ..."`.
+
+- Without `--install` it installs no system package. It names what is missing.
+- With it, system packages come only from the distribution's own signed repositories, as root or with
+  a `sudo` that asks for no password.
+- When a project needs an older Cython, setuptools or compiler flag, that goes to its build alone,
+  from PyPI. When its newest release does not compile here and the command names no version, an older
+  release is tried. The report says both.
+- It knows the most about pip. Other commands are run, read and repeated in the same way, without
+  the reading of sources.
+
 ### `where`: will it run there?
 
 `version 'GLIBC_2.38' not found` cannot be fixed by installing something, and neither can
@@ -724,8 +748,9 @@ It was compared with the systems themselves:
 
 ### What it does to your machine
 
-Nothing. It opens files for reading and prints a report. It writes no files and never runs your
-binaries. `verify` asks the package manager where a package would come from, with its own query
+Nothing, with one exception. It opens files for reading and prints a report. It writes no files and
+never runs your binaries. The exception is [`run`](#run-build-it-and-install-what-it-lacks), which runs
+the command you give it, and installs system packages only if you write `--install`. `verify` asks the package manager where a package would come from, with its own query
 commands, without root; dnf and zypper may refresh their metadata to answer.
 
 The commands it prints are careful too. For the machine you are on they leave out `-y`, so that you
@@ -786,8 +811,13 @@ Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/p
 - **0.7:** the dev container feature on ghcr.io.
 - Further out, with what was measured so far: [docs/frontier.md](docs/frontier.md).
 
-New here? Four small first PRs, in shell only: run the build tests of [Python](https://github.com/lucas-gonzales-dev/pkgpls/issues/12), [npm](https://github.com/lucas-gonzales-dev/pkgpls/issues/13),
-[Ruby](https://github.com/lucas-gonzales-dev/pkgpls/issues/14) or [Go](https://github.com/lucas-gonzales-dev/pkgpls/issues/15) packages on Fedora or Alpine. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
+New here? Four small first PRs, in shell only: run the build tests of
+[Ruby](https://github.com/lucas-gonzales-dev/pkgpls/issues/20) packages on Alpine, or of
+[Rust](https://github.com/lucas-gonzales-dev/pkgpls/issues/25),
+[Go](https://github.com/lucas-gonzales-dev/pkgpls/issues/27) or
+[npm](https://github.com/lucas-gonzales-dev/pkgpls/issues/28) packages on openSUSE Tumbleweed or Arch.
+Or [show us a failed build](https://github.com/lucas-gonzales-dev/pkgpls/issues/29) that pkgpls could
+not read. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
 
 ## Contributing
 

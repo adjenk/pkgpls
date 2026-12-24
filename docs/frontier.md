@@ -144,5 +144,7 @@ Ordered by what it could change for users against what it costs. Each one ends i
 ## What we will not do
 
 - Let a model write a package name.
-- Install anything, or tell an agent to install from a repository the user did not choose.
+- Install a system package unless the user wrote `--install`, or from anywhere but the
+  distribution's own signed repositories, or tell an agent to use a repository the user did not
+  choose. What `run` takes from PyPI is for a build or a virtual environment, and it says so.
 - Send an output anywhere without the user having turned it on.

@@ -10,7 +10,8 @@ Two questions come in: an error message, or files. The message is read with patt
 (`openssl/ssl.h`, `-lz`, `cairo.pc`, `bin:protoc`, `perl:XML::Parser`); the files are read into
 the libraries they ask the loader for. Each name is looked up in the map of a release, which was
 built from that distribution's own package index and ships inside the wheel. The answer is a
-package and its install line. Nothing is installed, no network is used, and no name is guessed.
+package and its install line. No network is used, and no name is guessed. Nothing is installed either,
+except by `pkgpls run --install`, which goes from question to answer until a command works.
 
 ```
 error text ─ english ─ survey.errors_in ─┐
@@ -29,10 +30,15 @@ files ─ scan ─ elf / opened ─────────────┘      
    and again when it is read.
 4. **Input is hostile.** ELF files are parsed with bounded reads and never executed or mapped;
    every pattern has bounded repetition; symlinks, FIFOs and truncated files have tests.
-5. **The hook never breaks a command.** Any exception is silence. It never installs.
+5. **The hook never breaks a command.** Any exception is silence. It never installs. The one that
+   looks before an install can stop it once, and the same command sent again goes through.
 6. **The first error of a session is answered fast.** Maps are searched as text, not parsed, and
    the large ones (`programs/`, `modules/`) and the other releases are read only when needed.
 7. **No dependencies** at run time: Python 3.10 and the standard library.
+8. **Only `--install` installs**, and only packages that `verify` calls official.
+9. **`run` changes a build, not the project.** Flags, older tools and links under another name go to
+   that build alone. An older release of a project is tried only when the command names no version.
+   Whatever was done so is in the report.
 
 ## Names
 
@@ -67,6 +73,13 @@ module a header goes with; every distribution's index says which package has tha
   opened with `dlopen` or `ctypes`. A library bundled next to the file is not reported.
 - **`verify.py`** asks this machine's package manager, without root, which repository a package
   would come from. The worst repository that could serve it decides the verdict.
+- **`needs.py`** knows what projects need before they are built, from Debian's recipes.
+- **`sources.py`** reads the source of a project on PyPI, without running it: the headers it includes,
+  what it links with, what it asks pkg-config and CMake for, the programs it runs.
+- **`runner.py`** is `pkgpls run`, see [below](#how-run-works). **`script.py`** splits a plain shell
+  script into commands for it, and leaves any other script whole to the shell.
+- **`before.py`** looks at an install before it runs: a name that this machine's own index does not
+  have is stopped, with what the package is called here.
 - **`hook.py`** runs after each command of a coding agent. `SIGNS` is a look for fixed words before
   anything is loaded; a test holds every pattern to one of them. It stays silent for source code
   that quotes errors, and does not suggest this machine's packages for a command that ran in a
@@ -75,6 +88,28 @@ module a header goes with; every distribution's index says which package has tha
   only read in a log. It can silence the hook, never make it speak.
 - **`mcp.py`** offers `find_package`, `needs_before_build`, `verify_packages`, `scan_files` and `where_runs`; `cli.py`
   is the command line; `english.py` undoes translated messages.
+
+## How `run` works
+
+An agent pays for its whole conversation at each reply, so the gain is in how few there are. `run`
+puts all of the circle in one, and what decides is whether it solves *everything*: a project left
+over costs the agent as many replies as it would have cost without pkgpls.
+
+1. **Forecast.** What the recipe and the source of a project both ask for is installed first. What
+   only one of them asks for waits for a failure that speaks of it: recipes can be longer than the
+   build, or of another program with the same name.
+2. **Build, several at once.** `_Builds` gives each its share of the processors, and
+   starts another only while there is memory for it. Meanwhile pip chooses the versions of the dependencies.
+3. **Read each failure** as `find` does, and install what it names. If it names nothing, try in turn
+   what the forecast kept for later, the programs that the source runs, and the changes for a build
+   alone (flags, older tools, fewer compilers after one was killed).
+4. **Do not wait for the longest.** One that failed is tried again while others go on, and what is
+   built is installed when only the last ones are left.
+5. **Import each project.** One that does not load is read as a failure too.
+6. **Report** in a few lines: what was installed, what was changed for a build, what failed and its
+   own words, and what this release does not package.
+
+A new phrase in `_ERRORS` needs a capture group, and a fragment in `hook.SIGNS`.
 
 ## How the maps are built
 
@@ -106,3 +141,4 @@ the name their packaging rules prescribe exists.
 - Fonts, locales, GPU drivers, services and kernel headers are not in any map; see
   [frontier.md](frontier.md).
 - A sandbox hidden inside a script looks like this machine to the hook.
+- `run` reads sources only for pip. For cargo, npm, gem or make it has the failures and nothing else.

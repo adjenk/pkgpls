@@ -20,6 +20,10 @@ pytest && ruff check . && ruff format --check . && mypy
 | `src/pkgpls/modules.py` | Names of what a language loads: Perl, PHP, LaTeX, GObject... |
 | `src/pkgpls/needs.py` | What projects need to be built, from their manifests |
 | `tools/build_needs.py` | Builds that map from Debian's recipes |
+| `src/pkgpls/runner.py` | `pkgpls run`: build, read the failure, install, repeat |
+| `src/pkgpls/sources.py` | What the source of a project asks for, read without running it |
+| `src/pkgpls/script.py` | Splits a plain shell script into commands for `run` |
+| `src/pkgpls/before.py` | Looks at an install before an agent runs it |
 | `tools/build_modules.py` | Builds their maps from the lists of files |
 | `tools/blind_spots.py` | Shows what pkgpls cannot read yet, and mines logs for more |
 | `tools/triage.py` | Sorts the builds an e2e run could not finish by cause, with TypeSafe's Jev (optional) |
