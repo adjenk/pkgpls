@@ -1628,3 +1628,45 @@ def test_cmake_finds_what_pip_brought_for_the_build(tmp_path):
     assert subprocess.run(line, env=os.environ | path, capture_output=True).returncode
     shutil.rmtree(tmp_path / "b")
     assert not subprocess.run(line, env=os.environ | path | given, capture_output=True).returncode
+
+
+@pytest.mark.parametrize("takes", ["clang++", "g++"])
+def test_when_gcc_has_no_memory_clang_compiles_and_gcc_what_clang_refuses(
+    monkeypatch, tmp_path, takes
+):
+    for name in ("CFLAGS", "CXXFLAGS", "MAKEFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+
+    def program(name):
+        (tmp_path / name).write_text(f'#!/bin/sh\necho {name} "$@"\n')
+        (tmp_path / name).chmod(0o755)
+
+    program("g++")
+    monkeypatch.setenv("PATH", f"{tmp_path}:/bin:/usr/bin")
+    which = shutil.which
+    monkeypatch.setattr(
+        runner.shutil, "which", lambda n: which(n, path=str(tmp_path) if "clang" in n else None)
+    )
+    used = []
+
+    def execute(argv, log):
+        if "apt-get" in argv and "clang" in argv:
+            program("clang++")
+        if argv[-1] != "a" or "pip" not in argv:
+            return 0
+        line = [*argv[: argv.index("pip")], "g++", "-O3"]
+        used.append(subprocess.run(line, capture_output=True, text=True).stdout.split()[0])
+        if used[-1] == takes and "-O1" in " ".join(argv):
+            return 0
+        clang = used[-1] == "clang++"
+        log.write(b"error: unknown\n" if clang else b"g++: fatal error: Killed signal terminated")
+        log.write(b"" if clang else b" program cc1plus\n")
+        log.flush()
+        return 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    report = machine.run(["pip", "install", "--no-binary", "a", "a"])
+    assert report.code == 0 and "clang" in report.installed
+    assert used == ["g++", "g++", "clang++", "g++"][: 3 if takes == "clang++" else 4]
+    assert any("and clang++" in line for line in report.advice) is (takes == "clang++")

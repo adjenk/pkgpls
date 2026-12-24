@@ -129,6 +129,10 @@ _SMALLER = ("-g0", "-O1")
 # A project can add its own -O3 after the flags that it is given, as diode does, and the last one
 # counts: only what comes after all of them is sure
 _COMPILERS = ("gcc", "g++", "cc", "c++")
+# Of the templates of C++, clang keeps much less: a file of diode takes GCC over 3.5 GB even with
+# no optimization, and clang 2.2
+_CLANG = "clang++"
+_IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
@@ -633,20 +637,30 @@ def run(
         flags: dict[int, dict[str, list[str]]] = {}  # of the forecast of each project
 
         own_flags: list[str] = []
-        small: set[int] = set()  # forecasts whose compiler gets the last word on its size
-        compilers = ""
+        # Whether the build of this forecast, whose compiler gets the last word on its size, has
+        # clang for C++
+        small: dict[int, bool] = {}
+        compilers: dict[bool, str] = {}
 
-        def small_compilers() -> str:
-            nonlocal compilers
-            if not compilers:
-                compilers = tempfile.mkdtemp(prefix="pkgpls-cc-")
+        def small_compilers(clang: bool) -> str:
+            if clang not in compilers:
+                compilers[clang] = tempfile.mkdtemp(prefix="pkgpls-cc-")
                 for name in _COMPILERS:
-                    if program := shutil.which(name):
-                        wrapper = Path(compilers, name)
+                    if program := shutil.which(_CLANG if clang and "+" in name else name):
+                        wrapper = Path(compilers[clang], name)
                         last = " ".join((*_SMALLER, "-fno-lto"))
                         wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(program)} "$@" {last}\n')
                         wrapper.chmod(0o755)
-            return compilers
+            return compilers[clang]
+
+        def has_clang() -> bool:
+            if not shutil.which(_CLANG):
+                get(
+                    filter(
+                        None, [provider(f"bin:{_CLANG}", distro) or provider("bin:clang", distro)]
+                    )
+                )
+            return bool(shutil.which(_CLANG))
 
         def usual(name: str) -> str:
             """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
@@ -723,11 +737,17 @@ def run(
                 for name in ("CFLAGS", "CXXFLAGS"):
                     given.setdefault(name, []).extend(smaller)
                 if smaller == [_SMALLER[-1]]:  # and then one compiler at a time
-                    small.add(id(mine[0]))
+                    small[id(mine[0])] = bool(_IN_CPP.search(text)) and has_clang()
                     given |= {"MAKEFLAGS": ["-j1"], _CMAKE_JOBS: ["1"]}
                 new = new or bool(smaller)
+                if not smaller and small.get(id(mine[0])):
+                    small[id(mine[0])] = False
+                    new = True
+            elif small.get(id(mine[0])):  # a source that only GCC takes
+                small[id(mine[0])] = False
+                new = True
             if new:
-                said = _told(given)
+                said = _told(given) + (f" and {_CLANG}" if small.get(id(mine[0])) else "")
                 _say(progress, f"compiling with {said}")
             return new
 
@@ -785,7 +805,7 @@ def run(
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
             programs = [qmakes.get(qt, "")]
             if len(left) == 1 and id(left[0]) in small:
-                programs.append(small_compilers())
+                programs.append(small_compilers(small[id(left[0])]))
             paths = _searching(links, ":".join(filter(None, programs)), str(found))
             given = flags.get(id(left[0]), {}) if len(left) == 1 else {}
             more = [
@@ -961,6 +981,8 @@ def run(
                         useful = helped or got & {provider(name, distro) for name in lacking}
                         if seconds > LONG and not useful:
                             hopeless[p] = text
+                        # Without memory it always says the same, and what helps is counted
+                        again = again and not (helped and _NO_MEMORY.search(text))
                         if p in hopeless or again or tries[p] >= MAX_ROUNDS:
                             lost.append(p)
                         elif helped or got:
@@ -1171,9 +1193,11 @@ def run(
                     shutil.rmtree(Path(file).parent, ignore_errors=True)
             given.pop(_LIMITED[1], None)
             if project not in report.failed and any(given.values()):
-                said_flags = _told(given)
+                said_flags = _told(given) + (
+                    f" and {_CLANG}" if small.get(id(forecasts[project])) else ""
+                )
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
-        for folder in filter(None, (links, headers, compilers, *qmakes.values())):
+        for folder in filter(None, (links, headers, *compilers.values(), *qmakes.values())):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]

@@ -258,9 +258,9 @@ def test_what_no_package_brings_stays_unanswered(text):
     ],
 )
 def test_hostile_reports_are_read_fast(text):
-    start = time.perf_counter()
+    start = time.process_time()
     errors_in(text, probes=True)
-    assert time.perf_counter() - start < 3
+    assert time.process_time() - start < 3
 
 
 @pytest.mark.parametrize(

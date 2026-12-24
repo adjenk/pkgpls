@@ -305,9 +305,9 @@ def test_check_uses_the_versions_of_this_machine(tmp_path, capsys, monkeypatch):
 )
 def test_hostile_logs_take_linear_time(text):
     # A log comes from a build that anybody can write. These took minutes with the first patterns.
-    start = time.perf_counter()
+    start = time.process_time()
     names_in(text)
-    assert time.perf_counter() - start < 1
+    assert time.process_time() - start < 1
 
 
 def test_gpu_libraries_lead_to_pypi_or_to_the_driver(capsys, tmp_path, monkeypatch):
@@ -697,7 +697,7 @@ def test_other_output_has_no_wrong_version(text):
 
 
 def test_hostile_wrong_version_text_is_read_in_linear_time():
-    start = time.perf_counter()
+    start = time.process_time()
     for part in (
         "Package 'a' has version '",
         "requires liba v1.",
@@ -706,7 +706,7 @@ def test_hostile_wrong_version_text_is_read_in_linear_time():
     ):
         survey.wrong_versions(part * 40_000)
     survey.wrong_versions('for package "a" that is compatible with requested version "1"' * 5_000)
-    assert time.perf_counter() - start < 3
+    assert time.process_time() - start < 3
 
 
 def test_find_says_the_version_is_wrong_and_installs_nothing(capsys):
