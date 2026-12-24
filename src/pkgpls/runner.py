@@ -97,6 +97,11 @@ BOOST_PYTHON = (
 # What an old setup.py imports, and its project does not declare. A fixed list: a name read in an
 # error must not choose what is taken from PyPI. setuptools 81 took pkg_resources out
 _UNDECLARED = re.compile(r"No module named '(numpy|Cython|pkg_resources)(?:\.[.\w]+)?'")
+_SAID_NEEDED = re.compile(r"\b(?:need|requires?|install) (Cython)\b", re.I)  # urh, in its own words
+# sip looks for PyQt where the wheel will be installed, and not where it was put for the build
+_NO_BINDINGS = re.compile(r"'(Qt\w+)/\1mod\.sip' could not be found")
+# The rpm and selinux of PyPI are only a way to those of the system
+_OF_THE_SYSTEM = re.compile(r"system (RPM) module|(selinux) python bindings", re.I)
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
 
@@ -553,6 +558,30 @@ def run(
             _say(progress, "numpy's headers given to this build only")
             return True
 
+        given_qt: set[str] = set()
+
+        def pyqt_for(text: str, left: Iterable[_Forecast]) -> bool:
+            """Whether PyQt, that these projects depend on, was installed before them."""
+            versions = {one.qt for one in left} - {""} - given_qt
+            if not install or len(versions) != 1 or not _NO_BINDINGS.search(text):
+                return False
+            if "install" not in command[: _projects_at(command)[0][1]]:
+                return False
+            given_qt.update(versions)
+            name = f"PyQt{versions.pop()}"
+            _say(progress, f"{name} is needed where the project will be, installing it first")
+            pip = command[: command.index("install")]
+            return execute([*pip, "install", "--quiet", name], log) == 0
+
+        def system_module(error: str) -> bool:
+            """Whether the module of the system that this one only leads to was installed."""
+            if not install or not (found := _OF_THE_SYSTEM.search(error)):
+                return False
+            name = (found[1] or found[2]).lower()
+            names = [f"python{_version_of(python)}-{name}", f"python3-{name}"]
+            official = [c.package for c in check(names) if c.verdict == OFFICIAL]
+            return get(official[:1])
+
         def searching(left: Iterable[_Forecast]) -> list[str]:
             """What the environment of these builds needs besides the packages."""
             left = list(left)
@@ -586,6 +615,7 @@ def run(
                 or get(p for word, p in hints.items() if word in end)
                 or linked(text)
                 or numpy_for(text)
+                or pyqt_for(text, left)
                 or flags_help
             )
 
@@ -636,10 +666,18 @@ def run(
                     break
                 if helps(text, left):
                     continue
-                if not helped and (undeclared := _UNDECLARED.search(end_of(text))):
+                if not helped and (
+                    undeclared := _UNDECLARED.search(end_of(text))
+                    or _SAID_NEEDED.search(end_of(text))
+                ):
                     helped = True
                     whose = _UNREADY.search(text)
-                    if built_with(undeclared[1], whose[1] if whose else "", command, left):
+                    if built_with(
+                        "Cython" if undeclared[1] == "cython" else undeclared[1],
+                        whose[1] if whose else "",
+                        command,
+                        left,
+                    ):
                         continue
                 if not runs(left):
                     break
@@ -811,7 +849,7 @@ def run(
                 if install and NOTHING in error and project in singles:  # libnvme without swig
                     whole(project, singles[project])
                     error = load(python, project.partition(":")[2])
-                if error and lacks(error):
+                if error and (system_module(error) or lacks(error)):
                     error = load(python, project.partition(":")[2])
                 if error:
                     aside_of(error, project)

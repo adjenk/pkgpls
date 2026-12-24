@@ -1105,3 +1105,71 @@ def test_a_package_and_a_flag_are_given_to_the_same_build(monkeypatch):
     report, _ = _built_once(error, "CFLAGS=-Wno-error=return-type")
     assert report.code == 0 and report.rounds == 2
     assert "libcurl4-openssl-dev" in report.installed
+
+
+def test_pyqt_goes_in_before_a_project_that_is_built_with_its_bindings():
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "PyQt6-QHexEdit" in argv and not any(call[-1] == "PyQt6" for call in calls):
+            log.write(
+                b"QHexEdit.sip: line 3: column 9: 'QtCore/QtCoremod.sip' could not be found\n"
+            )
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "PyQt6-QHexEdit", "PyQt6-QHexEdit"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {"pypi:pyqt6-qhexedit": ["qmake:6"]},
+    )
+    assert report.code == 0
+    assert ["pip", "install", "--quiet", "PyQt6"] in calls
+
+
+def test_a_module_that_only_leads_to_the_systems_gets_it(monkeypatch):
+    monkeypatch.setattr(runner, "_python_of", lambda command: "python3")
+    official = {"python3-rpm"}
+    said = "ImportError: Failed to import system RPM module. Make sure RPM Python bindings are"
+    report = runner.run(
+        ["pip", "install", "--no-binary", "rpm-head-signing", "rpm-head-signing"],
+        DEBIAN,
+        install=True,
+        execute=lambda argv, log: (
+            official.discard("python3-rpm") or 0 if "python3-rpm" in argv else 0
+        ),
+        check=lambda names: [Check(n, OFFICIAL if n in official else NOT_FOUND) for n in names],
+        load=lambda python, project: said if official else "",
+        read=lambda command: {},
+    )
+    assert "python3-rpm" in report.installed and not report.not_loading
+
+
+def test_a_project_that_asks_for_cython_in_its_own_words_gets_it():
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "urh" in argv and not any(word.startswith("PYTHONPATH=") for word in argv):
+            log.write(b"You need Cython to build URH's extensions!\n")
+            log.flush()
+            return int(len(calls) < 4)
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "urh", "urh"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == 0
+    assert any("--no-build-isolation" in argv and "urh" in argv for argv in calls)
