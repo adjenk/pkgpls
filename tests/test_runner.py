@@ -1017,3 +1017,80 @@ def test_a_build_that_does_not_find_its_numpy_is_given_the_headers():
     assert report.code == 0
     given = next(word for word in calls[-1] if word.startswith("CPATH="))
     assert "/numpy/_core/include" in given and not Path(given[6:].partition(":")[0]).exists()
+
+
+def _built_once(error, wanted, *, install=True):
+    """What a build that fails with this error, until its environment has this, is run with."""
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "old" in argv and wanted not in argv:
+            log.write(error.encode())
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=install,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    return report, calls
+
+
+def test_a_header_that_the_compiler_says_was_forgotten_is_given(monkeypatch):
+    monkeypatch.delenv("CXXFLAGS", raising=False)
+    error = (
+        "a.h:42:36: error: 'uint64_t' has not been declared\n"
+        "a.h:17:1: note: 'uint64_t' is defined in header '<cstdint>'; this is probably fixable by"
+        " adding '#include <cstdint>'\n"
+    )
+    report, _ = _built_once(error, "CXXFLAGS=-include cstdint")
+    assert report.code == 0
+    assert any("-include cstdint" in line for line in report.advice)
+    assert _built_once(error, "CXXFLAGS=-include cstdint", install=False)[0].code
+
+
+def test_the_users_own_flags_stay(monkeypatch):
+    monkeypatch.setenv("CFLAGS", "-O1")
+    error = "a.c:1:2: error: passing argument 1 from [-Wincompatible-pointer-types]\n"
+    wanted = "CFLAGS=-O1 -Wno-error=incompatible-pointer-types"
+    assert _built_once(error, wanted)[0].code == 0
+
+
+def test_an_error_that_protects_the_program_stays_one(monkeypatch):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    error = "ev.{}:300:1: error: no return statement in function [-Werror=return-type]\n"
+    assert _built_once(error.format("c"), "CFLAGS=-Wno-error=return-type")[0].code == 0
+    report, calls = _built_once(error.format("cpp"), "never")
+    assert report.code and not any("return-type" in word for argv in calls for word in argv)
+
+
+def test_packages_that_conflict_do_not_end_a_run_that_installed_others():
+    failed = []
+
+    def execute(argv, log):
+        if "libevent-dev" in argv:
+            return 100
+        if "gevent" in argv and not failed:
+            failed.append(1)
+            log.write(b"a.c:1:10: fatal error: event2/event.h: No such file or directory\n")
+            log.flush()
+            return 1
+        return int("gevent" in argv)
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "gevent", "gevent"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        read=lambda command: {},
+    )
+    assert report.code and not report.stopped
+    assert report.conflicts == ["libevent-dev"]

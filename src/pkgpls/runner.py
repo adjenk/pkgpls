@@ -111,6 +111,15 @@ ASIDE = (
 )
 MPI4PY = " mpi4py also looks in the environment, and this is for good: ln -s {0}/{1} {2}/lib/"
 OLDER = "{0} {1} does not compile here. {2} has {3}: ask for {0}=={4}"
+# The compiler says itself which header the source forgot, that an older one brought along
+_FORGOTTEN = re.compile(r"probably fixable by adding .#include <([\w./+-]+)>")
+# An error since GCC 14, and a warning in what these sources were written with. The others that
+# became errors with it can cut a pointer in half: those stay errors
+_STRICTER = re.compile(r"error: .*\[-W(?:error=)?(incompatible-pointer-types)\]")
+# SUSE's Python makes an error of this one, that is a warning elsewhere. In C such a function is
+# only wrong if its value is used (gevent's libev); in C++ the program can go anywhere from there
+_NO_RETURN = re.compile(r"\.[ch]:\d+:\d+: error: .*\[-Werror=(return-type)\]")
+FLAGS = "{0} was compiled with {1}: the compiler that is here refuses its source without it"
 INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2} has {3}"
 
 # What a build of a Python project needs whatever it is
@@ -445,7 +454,7 @@ def run(
                         entered.append(name)
                 report.conflicts += [name for name in good if name not in entered]
                 good = entered
-            if not good:
+            if not good and not report.installed:  # or else it works, and refused only these
                 report.stopped = "the package manager failed and installed nothing, see the log"
             report.installed += good
             return bool(good)
@@ -505,6 +514,29 @@ def run(
 
         qmakes: dict[str, str] = {}
         headers = ""
+        flags: dict[int, dict[str, list[str]]] = {}  # of the forecast of each project
+
+        def flagged(text: str, left: Iterable[_Forecast]) -> bool:
+            """Whether the compiler told what makes it take a source that is older than it."""
+            mine = list(left)
+            if not install or len(mine) != 1:
+                return False
+            given = flags.setdefault(id(mine[0]), {})
+            new = False
+            for header in dict.fromkeys(_FORGOTTEN.findall(text)):
+                # Those of C++ have no ending, and a C compiler would not find them
+                name = "CFLAGS" if header.endswith(".h") else "CXXFLAGS"
+                if (flag := f"-include {header}") not in given.setdefault(name, []):
+                    given[name].append(flag)
+                    new = True
+            for warning in dict.fromkeys(_STRICTER.findall(text) + _NO_RETURN.findall(text)):
+                if (flag := f"-Wno-error={warning}") not in given.setdefault("CFLAGS", []):
+                    given["CFLAGS"].append(flag)
+                    new = True
+            if new:
+                said = " ".join(flag for some in given.values() for flag in some)
+                _say(progress, f"compiling with {said}")
+            return new
 
         def numpy_for(text: str) -> bool:
             """Whether the headers of numpy were got for a build that does not look where its own
@@ -523,6 +555,7 @@ def run(
 
         def searching(left: Iterable[_Forecast]) -> list[str]:
             """What the environment of these builds needs besides the packages."""
+            left = list(left)
             versions = {one.qt for one in left} - {""}
             qt = versions.pop() if len(versions) == 1 else ""
             if install and qt and not qmakes.get(qt) and (program := _qmake_of(qt)):
@@ -533,7 +566,14 @@ def run(
                 wrapper.chmod(0o755)
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
-            return _searching(links, qmakes.get(qt, ""), str(found))
+            paths = _searching(links, qmakes.get(qt, ""), str(found))
+            given = flags.get(id(left[0]), {}) if len(left) == 1 else {}
+            more = [
+                f"{name}={' '.join(filter(None, (os.environ.get(name), *some)))}"
+                for name, some in given.items()
+                if some
+            ]
+            return [*(paths or ["env"]), *more] if more else paths
 
         def helps(text: str, left: Iterable[_Forecast]) -> bool:
             """Whether something was done about what this failure says."""
@@ -545,6 +585,7 @@ def run(
                 or get(p for word, p in hints.items() if word in end)
                 or linked(text)
                 or numpy_for(text)
+                or flagged(text, left)
             )
 
         def runs(left: Iterable[_Forecast]) -> bool:
@@ -776,6 +817,11 @@ def run(
                     report.not_loading[project] = error
                 else:
                     loads.add(project)
+        for project in projects:
+            given = flags.get(id(forecasts[project]), {})
+            if project not in report.failed and any(given.values()):
+                said_flags = " ".join(flag for some in given.values() for flag in some)
+                report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
         for folder in filter(None, (links, headers, *qmakes.values())):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
@@ -847,12 +893,12 @@ def _older(
     kinds = ["python3", "python", "py3"]
     if version := _version_of(python) if python else "":
         kinds.insert(0, f"python{version}")
-    own = [f"{kind}-{name.lower()}" for kind in kinds]
+    own = [*(f"{kind}-{name.lower()}" for kind in kinds), name.lower()]
     for one in [*check(sorted(filter(None, of_that_name))), *check(own)]:
         packaged = one.package in own
         if one.verdict != OFFICIAL or not (packaged or one.installed):
             continue
-        found = re.match(r"(?:\d+:)?(\d+(?:\.\d+)+)", one.version if packaged else one.installed)
+        found = re.match(r"(?:\d+:)?(\d+(?:\.\d+)*)", one.version if packaged else one.installed)
         if found and found[1] in releases and _numbers(found[1]) < _numbers(latest):
             what = f"{one.package} {found[1]}"
             return name, latest, distro.id, what, found[1]

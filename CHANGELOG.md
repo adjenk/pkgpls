@@ -47,6 +47,17 @@ and does not declare it. When a failure names nothing, the programs that the sou
 installed. The six projects of the fourth agent test, on openSUSE Leap 16.0 and with no agent, went
 from four that load to six. They are the ones these changes were made for.
 
+Where the newest release of a project does not compile with what this system has, and the command
+names no version, `pkgpls run --install` tries the one that the distribution itself packages, and
+says so. A project installed without its compiled part, which pip does not mention, is built again
+with what it lacked, or reported. A source that the compiler refuses is given what the compiler asks
+for, in that build only: the header it forgot, or as a warning what other systems only warn about.
+
+A header or a library is now also found when no pkg-config module tells of it, from the list of
+files that each distribution publishes, for 18 of the 22 releases (Alpine, Void and Wolfi publish none).
+This also corrects answers that named a plugin or a program with a library of that name inside:
+`-lgc` on openSUSE was `gnome-characters`, and `-lsensors` on Fedora was `lxqt-panel`.
+
 A header such as `QtWidgets/QWidget` is now answered with Qt's own package; it was PySide's, which
 does not have what a C++ project needs. On openSUSE the CMake modules of Qt are each in their own
 package, no longer all in the one of Qt Gui.

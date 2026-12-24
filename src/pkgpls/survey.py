@@ -317,6 +317,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         ),
         # CMake's ExternalProject, which clones what it builds (taglib3)
         (r"error: could not find (git) for clone of", "bin:git"),
+        (r"ERROR: (Git) program not found, cannot download", "bin:git"),  # Meson
         # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no
         (r"ERROR: (lib[\w+-]{1,40}) seems not to be installed", "{}.pc"),
         (rf"Error: spawn ({_PROGRAM}) ENOENT", "bin:{}"),  # Node.js

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from pkgpls.distro import find_distro
-from pkgpls.survey import names_in, one_of_each, provider
+from pkgpls.survey import errors_in, names_in, one_of_each, provider
 
 
 @pytest.mark.parametrize(
@@ -127,3 +127,8 @@ def test_a_bare_library_musl_could_not_load_is_the_development_package() -> None
     assert provider("-lhdf5", find_distro("alpine:3.25")) == "hdf5-dev"
     numbered = "Error loading shared library libportaudio.so.2: No such file or directory"
     assert names_in(numbered) == ["libportaudio.so.2"]
+
+
+def test_meson_without_git_for_a_subproject() -> None:
+    line = "../meson.build:189:14: ERROR: Git program not found, cannot download glslang.wrap"
+    assert errors_in(line, probes=False) == ["bin:git"]
