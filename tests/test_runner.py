@@ -8,6 +8,7 @@ import pytest
 
 from pkgpls import runner
 from pkgpls.distro import find_distro
+from pkgpls.survey import provider
 from pkgpls.verify import NOT_FOUND, OFFICIAL, THIRD_PARTY, Check
 
 DEBIAN = find_distro("debian:13")
@@ -1456,3 +1457,12 @@ def test_a_library_beside_its_module_is_told_with_its_folder(tmp_path):
         read=lambda command: {},
     )
     assert f"LD_LIBRARY_PATH={folder}`" in " ".join(report.advice)
+
+
+def test_blas_comes_with_its_interface_for_c_on_opensuse():
+    for distro, both in (("opensuse:16.0", True), ("debian:13", False)):
+        here = find_distro(distro, "x86_64")
+        lapack = provider("-llapack", here)
+        forecast = runner._forecast({"liblapack-dev": lapack}, ["-llapack"], here)
+        assert lapack in forecast.now
+        assert ("openblas-common-devel" in forecast.now) is both

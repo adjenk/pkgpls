@@ -456,6 +456,11 @@ def _forecast(
     if any(word.startswith("boost/python") for word in words):  # which is not only headers
         both = provider("boost/python.hpp", distro), provider(f"{_BOOST}3", distro)
         forecast.now |= {package for package in both if package}
+    if distro.id.startswith(("opensuse", "tumbleweed")):
+        # The plain BLAS has no interface for C there, and dlib finds that out when it is loaded
+        plain = {provider(name, distro) for name in ("-lblas", "-llapack")} - {None}
+        if plain & forecast.now and (whole := provider("cblas.h", distro)):
+            forecast.now.add(whole)
     if absent:
         debian = find_distro(RECIPES)
         there = {provider(word, debian) for word in words}
