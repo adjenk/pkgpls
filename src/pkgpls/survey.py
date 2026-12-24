@@ -725,6 +725,8 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     nothing else does: right for a configure that failed, wrong for one that went on.
     """
     text = in_english(_TERMINAL.sub("", text))
+    if "lines of output]" in text:  # pip moves all that a build says to the right
+        text = _PIPS_MARGIN.sub("", text)
     found = [
         missing
         for error, kind in _ERRORS
@@ -754,6 +756,7 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
 
 
 # Colours and line clearing, also as a log viewer copies them: ^[[0K
+_PIPS_MARGIN = re.compile(r"(?m)^ {6}")
 _TERMINAL = re.compile(r"(?:\x1b|\^\[)\[[\d;?]{0,20}[A-Za-z]")
 # A slip of a script (e: command not found), builtins of the shell, and the loader's own files
 _NOT_MISSING = re.compile(
@@ -1044,6 +1047,9 @@ _DEVELOPMENT = {
         "arch": "gcc-fortran",
         "void": "gcc-fortran",
     },
+    # nodejs-common has only the wrapper that looks for them
+    "bin:npm": {"opensuse": "npm-default", "tumbleweed": "npm-default"},
+    "bin:npx": {"opensuse": "npm-default", "tumbleweed": "npm-default"},
     # psycopg2: on openSUSE pg_config is not with libpq's headers, but this requires them
     "pg_config": {"opensuse": "postgresql-server-devel", "tumbleweed": "postgresql-server-devel"},
     # R's units: "libudunits2.so was not found"; elsewhere only the runtime library is indexed

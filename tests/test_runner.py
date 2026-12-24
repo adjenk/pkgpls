@@ -1173,3 +1173,78 @@ def test_a_project_that_asks_for_cython_in_its_own_words_gets_it():
     )
     assert report.code == 0
     assert any("--no-build-isolation" in argv and "urh" in argv for argv in calls)
+
+
+def test_a_setup_py_older_than_setuptools_81_is_built_with_the_one_before():
+    seen = []
+
+    def execute(argv, log):
+        limits = [w for w in argv if w.startswith("PIP_BUILD_CONSTRAINT=")]
+        if "old" in argv and not limits:
+            log.write(b"TypeError: copy_file() got an unexpected keyword argument 'dry_run'\n")
+            log.flush()
+            return 1
+        seen.extend(Path(word.partition("=")[2]) for word in limits)
+        assert all(path.read_text() == "setuptools<81\n" for path in seen)
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        read=lambda command: {},
+    )
+    assert report.code == 0 and seen and not seen[0].exists()
+    assert not any("compiled with" in line for line in report.advice)
+
+
+def test_a_long_build_is_not_repeated_when_nothing_was_found_for_it(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "LONG", -1)
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    built = {"big": 0, "small": 0}
+
+    def execute(argv, log):
+        name = argv[-1]
+        if name not in built:
+            return 0
+        built[name] += 1
+        said = b"cc1plus: out of memory %d\n" % built[name]
+        if name == "small":
+            said = b"a.c:1:10: fatal error: curl/curl.h: No such file or directory\n"
+        if name == "big" or built[name] == 1:
+            log.write(said)
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "big", "--no-binary", "small", "big", "small"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        read=lambda command: {},
+    )
+    assert built["big"] == 1 and built["small"] >= 2
+    assert list(report.failed) == ["pypi:big"] and report.worked == ["pypi:small"]
+    assert "out of memory" in " ".join(report.failed["pypi:big"])
+
+
+def test_a_source_from_before_cmake_4_is_configured_anyway():
+    error = "  Or, add -DCMAKE_POLICY_VERSION_MINIMUM=3.5 to try configuring anyway.\n"
+    report, _ = _built_once(error, "CMAKE_POLICY_VERSION_MINIMUM=3.5")
+    assert report.code == 0
+    assert any("CMAKE_POLICY_VERSION_MINIMUM=3.5" in line for line in report.advice)
+
+
+def test_a_compiler_that_runs_out_of_memory_is_asked_for_less(monkeypatch):
+    monkeypatch.delenv("CXXFLAGS", raising=False)
+    monkeypatch.delenv("CFLAGS", raising=False)
+    error = "virtual memory exhausted: Cannot allocate memory\n"
+    assert _built_once(error, "CXXFLAGS=-g0")[0].rounds == 2
+    report, _ = _built_once(error, "CXXFLAGS=-g0 -O1")
+    assert report.code == 0 and report.rounds == 3
+    assert any("compiled with -g0 -O1" in line for line in report.advice)
+    assert _built_once(error, "never")[0].code

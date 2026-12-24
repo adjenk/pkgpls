@@ -102,3 +102,8 @@ def test_libraries_with_no_module_have_their_package(release, name, package):
 def test_the_files_of_a_project_are_of_no_package(name):
     for release in ("opensuse:16.0", "debian:13", "fedora:45", "arch"):
         assert provider(name, find_distro(release, "x86_64")) is None
+
+
+def test_npm_on_opensuse_is_not_the_wrapper_that_looks_for_it():
+    assert provider("bin:npm", find_distro("opensuse:16.0", "x86_64")) == "npm-default"
+    assert provider("bin:npm", find_distro("debian:13", "x86_64")) == "npm"

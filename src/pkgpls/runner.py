@@ -73,6 +73,7 @@ MEMORY_OF_A_BUILD = 2560 * 1024 * 1024
 WAIT = 5  # seconds between two looks at the free memory
 _NOT_TO_BE_KILLED = {"sudo", "apt-get", "dnf", "yum", "zypper", "pacman", "apk", "xbps-install"}
 MAX_WIDE = 4
+LONG = 120  # seconds of a build that is not repeated only to see
 # The package manager's own lists, which a new container does not have
 _REFRESH = {"debian": "apt-get update -q", "ubuntu": "apt-get update -q"}
 
@@ -102,6 +103,15 @@ _SAID_NEEDED = re.compile(r"\b(?:need|requires?|install) (Cython)\b", re.I)  # u
 _NO_BINDINGS = re.compile(r"'(Qt\w+)/\1mod\.sip' could not be found")
 # The rpm and selinux of PyPI are only a way to those of the system
 _OF_THE_SYSTEM = re.compile(r"system (RPM) module|(selinux) python bindings", re.I)
+# What setuptools took away in its release 81, and older projects still call
+_OLD_SETUPTOOLS = re.compile(r"unexpected keyword argument 'dry_run'")
+_OLD_CMAKE = re.compile(r"add -DCMAKE_POLICY_VERSION_MINIMUM=([\d.]+) to try configuring anyway")
+# One compiler alone took more than there is: without the notes for a debugger, that SUSE's Python
+# asks for, it needs much less, and without its longest optimizations less again
+_NO_MEMORY = re.compile(
+    r"virtual memory exhausted|out of memory allocating|Killed signal terminated program cc1"
+)
+_SMALLER = ("-g0", "-O1")
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
 
@@ -278,8 +288,10 @@ def _at_once(
     log: IO[bytes],
     width: int,
     progress: IO[str] | None = None,
+    took: dict[str, float] | None = None,
 ) -> dict[str, str]:
-    """What each of those that failed says. The log has them one after another."""
+    """What each of those that failed says. The log has them one after another. The seconds of each
+    go into `took`."""
     processors = _processors()
     shares: Queue[list[int]] = Queue()
     for number in range(width):
@@ -304,8 +316,11 @@ def _at_once(
                 with turn:
                     ended += 1
                     how = "not built" if code else "built"
-                    took = f"{time.monotonic() - start:.0f} s, {ended} of {len(commands)}"
-                    _say(progress, f"{project.partition(':')[2] or project} {how} ({took})")
+                    seconds = time.monotonic() - start
+                    if took is not None:
+                        took[project] = seconds
+                    when = f"{seconds:.0f} s, {ended} of {len(commands)}"
+                    _say(progress, f"{project.partition(':')[2] or project} {how} ({when})")
                 own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
                 return code, own.read()
         finally:
@@ -495,6 +510,7 @@ def run(
         begins = 0
         links = ""
         settling: Future[tuple[str, bytes]] | None = None
+        hopeless: dict[str, str] = {}  # what a long build said, that nothing was found to do about
         lost: list[str] = []  # not built at the same time as the others: each has its turn alone
 
         def linked(text: str) -> bool:
@@ -538,8 +554,23 @@ def run(
                 if (flag := f"-Wno-error={warning}") not in given.setdefault("CFLAGS", []):
                     given["CFLAGS"].append(flag)
                     new = True
+            if _OLD_SETUPTOOLS.search(text) and "PIP_BUILD_CONSTRAINT" not in given:
+                limits = Path(tempfile.mkdtemp(prefix="pkgpls-limits-"), "limits.txt")
+                limits.write_text("setuptools<81\n")
+                # Before 25.3, pip takes for a build the limits of what it installs
+                given["PIP_BUILD_CONSTRAINT"] = given["PIP_CONSTRAINT"] = [str(limits)]
+                _say(progress, "building with setuptools<81, that its setup.py was written for")
+                return True
+            if (old := _OLD_CMAKE.search(text)) and "CMAKE_POLICY_VERSION_MINIMUM" not in given:
+                given["CMAKE_POLICY_VERSION_MINIMUM"] = [old[1]]
+                new = True
+            if _NO_MEMORY.search(text):
+                smaller = [flag for flag in _SMALLER if flag not in given.get("CXXFLAGS", ())][:1]
+                for name in ("CFLAGS", "CXXFLAGS"):
+                    given.setdefault(name, []).extend(smaller)
+                new = new or bool(smaller)
             if new:
-                said = " ".join(flag for some in given.values() for flag in some)
+                said = _told(given)
                 _say(progress, f"compiling with {said}")
             return new
 
@@ -705,12 +736,29 @@ def run(
                     p: [*(searching([forecasts[p]]) or ["env"]), *quick, *build]
                     for p, build in left.items()
                 }
-                texts = _at_once(again, execute, log, width, progress)
+                took: dict[str, float] = {}
+                had = set(report.installed)
+                texts = _at_once(again, execute, log, width, progress, took)
                 if not texts:
                     return not lost
                 # What one of them lacked can be what another lacks, but not if it says the same
-                new = [helps(t, [forecasts[p]]) or runs([forecasts[p]]) for p, t in texts.items()]
-                left = {p: left[p] for p, t in texts.items() if any(new) and end_of(t) != said[p]}
+                new = {
+                    p: helps(t, [forecasts[p]]) or runs([forecasts[p]]) for p, t in texts.items()
+                }
+                got = set(report.installed) - had
+                for p, t in texts.items():
+                    lacking = one_of_each(errors_in(t, probes=True), distro)
+                    if (
+                        took[p] > LONG
+                        and not new[p]
+                        and not got & {provider(name, distro) for name in lacking}
+                    ):
+                        hopeless[p] = t
+                left = {
+                    p: left[p]
+                    for p, t in texts.items()
+                    if any(new.values()) and end_of(t) != said[p] and p not in hopeless
+                }
                 lost.extend(p for p in texts if p not in left)
                 said |= {p: end_of(t) for p, t in texts.items()}
                 if not left:
@@ -801,7 +849,10 @@ def run(
         if report.code and alone:
             report.code = 0
             for project, one in alone.items():
-                if code := attempt(one, [forecasts[project]]):
+                if project in hopeless:
+                    report.code = 1
+                    report.failed[project] = telling(hopeless[project], TAIL_OF_EACH)
+                elif code := attempt(one, [forecasts[project]]):
                     report.code = code
                     log.flush()
                     report.failed[project] = telling(_read(report.log, begins), TAIL_OF_EACH)
@@ -858,8 +909,11 @@ def run(
                     loads.add(project)
         for project in projects:
             given = flags.get(id(forecasts[project]), {})
+            for limits in given.pop("PIP_BUILD_CONSTRAINT", []):
+                given.pop("PIP_CONSTRAINT")
+                shutil.rmtree(Path(limits).parent, ignore_errors=True)
             if project not in report.failed and any(given.values()):
-                said_flags = " ".join(flag for some in given.values() for flag in some)
+                said_flags = _told(given)
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
         for folder in filter(None, (links, headers, *qmakes.values())):
             shutil.rmtree(folder, ignore_errors=True)
@@ -946,6 +1000,13 @@ def _older(
 
 def _numbers(version: str) -> list[int]:
     return [int(number) for number in re.findall(r"\d+", version)]
+
+
+def _told(given: Mapping[str, list[str]]) -> str:
+    """These settings of a build in words, each flag once."""
+    names = ("CFLAGS", "CXXFLAGS")
+    flags = [flag if name in names else f"{name}={flag}" for name in given for flag in given[name]]
+    return " ".join(dict.fromkeys(flags))
 
 
 def _searching(libraries: str, programs: str, headers: str = "") -> list[str]:

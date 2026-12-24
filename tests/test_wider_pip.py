@@ -132,3 +132,17 @@ def test_a_bare_library_musl_could_not_load_is_the_development_package() -> None
 def test_meson_without_git_for_a_subproject() -> None:
     line = "../meson.build:189:14: ERROR: Git program not found, cannot download glslang.wrap"
     assert errors_in(line, probes=False) == ["bin:git"]
+
+
+def test_what_a_build_says_is_read_the_same_inside_pip() -> None:
+    # createrepo-agent: CMake leaves an empty line, that pip fills with spaces
+    said = [
+        "  The following required packages were not found:",
+        "",
+        "   - createrepo_c",
+        "",
+        "/bin/sh: 1: sassc: not found",
+    ]
+    plain = errors_in("\n".join(said), probes=False)
+    inside = "  ╰─> [5 lines of output]\n" + "\n".join(" " * 6 + line for line in said)
+    assert errors_in(inside, probes=False) == plain == ["bin:sassc", "createrepo_c.pc"]
