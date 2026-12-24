@@ -137,6 +137,11 @@ _STRICTER = re.compile(r"error: .*\[-W(?:error=)?(incompatible-pointer-types)\]"
 # SUSE's Python makes an error of this one, that is a warning elsewhere. In C such a function is
 # only wrong if its value is used (gevent's libev); in C++ the program can go anywhere from there
 _NO_RETURN = re.compile(r"\.[ch]:\d+:\d+: error: .*\[-Werror=(return-type)\]")
+# A project that makes errors of all warnings meets, in a newer compiler, some it never saw. Only
+# those are let through; the ones that say the program is wrong stay errors
+_ALL_WARNINGS = "all warnings being treated as errors"
+_AS_ERROR = re.compile(r"\.(\w+):\d+:\d+: error: .*\[-Werror=([\w+-]+)=?\]")
+_STAY = {"return-type", "int-conversion", "implicit-int", "implicit-function-declaration"}
 FLAGS = "{0} was built with {1}, set for that build only: it does not build here without it"
 INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2} has {3}"
 
@@ -567,6 +572,15 @@ def run(
                 if (flag := f"-Wno-error={warning}") not in given.setdefault("CFLAGS", []):
                     given["CFLAGS"].append(flag)
                     new = True
+            for ending, warning in dict.fromkeys(_AS_ERROR.findall(text)):
+                if _ALL_WARNINGS not in text or warning in _STAY:
+                    continue
+                # A flag of one language is itself a warning in the other
+                in_c = ending == "c" or (ending == "h" and "++" not in text)
+                name = "CFLAGS" if in_c else "CXXFLAGS"
+                if (flag := f"-Wno-error={warning}") not in given.setdefault(name, []):
+                    given[name].append(flag)
+                    new = True
             if _OLD_SETUPTOOLS.search(text) and "PIP_BUILD_CONSTRAINT" not in given:
                 limits = Path(tempfile.mkdtemp(prefix="pkgpls-limits-"), "limits.txt")
                 limits.write_text("setuptools<81\n")
@@ -835,6 +849,20 @@ def run(
             errors = [line.strip() for line in said.splitlines() if _COMPILER.search(line)]
             report.partial[project] = (errors or ["the log does not say why"])[0][:MAX_WIDTH]
 
+        def by_itself(project: str, one: Sequence[str]) -> int:
+            """Install one project. pip gets all that a project will need before it compiles it,
+            and that can be gigabytes: one that has already failed is compiled first."""
+            left = [forecasts[project]]
+            if project in lost:
+                with tempfile.TemporaryDirectory(prefix="pkgpls-alone-") as folder:
+                    for build in _wheels(one, folder).values():
+                        code = attempt(build, left)
+                        end = end_of(_read(report.log, begins))
+                        # What it forgot to declare is given to the user's own command
+                        if code and not (_UNDECLARED.search(end) or _SAID_NEEDED.search(end)):
+                            return code
+            return attempt(one, left)
+
         if install and any(w.startswith("boost/python") for words in asked.values() for w in words):
             version = _version_of(_python_of(command))
             if version and not _has_library(f"boost_python{version}"):
@@ -868,7 +896,7 @@ def run(
                 if project in hopeless:
                     report.code = 1
                     report.failed[project] = telling(hopeless[project], TAIL_OF_EACH)
-                elif code := attempt(one, [forecasts[project]]):
+                elif code := by_itself(project, one):
                     report.code = code
                     log.flush()
                     report.failed[project] = telling(_read(report.log, begins), TAIL_OF_EACH)

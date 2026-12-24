@@ -120,6 +120,7 @@ SIGNS = (
     " requires lib",
     "You need a compatible ",
     "find a local Oracle ",
+    "cannot be built without ",
     "no (nonexistent)",
     "root directory and/or headers",
     "ClangDiagnostic",

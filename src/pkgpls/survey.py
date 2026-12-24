@@ -321,6 +321,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"No CMAKE_(Fortran)_COMPILER could be found", "bin:gfortran"),
         (r"Can't find a local Oracle (Berkeley DB) installation", "-ldb"),
         (r"Failed to find (SWI-Prolog) components", "bin:swipl"),  # janus-swi
+        # rpy2 asks the program where R is, and then compiles with its headers
+        (r"cannot be built without (R) in the PATH", "bin:R libR.pc"),
         # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no
         (r"ERROR: (lib[\w+-]{1,40}) seems not to be installed", "{}.pc"),
         (rf"Error: spawn ({_PROGRAM}) ENOENT", "bin:{}"),  # Node.js

@@ -159,3 +159,10 @@ def test_projects_that_name_the_software_and_no_file() -> None:
     assert provider("-ldb", find_distro("opensuse:16.0", "x86_64")) == "libdb-4_8-devel"
     prolog = "RuntimeError: Failed to find SWI-Prolog components\n"
     assert errors_in(prolog, probes=False) == ["bin:swipl"]
+
+
+def test_rpy2_needs_the_program_and_the_headers_of_r() -> None:
+    error = "Error: rpy2 in API mode cannot be built without R in the PATH or R_HOME defined.\n"
+    assert errors_in(error, probes=False) == ["bin:R", "libR.pc"]
+    suse = find_distro("opensuse:16.0", "x86_64")
+    assert [provider(name, suse) for name in ("bin:R", "libR.pc")] == ["R-core", "R-core-devel"]

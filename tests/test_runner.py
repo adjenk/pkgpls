@@ -646,6 +646,8 @@ def test_what_cannot_be_built_does_not_hold_the_others(monkeypatch):
     assert report.code == 1 and list(report.failed) == ["pypi:two"]
     assert report.worked == ["pypi:one", "pypi:three"]
     assert THREE not in machine.calls  # known to fail
+    # pip would first get all that it needs to run, however large
+    assert not any(c[-1] == "two" and "install" in c for c in machine.calls)
     rest = [word for word in THREE if word != "two"]
     assert [c for c in machine.calls if c[0] == "pip" and "one" in c and "-U" in c][-1] == rest
 
@@ -1259,3 +1261,23 @@ def test_a_library_in_the_systems_own_folder_is_told_by_pkg_config():
     error = "libsndfile library was not found in standard locations: ['/usr', '/usr/local']\n"
     report, _ = _built_once(error, "PKG_CONFIG_ALLOW_SYSTEM_LIBS=1")
     assert report.code == 0
+
+
+def test_a_projects_own_werror_lets_a_newer_compilers_warning_through(monkeypatch):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    monkeypatch.delenv("CXXFLAGS", raising=False)
+    error = (
+        "g++ -Werror -flto=auto\n"
+        "a.h:214:8: error: type 'struct A' violates the C++ One Definition Rule [-Werror=odr]\n"
+    )
+    ending = "lto1: all warnings being treated as errors\n"
+    report, calls = _built_once(error + ending, "CXXFLAGS=-O2 -Wno-error=odr")
+    assert report.code == 0
+    assert not any(word.startswith("CFLAGS=") for argv in calls for word in argv)
+    in_c = "a.c:1:2: error: unused variable 'x' [-Werror=unused-variable]\ncc1: " + ending
+    assert _built_once(in_c, "CFLAGS=-O2 -Wno-error=unused-variable")[0].code == 0
+    # Asked for by name, the error is meant
+    assert _built_once(error, "never")[0].code
+    wrong = "a.cpp:1:2: error: no return statement [-Werror=return-type]\n" + ending
+    _, calls = _built_once(wrong, "never")
+    assert not any("return-type" in word for argv in calls for word in argv)
