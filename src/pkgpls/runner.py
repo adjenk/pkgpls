@@ -850,13 +850,14 @@ def run(
             positions = dict(_projects_at(command))
 
             def so_far() -> None:
-                """Install those that were built, while the last ones go on: who waits for this may
-                not wait for the longest of them."""
-                if not (settling and settling.done()) or min(positions.values()) < 0:
+                """Install those that were built, while others go on: who waits for this may not
+                wait for the longest of them. Nor does it wait for pip to choose the versions of
+                all, that for a project built with PyTorch took longer than all the others."""
+                if min(positions.values()) < 0:
                     return
                 out = {at for project, at in positions.items() if project not in built}
                 some = [word for at, word in enumerate(command) if at not in out]
-                pins = settling.result()[0] if settling else ""
+                pins = settling.result()[0] if settling and settling.done() else ""
                 if execute([*some, *(["-c", pins] if pins else [])], log) == 0:
                     names = " ".join(project.partition(":")[2] for project in built)
                     _say(progress, f"installed so far: {names}")
@@ -872,8 +873,8 @@ def run(
                         since[p] = len(report.installed)
                         own = searching([forecasts[p]]) or ["env"]
                         pool.start(p, [*own, *quick, *builds[p]])
-                    # Nothing waits for a turn, and what still runs takes its time
-                    ended = pool.ended(PATIENCE if built and not waiting else None)
+                    # What runs takes its time
+                    ended = pool.ended(PATIENCE if built else None)
                     if not ended:
                         so_far()
                         ended = pool.ended()

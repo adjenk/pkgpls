@@ -63,8 +63,10 @@ What a build gets for itself alone, and is told about in the report, now also co
 - A project whose source needs a newer library than this system has: the newest release from before
   the function that is missing, if the command did not name a version.
 
-A short build does not wait for a long one to be tried again, what was built is installed while the
-last builds go on, and a project that failed is compiled before pip downloads what it depends on.
+A short build does not wait for a long one to be tried again, what was built is installed while
+others go on, and a project that failed is compiled before pip downloads what it depends on.
+The same `pkgpls run --install` started again, as agents do when their tool stops waiting, follows
+the one at work and ends with its report, and does not build everything twice.
 On openSUSE, BLAS comes with its interface for C, and a Rust project with bindgen gets clang before
 its first build. On Debian and Ubuntu, `-lblas` and `-llapack` have an answer.
 

@@ -738,6 +738,14 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _run_command(args: argparse.Namespace) -> int:
+    from .turns import in_turn  # only this command needs it
+
+    if not args.install:
+        return _run_and_report(args)
+    return in_turn(args.words, lambda: _run_and_report(args))
+
+
+def _run_and_report(args: argparse.Namespace) -> int:
     from .before import elsewhere  # only this command needs these
     from .needs import RECIPES
     from .runner import run, tail

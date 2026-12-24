@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from threading import Event
@@ -1511,6 +1512,25 @@ def test_what_was_built_is_installed_before_the_longest_ends(monkeypatch, capsys
     early = [word for word in THREE if word != "two"]
     assert report.code == 0 and early in machine.calls and machine.calls[-1] == THREE
     assert "installed so far: one three" in capsys.readouterr().err
+
+
+def test_what_was_built_does_not_wait_for_the_versions_of_all(monkeypatch, capsys):
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "PATIENCE", 0.1)
+    ended = threading.Event()
+    monkeypatch.setattr(runner, "_settle", lambda *_: (ended.wait(20), ("", b""))[1])
+    machine = Wide({})
+    plain = machine.execute
+
+    def execute(argv, log):
+        if "wheel" in argv and argv[-1] == "one":  # the first, while a third waits for its turn
+            time.sleep(0.6)
+            ended.set()
+        return plain(argv, log)
+
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(THREE).code == 0
+    assert "installed so far: two three" in capsys.readouterr().err
 
 
 def test_a_build_without_memory_has_one_compiler_at_last(monkeypatch):
