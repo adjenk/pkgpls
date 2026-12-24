@@ -537,6 +537,16 @@ def run(
         headers = ""
         flags: dict[int, dict[str, list[str]]] = {}  # of the forecast of each project
 
+        own_flags: list[str] = []
+
+        def usual(name: str) -> str:
+            """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
+            if name not in ("CFLAGS", "CXXFLAGS"):
+                return ""
+            if not own_flags:
+                own_flags.append(_flags_of(_python_of(command)))
+            return own_flags[0]
+
         def flagged(text: str, left: Iterable[_Forecast]) -> bool:
             """Whether the compiler told what makes it take a source that is older than it."""
             mine = list(left)
@@ -629,7 +639,7 @@ def run(
             paths = _searching(links, qmakes.get(qt, ""), str(found))
             given = flags.get(id(left[0]), {}) if len(left) == 1 else {}
             more = [
-                f"{name}={' '.join(filter(None, (os.environ.get(name), *some)))}"
+                f"{name}={' '.join(filter(None, (os.environ.get(name) or usual(name), *some)))}"
                 for name, some in given.items()
                 if some
             ]
@@ -1000,6 +1010,18 @@ def _older(
 
 def _numbers(version: str) -> list[int]:
     return [int(number) for number in re.findall(r"\d+", version)]
+
+
+def _flags_of(python: str) -> str:
+    """The flags that this Python gives to setuptools for a compiler."""
+    ask = "import sysconfig; print(sysconfig.get_config_var('CFLAGS') or '')"
+    try:
+        done = subprocess.run(  # noqa: S603 as in _load
+            [python, "-I", "-c", ask], capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "-O2"
+    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else "-O2"
 
 
 def _told(given: Mapping[str, list[str]]) -> str:

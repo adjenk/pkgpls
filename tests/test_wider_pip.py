@@ -146,3 +146,8 @@ def test_what_a_build_says_is_read_the_same_inside_pip() -> None:
     plain = errors_in("\n".join(said), probes=False)
     inside = "  ╰─> [5 lines of output]\n" + "\n".join(" " * 6 + line for line in said)
     assert errors_in(inside, probes=False) == plain == ["bin:sassc", "createrepo_c.pc"]
+
+
+def test_cmake_without_a_fortran_compiler() -> None:
+    text = "(enable_language):\n  No CMAKE_Fortran_COMPILER could be found.\n"
+    assert errors_in(text, probes=False) == ["bin:gfortran"]

@@ -1050,10 +1050,10 @@ def test_a_header_that_the_compiler_says_was_forgotten_is_given(monkeypatch):
         "a.h:17:1: note: 'uint64_t' is defined in header '<cstdint>'; this is probably fixable by"
         " adding '#include <cstdint>'\n"
     )
-    report, _ = _built_once(error, "CXXFLAGS=-include cstdint")
+    report, _ = _built_once(error, "CXXFLAGS=-O2 -include cstdint")
     assert report.code == 0
     assert any("-include cstdint" in line for line in report.advice)
-    assert _built_once(error, "CXXFLAGS=-include cstdint", install=False)[0].code
+    assert _built_once(error, "CXXFLAGS=-O2 -include cstdint", install=False)[0].code
 
 
 def test_the_users_own_flags_stay(monkeypatch):
@@ -1066,7 +1066,7 @@ def test_the_users_own_flags_stay(monkeypatch):
 def test_an_error_that_protects_the_program_stays_one(monkeypatch):
     monkeypatch.delenv("CFLAGS", raising=False)
     error = "ev.{}:300:1: error: no return statement in function [-Werror=return-type]\n"
-    assert _built_once(error.format("c"), "CFLAGS=-Wno-error=return-type")[0].code == 0
+    assert _built_once(error.format("c"), "CFLAGS=-O2 -Wno-error=return-type")[0].code == 0
     report, calls = _built_once(error.format("cpp"), "never")
     assert report.code and not any("return-type" in word for argv in calls for word in argv)
 
@@ -1102,7 +1102,7 @@ def test_a_package_and_a_flag_are_given_to_the_same_build(monkeypatch):
         "ev.c:300:1: error: no return statement in function [-Werror=return-type]\n"
         "a.c:1:10: fatal error: curl/curl.h: No such file or directory\n"
     )
-    report, _ = _built_once(error, "CFLAGS=-Wno-error=return-type")
+    report, _ = _built_once(error, "CFLAGS=-O2 -Wno-error=return-type")
     assert report.code == 0 and report.rounds == 2
     assert "libcurl4-openssl-dev" in report.installed
 
@@ -1243,8 +1243,13 @@ def test_a_compiler_that_runs_out_of_memory_is_asked_for_less(monkeypatch):
     monkeypatch.delenv("CXXFLAGS", raising=False)
     monkeypatch.delenv("CFLAGS", raising=False)
     error = "virtual memory exhausted: Cannot allocate memory\n"
-    assert _built_once(error, "CXXFLAGS=-g0")[0].rounds == 2
-    report, _ = _built_once(error, "CXXFLAGS=-g0 -O1")
+    assert _built_once(error, "CXXFLAGS=-O2 -g0")[0].rounds == 2
+    report, _ = _built_once(error, "CXXFLAGS=-O2 -g0 -O1")
     assert report.code == 0 and report.rounds == 3
     assert any("compiled with -g0 -O1" in line for line in report.advice)
     assert _built_once(error, "never")[0].code
+
+
+def test_the_flags_of_a_python_are_asked_to_it():
+    assert "-O" in runner._flags_of(sys.executable)
+    assert runner._flags_of("") == runner._flags_of("/nowhere/python") == "-O2"
