@@ -124,6 +124,7 @@ SIGNS = (
     "not find required package: ",
     "Could not load ",
     "library not found",
+    "Could not locate ",
     "no (nonexistent)",
     "root directory and/or headers",
     "ClangDiagnostic",

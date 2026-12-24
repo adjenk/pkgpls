@@ -163,6 +163,18 @@ _TOO_NEW = re.compile(
     rf"|error: {_Q}(?=\w+{_Q} (?:undeclared|was not declared)))"
     r"(?!_?Py|_Z)(\w+)"
 )
+# Since GCC 15 a C source is read as C23, where `bool` is a word of the language and `f()` takes
+# nothing: a source from before is read as it was until then
+_OLD_C = re.compile(
+    rf"with {_Q}-std=c23{_Q} onwards"
+    rf"|error: too many arguments to function {_Q}\w+{_Q}; expected 0, have"
+    rf"|error: cannot use keyword {_Q}(?:true|false){_Q} as enumeration constant"
+)
+# What an older Cython wrote uses the inside of Python, that has changed since
+_OLD_CYTHON = re.compile(
+    rf"error: too few arguments to function {_Q}_PyLong_AsByteArray{_Q}"
+    rf"|has no member named {_Q}(?:ob_digit|curexc_type|exc_type|use_tracing){_Q}"
+)
 FITS = (
     "{0}=={1} was installed, and not the last one, that uses {2}: the library that is here does not"
     " have it"
@@ -634,6 +646,12 @@ def run(
                     limits.write_text(f"{before}{limit}\n")
                     _say(progress, f"building with {limit}, that its source was written for")
                     return True
+            if _OLD_C.search(text) and "-std=gnu17" not in given.setdefault("CFLAGS", []):
+                given["CFLAGS"].append("-std=gnu17")
+                new = True
+            if _OLD_CYTHON.search(text) and "CYTHON_FORCE_REGEN" not in given:
+                given["CYTHON_FORCE_REGEN"] = ["1"]
+                new = True
             jobs = "j" in os.environ.get("MAKEFLAGS", "")
             if jobs and "MAKEFLAGS" not in given and _UNORDERED.search(text):
                 given["MAKEFLAGS"] = ["-j1"]

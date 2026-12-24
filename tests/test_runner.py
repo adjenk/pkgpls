@@ -1466,3 +1466,21 @@ def test_blas_comes_with_its_interface_for_c_on_opensuse():
         forecast = runner._forecast({"liblapack-dev": lapack}, ["-llapack"], here)
         assert lapack in forecast.now
         assert ("openblas-common-devel" in forecast.now) is both
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "m.h:94:13: note: \u2018bool\u2019 is a keyword with \u2018-std=c23\u2019 onwards\n",
+        "a.c:3:20: error: too many arguments to function \u2018f\u2019; expected 0, have 1\n",
+        "a.c:1:7: error: cannot use keyword 'false' as enumeration constant\n",
+    ],
+)
+def test_a_source_from_before_c23_is_read_as_the_c_it_was(monkeypatch, error):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    assert _built_once(error, "CFLAGS=-O2 -std=gnu17")[0].code == 0
+
+
+def test_what_an_older_cython_wrote_is_written_again():
+    error = "enet.c:9:2: error: too few arguments to function \u2018_PyLong_AsByteArray\u2019\n"
+    assert _built_once(error, "CYTHON_FORCE_REGEN=1")[0].code == 0

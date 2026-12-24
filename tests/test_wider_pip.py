@@ -177,3 +177,8 @@ def test_a_package_of_pkg_config_and_opengl_asked_in_words() -> None:
     ):
         assert errors_in(said, probes=False) == [name]
         assert provider(name, suse) == package
+
+
+def test_petsc_needs_diff() -> None:
+    assert errors_in("Could not locate diff executable\n", probes=False) == ["bin:diff"]
+    assert provider("bin:diff", find_distro("opensuse:16.0", "x86_64")) == "diffutils"

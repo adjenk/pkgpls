@@ -324,6 +324,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Could not find required package: ({_MODULE})\.(?!\S)", "{}.pc"),  # ffcv
         (r"Could not load (OpenGL) library", "libGL.so.1"),  # vispy
         (r"(GL ES) 2\.0 library not found", "libGLESv2.so.2"),
+        (rf"Could not locate ({_PROGRAM}) executable(?!\S)", "bin:{}"),  # PETSc
         # rpy2 asks the program where R is, and then compiles with its headers
         (r"cannot be built without (R) in the PATH", "bin:R libR.pc"),
         # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no
