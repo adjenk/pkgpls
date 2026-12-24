@@ -179,6 +179,17 @@ def test_a_package_of_pkg_config_and_opengl_asked_in_words() -> None:
         assert provider(name, suse) == package
 
 
-def test_petsc_needs_diff() -> None:
+def test_petsc_needs_diff_and_blas() -> None:
+    blas = "  Could not find a functional BLAS. Run with --with-blas-lib=<lib> to indicate\n"
+    assert errors_in(blas, probes=False) == ["-lblas", "-llapack"]
+    assert provider("-llapack", find_distro("debian:13", "x86_64")) == "liblapack-dev"
     assert errors_in("Could not locate diff executable\n", probes=False) == ["bin:diff"]
     assert provider("bin:diff", find_distro("opensuse:16.0", "x86_64")) == "diffutils"
+
+
+def test_debian_has_blas_among_alternatives() -> None:
+    for name in ("debian:11", "debian:13", "ubuntu:24.04"):
+        here = find_distro(name, "x86_64")
+        assert provider("-lblas", here) == provider("blas.pc", here) == "libblas-dev"
+        assert provider("-llapack", here) == provider("lapack.pc", here) == "liblapack-dev"
+        assert provider("lapacke.h", here) == "liblapacke-dev"

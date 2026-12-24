@@ -325,6 +325,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"Could not load (OpenGL) library", "libGL.so.1"),  # vispy
         (r"(GL ES) 2\.0 library not found", "libGLESv2.so.2"),
         (rf"Could not locate ({_PROGRAM}) executable(?!\S)", "bin:{}"),  # PETSc
+        (r"Could not find a functional (BLAS|LAPACK)\.", "-lblas -llapack"),
         # rpy2 asks the program where R is, and then compiles with its headers
         (r"cannot be built without (R) in the PATH", "bin:R libR.pc"),
         # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no
@@ -916,6 +917,11 @@ _ALSA_PLUGINS = {
     },
 }
 _DEVELOPMENT = {
+    # Debian chooses these files among alternatives when it installs, and no list of files has them
+    "-lblas": {"debian": "libblas-dev", "ubuntu": "libblas-dev"},
+    "blas.pc": {"debian": "libblas-dev", "ubuntu": "libblas-dev"},
+    "-llapack": {"debian": "liblapack-dev", "ubuntu": "liblapack-dev"},
+    "lapack.pc": {"debian": "liblapack-dev", "ubuntu": "liblapack-dev"},
     "-lfftw3_threads": {"opensuse": "fftw3-threads-devel", "tumbleweed": "fftw3-threads-devel"},
     "boost_python": {
         "debian": "libboost-python-dev",

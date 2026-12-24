@@ -125,6 +125,7 @@ SIGNS = (
     "Could not load ",
     "library not found",
     "Could not locate ",
+    "find a functional ",
     "no (nonexistent)",
     "root directory and/or headers",
     "ClangDiagnostic",
