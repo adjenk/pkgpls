@@ -39,8 +39,7 @@ With two projects or more, `pkgpls run --install` builds them at the same time, 
 processors and the free memory allow, and says when each one ends. Meanwhile pip chooses the
 versions of everything they depend on, so that the command, which runs last, finds both done. The
 programs that a `setup.py` calls, as `cmake` and `msgfmt`, are installed before the first build. It
-also
-gives a build what no package has, for that build only and without a change to the system or to the
+also gives a build what no package has, for that build only and without a change to the system or to the
 virtual environment: Boost.Python under the name that the linker looks for, the `qmake` of the
 right Qt for a PyQt project, and numpy, Cython or an older setuptools for a project that uses them
 and does not declare it. When a failure names nothing, the programs that the source runs are
@@ -52,6 +51,28 @@ names no version, `pkgpls run --install` tries the one that the distribution its
 says so. A project installed without its compiled part, which pip does not mention, is built again
 with what it lacked, or reported. A source that the compiler refuses is given what the compiler asks
 for, in that build only: the header it forgot, or as a warning what other systems only warn about.
+
+What a build gets for itself alone, and is told about in the report, now also covers:
+
+- An older tool that the source was written for: setuptools, pybind11 or Cython below the release
+  that broke it, and the policy that CMake 4 asks for.
+- Compiler flags, added to Python's own: a warning that a project's `-Werror` made an error, C as it
+  was before C23, the header folders of numpy, the folders that pkg-config leaves out.
+- Less memory, when the compiler was killed: no debugging notes, then fewer optimizations and one
+  compiler at a time. Where two modules get in each other's way, one job at a time.
+- A project whose source needs a newer library than this system has: the newest release from before
+  the function that is missing, if the command did not name a version.
+
+A short build does not wait for a long one to be tried again, what was built is installed while the
+last builds go on, and a project that failed is compiled before pip downloads what it depends on.
+On openSUSE, BLAS comes with its interface for C, and a Rust project with bindgen gets clang before
+its first build. On Debian and Ubuntu, `-lblas` and `-llapack` have an answer.
+
+Measured with one command and no agent, on Python projects drawn at random and never built here
+before, 12 at a time, the goal of 10 fixed beforehand. On openSUSE Leap 16.0, the first seven draws
+gave 6, 7, 8, 7, 8, 8 and 9, and what each one taught was corrected before the next. The eighth gave
+12, and 11 on Debian 13 with the same code. Debian or Ubuntu package all of that last draw, which
+can make it easier, and one of its projects shares its hardest part with one used in development.
 
 A header or a library is now also found when no pkg-config module tells of it, from the list of
 files that each distribution publishes, for 18 of the 22 releases (Alpine, Void and Wolfi publish none).
