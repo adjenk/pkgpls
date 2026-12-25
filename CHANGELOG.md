@@ -65,6 +65,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - Less memory, when the compiler was killed: no debugging notes, then fewer optimizations, one
   compiler at a time and, for C++, clang, which keeps much less of its templates. A file of diode
   does not compile with GCC in 3.6 GB, and takes clang 2.4.
+- When little memory is left the largest compiler goes on and the others wait where they are, so
+  that none of their work is lost.
 - Not all of the memory: just before it ends, the largest compiler is stopped, its project is built
   again with less, and the others go on. Without swap a full memory gives no error, and nothing
   moves: two builds did nothing for 69 minutes. The limit of a container counts.

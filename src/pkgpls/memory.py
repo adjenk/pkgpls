@@ -4,8 +4,11 @@ Without swap, a machine whose memory is full of what compilers hold drops their 
 and reads it from the disk again, all the time. No error comes, and the kernel stops nothing while
 there is something left to drop: two builds once did nothing for 69 minutes. Nor can a program that
 is there see it and act, for its own code is dropped too: one that was started then took minutes to
-begin. So the largest compiler is stopped a little before, its project is built again in a way that
-takes less, and the others go on.
+begin.
+
+So when little is left only the largest compiler goes on, and the others wait where they are: it is
+the nearest to its end, and what it held is then theirs. Nothing of their work is lost. If that is
+not enough the largest is stopped, and its project is built again in a way that takes less.
 """
 
 from __future__ import annotations
@@ -14,7 +17,8 @@ import contextlib
 import os
 import re
 import signal
-from collections.abc import Callable, Iterator
+import time
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from threading import Event, Thread
 from typing import NamedTuple
@@ -25,6 +29,10 @@ EVERY = 0.25  # seconds between two looks: four compilers can take 400 MB in one
 SHORT = 300 * 1024 * 1024
 SHARE = 0.08  # of all the memory, where that is less
 MIN_SIZE = 128 * 1024 * 1024  # a smaller one is not what fills a machine
+# What the largest one can still take when the others begin to wait, over what is short
+TIGHT = 1100 * 1024 * 1024
+TIGHT_SHARE = 0.3
+STUCK = 60  # seconds without any work, by the one that the others wait for
 
 # What can be stopped, for its build says so and is tried again. Never pip, or a program of others
 _COMPILERS: tuple[str, ...] = ("cc1", "f951", "lto1", "rustc", "ld", "lld", "mold", "clang")
@@ -40,6 +48,8 @@ class Room(NamedTuple):
 class Process(NamedTuple):
     name: str
     size: int
+    parent: int = 0
+    work: int = 0  # the time that it took of the processors
 
 
 def _number(file: Path, name: str = "") -> int | None:
@@ -87,6 +97,10 @@ def is_short() -> bool:
     return any(room.left < min(SHORT, room.total * SHARE) for room in rooms(swap=True))
 
 
+def is_tight() -> bool:
+    return any(room.left < min(TIGHT, room.total * TIGHT_SHARE) for room in rooms(swap=True))
+
+
 def descendants(root: int) -> dict[int, Process]:
     """The processes that this one started, and those that they did."""
     found: dict[int, Process] = {}
@@ -97,7 +111,8 @@ def descendants(root: int) -> dict[int, Process]:
             said = (folder / "stat").read_text(errors="replace")
             name = said[said.index("(") + 1 : said.rindex(")")]
             rest = said[said.rindex(")") + 2 :].split()
-            found[int(folder.name)] = Process(name, int(rest[21]) * page)
+            work = int(rest[11]) + int(rest[12])
+            found[int(folder.name)] = Process(name, int(rest[21]) * page, int(rest[1]), work)
             children.setdefault(int(rest[1]), []).append(int(folder.name))
         except (OSError, ValueError, IndexError):
             continue  # it ended
@@ -128,14 +143,100 @@ def stop_largest(root: int) -> Process | None:
     return large[pid]
 
 
+class Unit(NamedTuple):
+    """A compiler with all that it started: a rustc waits for its linker, so they stop together."""
+
+    pids: tuple[int, ...]
+    size: int
+    work: int
+
+
+def units(running: dict[int, Process]) -> dict[int, Unit]:
+    """The compilers that no other compiler started."""
+
+    def first(pid: int) -> int | None:
+        top = None
+        while pid in running:
+            if running[pid].name.startswith(_COMPILERS):
+                top = pid
+            pid = running[pid].parent
+        return top
+
+    whose: dict[int, list[int]] = {}
+    for pid in running:
+        if (top := first(pid)) is not None:
+            whose.setdefault(top, []).append(pid)
+    return {
+        top: Unit(
+            tuple(sorted(pids)),
+            sum(running[p].size for p in pids),
+            sum(running[p].work for p in pids),
+        )
+        for top, pids in whose.items()
+    }
+
+
+class Turns:
+    """Which compilers wait, for the memory that another one will give back."""
+
+    def __init__(self) -> None:
+        self.waiting: dict[int, tuple[int, ...]] = {}
+        self.work, self.since = -1, 0.0
+        self.useful = True
+
+    def _send(self, pids: Iterable[int], what: signal.Signals) -> None:
+        for pid in pids:
+            with contextlib.suppress(OSError):
+                os.kill(pid, what)
+
+    def resume(self, top: int) -> None:
+        self._send(self.waiting.pop(top), signal.SIGCONT)
+
+    def resume_all(self) -> None:
+        for top in list(self.waiting):
+            self.resume(top)
+
+    def look(self, tight: bool, now: float) -> bool:
+        """One more waits, or one less. Whether one began to."""
+        there = units(descendants(os.getpid()))
+        for top in [top for top in self.waiting if top not in there]:
+            self.resume(top)  # it ended, and what it started may not have
+        large = {top: unit for top, unit in there.items() if unit.size >= MIN_SIZE}
+        active = [top for top in large if top not in self.waiting]
+        if self.waiting:
+            work = sum(large[top].work for top in active)
+            if work != self.work:
+                self.work, self.since = work, now
+            if active and now - self.since > STUCK:
+                self.useful = False  # it may be waiting for one of those that wait for it
+                self.resume_all()
+                return False
+            if not active or not tight:  # the nearest to its end
+                self.work, self.since = -1, now
+                self.resume(max(self.waiting, key=lambda top: there[top].size))
+            elif len(active) == 1:
+                return False
+        if tight and self.useful and len(active) > 1:
+            top = min(active, key=lambda one: large[one].size)
+            self.waiting[top] = large[top].pids
+            self.work, self.since = -1, now
+            self._send(large[top].pids, signal.SIGSTOP)
+            return True
+        return False
+
+
 @contextlib.contextmanager
 def watched(say: Callable[[str], None], every: float = EVERY) -> Iterator[None]:
     """Keep the memory from ending, for as long as this lasts."""
-    end = Event()
+    end, turns = Event(), Turns()
 
     def watch() -> None:
-        before = False
+        before = told = False
         while not end.wait(every):
+            tight = is_tight()
+            if (tight or turns.waiting) and turns.look(tight, time.monotonic()) and not told:
+                told = True
+                say("little memory is left: the largest compiler goes on, and the others wait")
             now = is_short()
             # Twice in a row: a linker can take much for a moment
             if now and before and (one := stop_largest(os.getpid())):
@@ -151,3 +252,4 @@ def watched(say: Callable[[str], None], every: float = EVERY) -> Iterator[None]:
     finally:
         end.set()
         thread.join()
+        turns.resume_all()

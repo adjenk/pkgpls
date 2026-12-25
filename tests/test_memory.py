@@ -133,3 +133,47 @@ def test_a_moment_without_memory_stops_nothing(monkeypatch):
 def test_an_error_in_the_build_goes_out_of_the_watch():
     with pytest.raises(ValueError), memory.watched(print):
         raise ValueError
+
+
+@pytest.fixture
+def compilers(monkeypatch):
+    """Two compilers, of which one waits for its linker, and what is sent to them."""
+    running = {
+        1: Process("ninja", 5 * MB),
+        2: Process("cc1plus", 900 * MB, 1, 10),
+        3: Process("rustc", 500 * MB, 1, 10),
+        4: Process("cc", 2 * MB, 3),
+        5: Process("ld", 90 * MB, 4),
+        6: Process("cc1", 20 * MB, 1),
+    }
+    sent = []
+    monkeypatch.setattr(memory, "descendants", lambda root: running)
+    monkeypatch.setattr(memory.os, "kill", lambda pid, what: sent.append((pid, what)))
+    return running, sent
+
+
+def test_a_compiler_waits_with_all_that_it_started_until_there_is_room(compilers):
+    _, sent = compilers
+    turns = memory.Turns()
+    assert turns.look(True, 0) and sent == [(pid, signal.SIGSTOP) for pid in (3, 4, 5)]
+    assert not turns.look(True, 1) and len(sent) == 3  # the largest is never made to wait
+    assert not turns.look(False, 2) and sent[3:] == [(pid, signal.SIGCONT) for pid in (3, 4, 5)]
+    assert not turns.waiting
+
+
+def test_what_waits_goes_on_when_the_largest_ends(compilers):
+    running, sent = compilers
+    turns = memory.Turns()
+    turns.look(True, 0)
+    del running[2]
+    turns.look(True, 1)
+    assert not turns.waiting and sent[-1] == (5, signal.SIGCONT)
+
+
+def test_nothing_waits_for_one_that_does_not_work(compilers):
+    _, sent = compilers
+    turns = memory.Turns()
+    for now in (0, 1, 2 + memory.STUCK):
+        turns.look(True, now)
+    assert not turns.waiting and sent[-1] == (5, signal.SIGCONT)
+    assert not turns.look(True, 100 + memory.STUCK) and not turns.waiting
