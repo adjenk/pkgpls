@@ -259,7 +259,7 @@ def _named_elsewhere() -> tuple[set[str], set[str]]:
             if module.startswith("pc:"):
                 modules |= {_without_affixes(module[3:]), _without_affixes(package)}
         table = DATA / "programs" / f"{release.replace(':', '-')}.txt.gz"
-        tables.append(read_table(table, PACKAGE)[0])
+        tables.append(dict(read_table(table, PACKAGE)[0].items()))
     programs = set()
     for program in set.intersection(*map(set, tables)):
         programs.add(_without_affixes(program.removeprefix("bin:")))

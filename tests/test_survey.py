@@ -303,11 +303,9 @@ def test_check_uses_the_versions_of_this_machine(tmp_path, capsys, monkeypatch):
         "cmake",
     ],
 )
-def test_hostile_logs_take_linear_time(text):
+def test_hostile_logs_take_linear_time(text, takes_linear_time):
     # A log comes from a build that anybody can write. These took minutes with the first patterns.
-    start = time.process_time()
-    names_in(text)
-    assert time.process_time() - start < 1
+    assert takes_linear_time(names_in, text, 1)
 
 
 def test_gpu_libraries_lead_to_pypi_or_to_the_driver(capsys, tmp_path, monkeypatch):

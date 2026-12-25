@@ -1,7 +1,5 @@
 """What people paste in bug reports: the words of installers, build scripts and test suites."""
 
-import time
-
 import pytest
 
 import build_modules
@@ -257,10 +255,8 @@ def test_what_no_package_brings_stays_unanswered(text):
         "No rule to make target '/" + "lib" * 100_000,
     ],
 )
-def test_hostile_reports_are_read_fast(text):
-    start = time.process_time()
-    errors_in(text, probes=True)
-    assert time.process_time() - start < 3
+def test_hostile_reports_are_read_fast(text, takes_linear_time):
+    assert takes_linear_time(lambda some: errors_in(some, probes=True), text, 3)
 
 
 @pytest.mark.parametrize(

@@ -879,7 +879,7 @@ def run(
             elif small.get(id(mine[0])) and not _NO_FILE.search(text):
                 small[id(mine[0])] = False
                 new = True
-            if new:
+            if new and (_told(given) or small.get(id(mine[0]))):
                 said = _told(given) + (f" and {_CLANG}" if small.get(id(mine[0])) else "")
                 _say(progress, f"compiling with {said}")
             return new

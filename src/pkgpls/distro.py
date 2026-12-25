@@ -9,7 +9,7 @@ import os
 import platform
 import re
 import sys
-from collections.abc import Iterable, Iterator, Mapping, ValuesView
+from collections.abc import ItemsView, Iterable, Iterator, Mapping, ValuesView
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -192,6 +192,9 @@ class Table(Mapping[str, str]):
     def values(self) -> ValuesView[str]:
         """Without searching the text once for each name."""
         return self._all.values()
+
+    def items(self) -> ItemsView[str, str]:
+        return self._all.items()
 
     def __len__(self) -> int:
         return len(self._all)
