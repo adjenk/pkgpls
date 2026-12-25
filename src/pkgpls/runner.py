@@ -168,6 +168,10 @@ _OF_DEBIAN = ("debian", "ubuntu")
 _NO_FILE = re.compile(r"fatal error: .{1,200}(?:file not found|No such file)")
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
 _LAST_CPP = "PKGPLS_LAST_CPP"  # the same, of those that compile C++
+# A name of PyTorch with a string in it. C++ has two kinds of them since 2015, Ss and __cxx11, and
+# a project can ask for the one that the PyTorch of its time was built with
+_OTHER_STRINGS = re.compile(r"undefined symbol: (_ZNK?(?:3c10|2at|5torch)\w*)")
+_STRINGS = "-D_GLIBCXX_USE_CXX11_ABI="
 _NO_PIC = re.compile(r"recompile with -fPIC")
 _LAST_WORD = "PKGPLS_LAST"  # what the compiler is given after all that the build gives it
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
@@ -1295,7 +1299,22 @@ def run(
                     return True
             return False
 
-        def whole(project: str, one: Sequence[str]) -> None:
+        def other_strings(project: str, error: str) -> bool:
+            """Whether a module does not find a name of PyTorch only for how strings are built."""
+            missing = _OTHER_STRINGS.search(error)
+            given = flags.setdefault(id(forecasts[project]), {}).setdefault(_LAST_CPP, [])
+            if not missing or any(flag.startswith(_STRINGS) for flag in given):
+                return False
+            new = "__cxx11" not in missing[1]
+            if new and "Ss" not in missing[1]:
+                return False
+            given.append(f"{_STRINGS}{int(new)}")
+            patient.add(id(forecasts[project]))
+            return True
+
+        def whole(
+            project: str, one: Sequence[str], why: str = "installed without its compiled modules"
+        ) -> None:
             """Some projects go on without their compiled modules and say so only in a log that pip
             does not show. Get what they lacked and build it again, or say what they are without."""
             pip = one[: one.index("install")]
@@ -1304,7 +1323,7 @@ def run(
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
                 name = project.partition(":")[2]
-                _say(progress, f"{name} was installed without its compiled modules, building again")
+                _say(progress, f"{name} was {why}, building again")
                 with tempfile.TemporaryDirectory(prefix="pkgpls-whole-") as folder:
                     build = [*_wheel(one, folder), "-v", "--no-cache-dir", word]
                     log.flush()
@@ -1471,6 +1490,9 @@ def run(
                 error = load(python, project.partition(":")[2])
                 if install and NOTHING in error and project in singles:  # libnvme without swig
                     whole(project, singles[project])
+                    error = load(python, project.partition(":")[2])
+                if install and project in singles and other_strings(project, error):
+                    whole(project, singles[project], "built for the strings of another PyTorch")
                     error = load(python, project.partition(":")[2])
                 if error and (system_module(error) or lacks(error)):
                     error = load(python, project.partition(":")[2])

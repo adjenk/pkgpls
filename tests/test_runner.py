@@ -2284,3 +2284,40 @@ def test_only_cpp_is_given_the_flags_of_cpp(monkeypatch, tmp_path):
     monkeypatch.setattr(machine, "execute", execute)
     assert machine.run(["pip", "install", "--no-binary", "old", "old"]).code == 0
     assert said == [["-std=c++17", "a"], ["-std=c++17", "a", "-std=c++20"]]
+
+
+NOT_IMPLEMENTED = "_ZN3c1019NotImplementedErrorC1ENS_14SourceLocationE"
+
+
+@pytest.mark.parametrize(
+    ("symbol", "flag"),
+    [
+        (f"{NOT_IMPLEMENTED}Ss", "-D_GLIBCXX_USE_CXX11_ABI=1"),
+        (f"{NOT_IMPLEMENTED}NSt7__cxx1112basic_stringIcEE", "-D_GLIBCXX_USE_CXX11_ABI=0"),
+        ("_ZN3c105ErrorE", None),
+        ("_ZN5other4nameESs", None),
+    ],
+)
+def test_a_module_is_built_for_the_strings_of_the_pytorch_that_is_here(monkeypatch, symbol, flag):
+    """torchopt asks for the old ones in its CMakeLists.txt, and PyTorch has the new ones."""
+    monkeypatch.setattr(runner, "_has_modules", lambda wheel: True)
+    monkeypatch.setattr(runner, "_lost_its_modules", lambda python, project: False)
+    builds = []
+
+    def execute(argv, log):
+        if "wheel" in argv:
+            builds.append([word for word in argv if word.startswith("PKGPLS_LAST_CPP=")])
+            Path(argv[argv.index("--wheel-dir") + 1], "old.whl").touch()
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "" if builds else f"_C.so: undefined symbol: {symbol}",
+        read=lambda command: {},
+    )
+    assert builds == ([[f"PKGPLS_LAST_CPP={flag}"]] if flag else [])
+    assert bool(report.not_loading) is not bool(flag)
