@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from . import processor
 from .distro import Distro, find_distro, supported
 from .survey import provider
 from .verify import Run, _apt_candidates, _run, package_manager
@@ -192,11 +193,14 @@ def answer(
     folder: Path | None = None,
 ) -> dict[str, Any] | None:
     command = str((payload.get("tool_input") or {}).get("command", ""))
+    session = str(payload.get("session_id"))
+    if large := processor.reason(command, str(payload.get("cwd") or "")):
+        return _stop(large) if _first_time(session, command, folder) else None
     manager, names = to_install(command)
     if not names or not release or manager != package_manager():
         return None
     absent = missing(names, manager, run)
-    if not absent or not _first_time(str(payload.get("session_id")), command, folder):
+    if not absent or not _first_time(session, command, folder):
         return None
     distro = find_distro(release)
     reason = "\n".join(
@@ -208,6 +212,10 @@ def answer(
             " not stopped.",
         ]
     )
+    return _stop(reason)
+
+
+def _stop(reason: str) -> dict[str, Any]:
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",

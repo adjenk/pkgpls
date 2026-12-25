@@ -79,7 +79,8 @@ module a header goes with; every distribution's index says which package has tha
 - **`runner.py`** is `pkgpls run`, see [below](#how-run-works). **`script.py`** splits a plain shell
   script into commands for it, and leaves any other script whole to the shell.
 - **`before.py`** looks at an install before it runs: a name that this machine's own index does not
-  have is stopped, with what the package is called here.
+  have is stopped, with what the package is called here. **`processor.py`** does it for PyTorch on a
+  machine without a card, where its own build for processors is a tenth of the size or less.
 - **`hook.py`** runs after each command of a coding agent. `SIGNS` is a look for fixed words before
   anything is loaded; a test holds every pattern to one of them. It stays silent for source code
   that quotes errors, and does not suggest this machine's packages for a command that ran in a

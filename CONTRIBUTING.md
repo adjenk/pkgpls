@@ -25,6 +25,7 @@ pytest && ruff check . && ruff format --check . && mypy
 | `src/pkgpls/script.py` | Splits a plain shell script into commands for `run` |
 | `src/pkgpls/turns.py` | One `run --install` at a time; a second one follows the first |
 | `src/pkgpls/memory.py` | The memory that builds can take, and what is stopped just before it ends |
+| `src/pkgpls/processor.py` | An install of PyTorch on a machine without a card, stopped once |
 | `src/pkgpls/before.py` | Looks at an install before an agent runs it |
 | `tools/build_modules.py` | Builds their maps from the lists of files |
 | `tools/blind_spots.py` | Shows what pkgpls cannot read yet, and mines logs for more |

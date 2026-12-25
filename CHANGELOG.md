@@ -19,6 +19,10 @@ package is called here, or where else it is packaged: `libmagickwand-6.q16-dev` 
 `libmagickwand-7.q16-dev` on Debian 13. The same command sent again goes through. It says nothing
 when there is no index yet, or when the command uses another repository.
 
+It also stops, once, a `pip install torch` on a machine with no NVIDIA card. PyPI's build brings the
+libraries for one: 3135 MB for 2.16.0 on x86_64, where PyTorch's own build for processors is of 223
+MB. The hook gives the option that takes that one, and the same command sent again goes through.
+
 `pkgpls run -- COMMAND` runs a command and says what it lacks. With `--install` it installs that,
 only from the distribution's own signed repositories, and repeats until the command works, in one
 call with a short output. Commands with `pip install --no-binary` get their packages before the
