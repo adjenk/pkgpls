@@ -17,7 +17,7 @@ import urllib.request
 import zipfile
 import zlib
 from collections.abc import Callable, Iterator
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 PYPI = "https://pypi.org/pypi/"
 FILES = "https://files.pythonhosted.org/"
@@ -89,6 +89,19 @@ def source_of(project: str, version: str = "") -> bytes:
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return b""
+
+
+def unpacked(archive: bytes, folder: Path) -> Path | None:
+    """The source in this folder, or nothing if this Python cannot unpack it with care."""
+    if not archive or not hasattr(tarfile, "data_filter"):
+        return None
+    try:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+            files.extractall(folder.parent / "archive", filter="data")
+        only = list((folder.parent / "archive").iterdir())
+        return only[0].rename(folder) if len(only) == 1 and only[0].is_dir() else None
+    except _UNREADABLE:
+        return None
 
 
 def releases_of(project: str) -> list[str]:

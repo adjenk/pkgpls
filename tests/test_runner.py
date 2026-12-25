@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import re
@@ -5,6 +6,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import threading
 import time
 from pathlib import Path
@@ -2014,3 +2016,144 @@ def test_when_gcc_has_no_memory_clang_compiles_and_gcc_what_clang_refuses(
     assert report.code == 0 and "clang" in report.installed
     assert used == ["g++", "g++", "clang++", "g++"][: 3 if takes == "clang++" else 4]
     assert any("and clang++" in line for line in report.advice) is (takes == "clang++")
+
+
+def test_what_a_project_says_in_its_own_words_is_tried():
+    got = []
+    error = "RuntimeError: the build requires CFITSIO development metadata; install it\n"
+
+    def execute(argv, log):
+        if "apt-get" in argv and "install" in argv:
+            got.extend(word for word in argv if word.startswith("lib"))
+        if "old" in argv and "libcfitsio-dev" not in got:
+            log.write(error.encode())
+            log.flush()
+            return 1
+        return 0
+
+    def tried(install):
+        return runner.run(
+            ["pip", "install", "--no-binary", "old", "old"],
+            DEBIAN,
+            install=install,
+            execute=execute,
+            check=lambda names: [Check(name, OFFICIAL) for name in names],
+            load=lambda python, project: "",
+            read=lambda command: {},
+        )
+
+    assert tried(False).code  # it is not an answer, only something to try
+    assert not got
+    assert tried(True).code == 0
+    assert got == ["libcfitsio-dev"]
+
+
+def test_a_warning_that_the_flags_of_the_build_turn_on_again(monkeypatch):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    error = (
+        "a.c:1:2: error: too long [-Werror=unterminated-string-initialization]\n"
+        "cc1: all warnings being treated as errors\n"
+    )
+    flag = "-Wno-error=unterminated-string-initialization"
+    report, calls = _built_once(error, f"PKGPLS_LAST={flag}")
+    assert report.code == 0
+    last = next(argv for argv in calls if f"PKGPLS_LAST={flag}" in argv)
+    assert any(word.startswith("PATH=") and "pkgpls-cc-" in word for word in last)
+    assert any(flag in line and "PKGPLS_LAST" not in line for line in report.advice)
+
+
+def test_the_compiler_is_given_the_last_word(tmp_path):
+    real, wrapper = tmp_path / "real", tmp_path / "gcc"
+    real.write_text('#!/bin/sh\necho "$@"\n')
+    wrapper.write_text(
+        runner._PATIENT.format(lock=tmp_path / "lock", program=real, first="", less="-g0")
+    )
+    for file in (real, wrapper):
+        file.chmod(0o755)
+    said = subprocess.run(
+        [wrapper, "-Werror", "a.c"],
+        env={**os.environ, "PKGPLS_LAST": "-Wno-error=x -Wno-error=y"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert said.stdout.split() == ["-Werror", "a.c", "-Wno-error=x", "-Wno-error=y"]
+
+
+def test_the_bindings_of_gdal_fit_the_library_that_is_here():
+    limits = []
+    error = (
+        "Exception: Python bindings of GDAL 3.13.4 require at least libgdal 3.13.4,"
+        " but 3.11.3 was found\n"
+    )
+
+    def execute(argv, log):
+        limited = [word for word in argv if word.startswith("PIP_CONSTRAINT=")]
+        limits.extend(Path(word.partition("=")[2]).read_text() for word in limited)
+        if "old" in argv and not limited:
+            log.write(error.encode())
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == 0
+    assert limits == ["gdal<=3.11.3\n"]
+    assert any("gdal<=3.11.3" in line for line in report.advice)
+
+
+LEFT_OUT = "".join(
+    f"Discarding https://files.pythonhosted.org/packages/cb/adani-{version}.tar.gz (from"
+    " https://pypi.org/simple/adani/) (requires-python:>=3.8): Requested adani from"
+    f" https://files.pythonhosted.org/packages/cb/adani-{version}.tar.gz (from"
+    f" https://pypi.org/simple/adani/) has inconsistent version: expected '{version}', but"
+    " metadata has '0+unknown'\n"
+    for version in ("1.1.0", "1.0.8")
+)
+
+
+@pytest.mark.parametrize("builds", [True, False])
+def test_a_release_that_pip_left_out_is_built_in_a_folder_of_its_name(monkeypatch, builds):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as files:
+        info = tarfile.TarInfo("adani-abc/setup.py")
+        files.addfile(info, io.BytesIO(b""))
+    asked, folders = [], []
+
+    def source_of(name, version=""):
+        asked.append((name, version))
+        return data.getvalue()
+
+    def execute(argv, log):
+        folder = next((word for word in argv if word.endswith("/adani-1.1.0")), "")
+        if folder:
+            folders.append(Path(folder, "setup.py").is_file())
+            return 0 if builds else 1
+        if "adani" in argv:
+            log.write(LEFT_OUT.encode())
+            log.flush()
+        return 0
+
+    monkeypatch.setattr(runner, "source_of", source_of)
+    report = runner.run(
+        ["python3", "-m", "pip", "install", "--no-binary", "adani", "adani"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert ("adani", "1.1.0") in asked
+    assert folders
+    assert all(folders)
+    said = "was built from a folder named adani-1.1.0" if builds else "pip left out adani 1.1.0"
+    assert any(said in line for line in report.advice)

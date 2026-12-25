@@ -44,9 +44,11 @@ from .sources import (
     release_without,
     releases_of,
     source_of,
+    unpacked,
 )
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
+from .words import packages_named
 
 MAX_ROUNDS = 12  # each one had something new done about it
 MAX_READ = 4 * 1024 * 1024  # the end of a log, where the error is
@@ -117,6 +119,8 @@ _LIMITS = (
     (re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: static assertion failed"), "pybind11<3"),
     (re.compile(r"undeclared name not builtin: long\b"), "Cython<3.1"),
 )
+# PyPI's gdal is only the bindings, and each release of it wants a library that is not older
+_OLD_GDAL = re.compile(r"bindings of GDAL [\d.]+ require at least libgdal [\d.]+, but ([\d.]+) was")
 # A Makefile that does not say what comes before what, and an environment that asks for more than
 # one job at a time
 _UNORDERED = re.compile(r"Fatal error: can't create \S+\.o: No such file or directory")
@@ -137,17 +141,17 @@ _COMPILERS = ("gcc", "g++", "cc", "c++")
 # One source without memory for it ends a build of minutes. It is compiled again when no other one
 # is, with less: the lock is shared by those that compile, and it waits to have it alone
 _PATIENT = """#!/bin/sh
-said=$(mktemp) || exec {program} "$@" {less}
+said=$(mktemp) || exec {program} "$@" {less} $PKGPLS_LAST
 trap 'rm -f "$said"' EXIT
 exec 9>>{lock}
 flock -s 9 2>/dev/null
-{program} "$@" {first} 2>"$said" 9>&-
+{program} "$@" {first} $PKGPLS_LAST 2>"$said" 9>&-
 code=$?
 ended='Killed\\|memory exhausted\\|memory allocating\\|signal 9'
 # Clang compiles in the program that was called, and then only its code says it
 if [ $code = 137 ] || {{ [ $code != 0 ] && grep -q "$ended" "$said"; }}; then
     flock -x 9 2>/dev/null
-    {program} "$@" {less} 2>"$said" 9>&-
+    {program} "$@" {less} $PKGPLS_LAST 2>"$said" 9>&-
     code=$?
 fi
 cat "$said" >&2
@@ -163,6 +167,7 @@ _NO_OPENMP = re.compile(
 _OF_DEBIAN = ("debian", "ubuntu")
 _NO_FILE = re.compile(r"fatal error: .{1,200}(?:file not found|No such file)")
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
+_LAST_WORD = "PKGPLS_LAST"  # what the compiler is given after all that the build gives it
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
@@ -241,6 +246,19 @@ _OLD_CYTHON = re.compile(
 FITS = (
     "{0}=={1} was installed, and not the last one, that uses {2}: the library that is here does not"
     " have it"
+)
+
+GDAL = (
+    "PyPI's gdal is only the bindings, and the last one wants a newer library than the {0} that is"
+    " here: ask pip for 'gdal<={0}' too"
+)
+IN_ITS_FOLDER = (
+    "{0} {1} was built from a folder named {0}-{1}: its source takes the version from there, and"
+    " pip, whose folder has another name, leaves it out and takes an older one without a word"
+)
+LEFT_OUT = (
+    "pip left out {0} {1} and took an older one: that source takes its version from the name of its"
+    " folder. Unpack it in one named {0}-{1} and give that folder to pip install"
 )
 
 # What a build of a Python project needs whatever it is
@@ -796,6 +814,14 @@ def run(
                 if (flag := f"-Wno-error={warning}") not in given.setdefault(name, []):
                     given[name].append(flag)
                     new = True
+                elif flag not in given.setdefault(_LAST_WORD, []):
+                    # pynng gives CMake flags of its own: only the compiler itself can be told
+                    given[_LAST_WORD].append(flag)
+                    patient.add(id(mine[0]))
+                    new = True
+            if (old_gdal := _OLD_GDAL.search(text)) and limited(given, f"gdal<={old_gdal[1]}"):
+                report.advice.append(GDAL.format(old_gdal[1]))
+                new = True
             for says, limit in _LIMITS:
                 if not says.search(text):
                     continue
@@ -845,6 +871,16 @@ def run(
                 said = _told(given) + (f" and {_CLANG}" if small.get(id(mine[0])) else "")
                 _say(progress, f"compiling with {said}")
             return new
+
+        def in_words(text: str) -> bool:
+            """Whether a package was got for a name in what the project itself says that it lacks.
+            Only to try: it is not an answer, and what it did not help with says so again."""
+            lines = telling(text, TAIL)
+            end = "\n".join(lines)
+            other = (_COMPILER, _NO_MEMORY, _UNDECLARED, _NO_TORCH)  # those say what is wrong
+            if not install or any(known.search(end) for known in other):
+                return False
+            return get(packages_named(lines, distro))
 
         def in_a_folder(text: str, left: Iterable[_Forecast]) -> bool:
             """Whether a build was told of the folder of a header that is here: Eigen/Core is in
@@ -945,7 +981,7 @@ def run(
                 or flags_help
             )
             # Last, for the package of a header can be here only since a moment ago
-            return in_a_folder(text, left) or helped
+            return in_a_folder(text, left) or helped or in_words(text)
 
         def runs(left: Iterable[_Forecast]) -> bool:
             """The failure names nothing that a package has: what its build runs and is not here."""
@@ -1367,12 +1403,34 @@ def run(
             )
         ):
             report.code = 0
+
+        def in_its_folder(project: str, version: str, one: Sequence[str]) -> None:
+            """Build the release that pip left out without a word. Its source takes the version
+            from the name of its folder, and that of pip has another name."""
+            name, position = project.partition(":")[2], _projects_at(one)[0][1]
+            if position < 0 or not re.fullmatch(r"[\w.-]+", one[position]):
+                return
+            with tempfile.TemporaryDirectory(prefix="pkgpls-source-") as place:
+                if source := unpacked(source_of(name, version), Path(place, f"{name}-{version}")):
+                    _say(progress, f"pip left out {name} {version}: building it in its own folder")
+                    here = [*one[:position], str(source), *one[position + 1 :]]
+                    if attempt(here, [forecasts[project]]) == 0:
+                        report.advice.append(IN_ITS_FOLDER.format(name, version))
+                        return
+            report.advice.append(LEFT_OUT.format(name, version))
+
         loads = set()
         singles = _one_by_one(command) or (
             {projects[0]: list(command)} if len(projects) == 1 else {}
         )
         if python := _python_of(command):
+            left_out: dict[str, str] = {}
+            for name, version in _LEFT_OUT.findall(_read(report.log, 0)):
+                left_out.setdefault(named(name), version)  # pip begins with the newest
             for project in report.worked or ([] if report.code else projects):
+                newest = left_out.get(named(project.partition(":")[2]))
+                if install and newest and project in singles:
+                    in_its_folder(project, newest, singles[project])
                 compiled = install and COMPILED in asked.get(project, ())
                 if compiled and project in singles and _is_pure(python, project.partition(":")[2]):
                     whole(project, singles[project])
@@ -1430,6 +1488,10 @@ def _development_of(
     return next((one.package for one in check(names) if one.verdict == OFFICIAL), None)
 
 
+_LEFT_OUT = re.compile(
+    r"Requested ([\w.-]+) from \S+(?: \([^\n]{0,200}?\))? has inconsistent version:"
+    r" expected '([\w.+!-]+)'"
+)
 _COMPILER = re.compile(r"\b(?:fatal )?error: (?!subprocess|command )|cannot find -l")
 _PURE = """
 import importlib.metadata, sys
@@ -1507,7 +1569,7 @@ def _flags_of(python: str) -> str:
 
 def _told(given: Mapping[str, list[str]]) -> str:
     """These settings of a build in words, each flag once."""
-    names = ("CFLAGS", "CXXFLAGS")
+    names = ("CFLAGS", "CXXFLAGS", _LAST_WORD)
     files = (*_LIMITED, _TOOLCHAIN_FILE)
     shown = {name: some for name, some in given.items() if name not in files}
     flags = [flag if name in names else f"{name}={flag}" for name in shown for flag in shown[name]]

@@ -80,6 +80,13 @@ What a build gets for itself alone, and is told about in the report, now also co
 - PyTorch, where a build uses it and only declares that the project needs it to run: it is
   installed first, in the release that pip chose.
 - Where two modules get in each other's way, one job at a time.
+- A compiler flag that a project's own CMake flags undo: the compiler gets it last.
+- PyPI's `gdal`, in the last release that fits the library that is here.
+- A release that pip leaves out without a word, for an older one, because the source takes its
+  version from the name of its folder: it is built in a folder with that name.
+- A library that a project names in its own words, as in "requires CFITSIO development metadata".
+  This is only tried by `run --install`, where the build says if it was the one, and never told as
+  an answer: in reports of all kinds about half of such words are there for another reason.
 - A project whose source needs a newer library than this system has: the newest release from before
   the function that is missing, if the command did not name a version.
 
