@@ -1082,7 +1082,9 @@ def run(
                             hopeless[p] = text
                         # Without memory it always says the same, and what helps is counted
                         again = again and not (helped and _NO_MEMORY.search(text))
-                        if p in hopeless or again or tries[p] >= MAX_ROUNDS:
+                        # No package brings what it forgot to declare: it is built apart, later
+                        forgot = not helped and _UNDECLARED.search(said[p])
+                        if p in hopeless or again or forgot or tries[p] >= MAX_ROUNDS:
                             lost.append(p)
                         elif helped or got:
                             waiting.append(p)

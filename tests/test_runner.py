@@ -1696,6 +1696,25 @@ def test_a_build_that_did_not_declare_torch_gets_the_release_that_will_be_instal
     assert len([argv for argv in calls if "torch==2.10.0" in argv]) == 1
 
 
+def test_what_a_project_forgot_to_declare_is_not_looked_for_among_packages(monkeypatch):
+    """aihwkit's build was tried again each time that another project got a package."""
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    machine = Wide({"two": NEED_ZLIB, "three": NEED_GSL})
+    plain, tried = machine.execute, []
+
+    def execute(argv, log):
+        if argv[-1] == "one" and "wheel" in argv and "--no-build-isolation" not in argv:
+            tried.append("DIST_EXTRA_CONFIG" in str(argv))
+            log.write(b"ModuleNotFoundError: No module named 'numpy'\n")
+            log.flush()
+            return 1
+        return plain(argv, log)
+
+    monkeypatch.setattr(machine, "execute", execute)
+    machine.run(THREE)
+    assert tried.count(True) == 1  # beside the others: only packages could help it there
+
+
 def test_the_others_are_built_while_torch_is_installed(monkeypatch):
     """It took 8 minutes, and a project that was ready to be tried again waited for it."""
     monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
