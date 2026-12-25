@@ -1635,8 +1635,53 @@ def test_a_build_without_memory_has_one_compiler_at_last(monkeypatch):
     assert {"MAKEFLAGS=-j1", "CMAKE_BUILD_PARALLEL_LEVEL=1"} <= set(last)
 
 
+def test_a_header_in_a_folder_of_its_own_is_told_to_the_build(monkeypatch, tmp_path):
+    """multipers looks for Eigen/Core, and it is in /usr/include/eigen3."""
+    for name in ("CFLAGS", "CXXFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(runner, "_HEADERS", tmp_path)
+    folder, calls = tmp_path / "eigen3", []
+
+    def execute(argv, log):
+        if "libeigen3-dev" in argv:
+            (folder / "Eigen").mkdir(parents=True)
+            (folder / "Eigen/Core").touch()
+        if argv[-1] != "a" or "pip" not in argv:
+            return 0
+        calls.append(" ".join(argv))
+        if f"-idirafter {folder}" in calls[-1]:
+            return 0
+        log.write(b"a.hpp:1:10: fatal error: Eigen/Core: No such file or directory\n")
+        log.flush()
+        return 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    report = machine.run(["pip", "install", "--no-binary", "a", "a"])
+    assert report.code == 0 and "libeigen3-dev" in report.installed and len(calls) == 2
+
+
+def test_a_header_that_is_in_more_folders_is_in_none(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "_HEADERS", tmp_path)
+    for name in ("one", "two"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "x.h").touch()
+    (tmp_path / "one/y.h").touch()
+    assert runner._folder_with("x.h") == "" and runner._folder_with("../one/y.h") == ""
+    assert runner._folder_with("y.h") == str(tmp_path / "one")
+    (tmp_path / "y.h").touch()
+    assert runner._folder_with("y.h") == ""
+
+
 @pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
-def test_only_the_source_without_memory_is_compiled_again_and_alone(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    "killed",
+    [
+        'echo "g++: fatal error: Killed signal terminated program cc1plus" >&2; exit 1',
+        "kill -9 $$",
+    ],
+)
+def test_only_the_source_without_memory_is_compiled_again_and_alone(monkeypatch, tmp_path, killed):
     """multipers: three of its sources have no place beside others, and each one ended it all."""
     for name in ("CFLAGS", "CXXFLAGS", "MAKEFLAGS"):
         monkeypatch.delenv(name, raising=False)
@@ -1645,7 +1690,7 @@ def test_only_the_source_without_memory_is_compiled_again_and_alone(monkeypatch,
 echo "$1" >> {tmp_path}/log
 [ "$1" != big.cpp ] || [ "$(ls {tmp_path}/busy)" = "" ] && [ "$1" = big.cpp ] && exit 0
 if [ "$1" = big.cpp ]; then
-    echo "g++: fatal error: Killed signal terminated program cc1plus" >&2; exit 1
+    {killed}
 fi
 [ "$1" != bad.cpp ] || {{ echo "bad.cpp: error: no" >&2; exit 3; }}
 sleep 0.6; rm {tmp_path}/busy/$1
@@ -1668,7 +1713,7 @@ sleep 0.6; rm {tmp_path}/busy/$1
         ]
         said.append([one.communicate()[1] for one in builds])
         codes.append([one.returncode for one in builds])
-        log.write(said[-1][2])
+        log.write(said[-1][2] or b"unable to execute command: Killed" if codes[-1][2] else b"")
         log.flush()
         return codes[-1][2]
 
@@ -1676,7 +1721,7 @@ sleep 0.6; rm {tmp_path}/busy/$1
     monkeypatch.setattr(machine, "execute", execute)
     assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code == 0
     # At first as always; then only that source is compiled twice, and what fails says it as before
-    assert codes == [[0, 0, 1, 3], [0, 0, 0, 3]]
+    assert codes in ([[0, 0, 1, 3], [0, 0, 0, 3]], [[0, 0, -9, 3], [0, 0, 0, 3]])
     assert said[1][2] == b"" and said[1][3] == b"bad.cpp: error: no\n"
     assert (tmp_path / "log").read_text().split().count("big.cpp") == 3
 

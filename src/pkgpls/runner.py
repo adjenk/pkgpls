@@ -144,12 +144,14 @@ flock -s 9 2>/dev/null
 {program} "$@" {first} 2>"$said" 9>&-
 code=$?
 ended='Killed\\|memory exhausted\\|memory allocating\\|signal 9'
-if [ $code != 0 ] && grep -q "$ended" "$said"; then
+# Clang compiles in the program that was called, and then only its code says it
+if [ $code = 137 ] || {{ [ $code != 0 ] && grep -q "$ended" "$said"; }}; then
     flock -x 9 2>/dev/null
     {program} "$@" {less} 2>"$said" 9>&-
     code=$?
 fi
 cat "$said" >&2
+[ $code != 137 ] || echo "error: unable to execute command: Killed" >&2
 exit $code
 """
 # Of the templates of C++, clang keeps much less: a file of diode takes GCC over 3.5 GB even with
@@ -842,6 +844,24 @@ def run(
                 _say(progress, f"compiling with {said}")
             return new
 
+        def in_a_folder(text: str, left: Iterable[_Forecast]) -> bool:
+            """Whether a build was told of the folder of a header that is here: Eigen/Core is in
+            /usr/include/eigen3, and not all projects look there."""
+            mine = list(left)
+            if not install or len(mine) != 1:
+                return False
+            given, new = flags.setdefault(id(mine[0]), {}), []
+            for header in errors_in(text, probes=False):
+                if ("." not in header and "/" not in header) or not provider(header, distro):
+                    continue
+                if (folder := _folder_with(header)) and folder not in str(given.get("CFLAGS")):
+                    for name in ("CFLAGS", "CXXFLAGS"):  # after all others: it hides nothing
+                        given.setdefault(name, []).append(f"-idirafter {folder}")
+                    new.append(folder)
+            if new:
+                _say(progress, f"compiling with the headers of {' '.join(new)}")
+            return bool(new)
+
         def numpy_for(text: str) -> bool:
             """Whether the headers of numpy were got for a build that does not look where its own
             numpy is. They come from PyPI, and no distribution's would be of the same version."""
@@ -914,7 +934,7 @@ def run(
             end = end_of(text).lower()
             hints = {word: p for one in left for word, p in one.later.items()}
             flags_help = flagged(text, left)  # besides the packages: each build takes minutes
-            return (
+            helped = (
                 lacks(text)
                 or get(p for word, p in hints.items() if word in end)
                 or linked(text)
@@ -922,6 +942,8 @@ def run(
                 or pyqt_for(text, left)
                 or flags_help
             )
+            # Last, for the package of a header can be here only since a moment ago
+            return in_a_folder(text, left) or helped
 
         def runs(left: Iterable[_Forecast]) -> bool:
             """The failure names nothing that a package has: what its build runs and is not here."""
@@ -1499,6 +1521,28 @@ def _searching(libraries: str, programs: str, headers: str = "") -> list[str]:
             before = os.environ.get(name)
             paths.append(f"{name}={folder}{':' + before if before else ''}")
     return ["env", *paths] if paths else []
+
+
+_HEADERS = Path("/usr/include")
+
+
+def _folder_with(header: str) -> str:
+    """The only folder of the system's headers that has this one, if a compiler does not look
+    there: not one that is in more, or that it finds by itself."""
+    if header.startswith("/") or ".." in header or _is_file(_HEADERS / header):
+        return ""
+    try:
+        found = [folder for folder in _HEADERS.iterdir() if _is_file(folder / header)]
+    except OSError:
+        return ""
+    return str(found[0]) if len(found) == 1 and "linux-" not in found[0].name else ""
+
+
+def _is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
 
 
 def _qmake_of(qt: str) -> str:
