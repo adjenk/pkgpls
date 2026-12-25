@@ -386,6 +386,12 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"'({_PROGRAM})'[^\n]{{1,120}}:\n{{1,2}}sudo (?:apt|snap) {{1,2}}install ", "bin:{}"),
         (rf'exec: \\?"({_PROGRAM})\\?": executable file not found in \$PATH', "bin:{}"),  # Go
         (rf"Could not find `?({_PROGRAM})`? executable", "bin:{}"),
+        (  # pygplates, of patchelf. Without the quotes it can be "Could not find the program"
+            r"(?:Unable to find |(?:unable to|[Cc]annot|[Cc]an't|[Cc]ould not|[Cc]ouldn't"
+            rf"|[Ff]ailed to) find )(?:the )?{_QUOTE}({_PROGRAM}){_QUOTE}"
+            r" (?:command|program|executable|binary)\b",
+            "bin:{}",
+        ),
         (
             rf"FileNotFoundError: \[Errno 2\] No such file or directory: "
             rf"{_QUOTE}({_PROGRAM}){_QUOTE}",

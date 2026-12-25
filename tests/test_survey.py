@@ -1035,3 +1035,20 @@ def test_a_version_that_cmake_did_not_find_is_a_library_that_is_not_here():
     old = said.format("1.9", "/usr/lib/libgdal.so")
     assert not names_in(old)
     assert survey.wrong_versions(old)[0].found == "1.9"
+
+
+@pytest.mark.parametrize(
+    ("said", "names"),
+    [
+        ("Unable to find 'patchelf' command - cannot set RPATH", ["bin:patchelf"]),
+        ("error: could not find the 'doxygen' program", ["bin:doxygen"]),
+        ('Cannot find "swig" executable', ["bin:swig"]),
+        ("Could not find the program", []),
+        ("Unable to find 'here' anywhere", []),
+    ],
+)
+def test_a_program_that_a_project_names_between_quotes(said, names):
+    assert names_in(said) == names
+    from pkgpls import hook
+
+    assert not names or hook.might_be_missing(said)

@@ -66,6 +66,8 @@ SIGNS = (
     "Couldn't find ",
     "failed to find ",
     "Unable to find ",
+    "find the '",
+    'find the "',
     "could not find any library",
     "NoBackendError",
     "needs to be in PATH",
