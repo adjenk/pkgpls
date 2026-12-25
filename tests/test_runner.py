@@ -2194,3 +2194,36 @@ def test_a_release_that_pip_left_out_is_built_in_a_folder_of_its_name(monkeypatc
     assert all(folders)
     said = "was built from a folder named adani-1.1.0" if builds else "pip left out adani 1.1.0"
     assert any(said in line for line in report.advice)
+
+
+@pytest.mark.parametrize("ends", ["", "error: something else\n"])
+def test_what_was_solved_on_the_way_is_not_told_at_the_end(ends):
+    """The GDAL of pygeoprocessing was one line of advice, and three that led elsewhere."""
+    error = (
+        "Exception: Python bindings of GDAL 3.13.4 require at least libgdal 3.13.4,"
+        " but 3.11.3 was found\n"
+        "CMake Error: Could not find a package configuration file provided by"
+        ' "Nothing_that_is_packaged" with any of\n'
+    )
+
+    def execute(argv, log):
+        if "old" not in argv:
+            return 0
+        limited = any(word.startswith("PIP_CONSTRAINT=") for word in argv)
+        log.write((ends if limited else error).encode())
+        log.flush()
+        return int(not limited or bool(ends))
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == int(bool(ends))
+    assert not report.unknown
+    assert not any("build libgdal from source" in line for line in report.advice)
+    assert any("gdal<=3.11.3" in line for line in report.advice)

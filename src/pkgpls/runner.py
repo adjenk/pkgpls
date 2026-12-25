@@ -674,6 +674,8 @@ def run(
             before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
         get(before)
 
+        too_old: list[str] = []  # what was said of libraries that are here in another version
+
         def lacks(text: str) -> bool:
             """Whether something that this output misses was installed."""
             names = list(dict.fromkeys(logged_errors(text) + errors_in(text, probes=True)))
@@ -688,7 +690,8 @@ def run(
             report.unknown += [n for n, p in packages.items() if not p and n not in report.unknown]
             if not report.stopped and get(filter(None, packages.values())):
                 return True
-            report.advice += [item.advice for item in wrong_versions(text)]
+            too_old.extend(item.advice for item in wrong_versions(text))
+            report.advice += too_old
             if any(map(needs_system_python, names)):
                 report.advice.append(VIRTUALENV)
             return False
@@ -1480,6 +1483,17 @@ def run(
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
+        if projects:
+            # What was solved on the way is of no use to who reads how it ended
+            last = "\n".join(
+                [*(ends.get(p, "") for p in report.failed), *report.not_loading.values()]
+            )
+            if report.code and not report.failed:
+                last = "\n".join(ends.values())
+            still = {item.advice for item in wrong_versions(last)}
+            report.advice = [a for a in report.advice if a not in too_old or a in still]
+            names = {*logged_errors(last), *errors_in(last, probes=True)}
+            report.unknown = [name for name in report.unknown if name in names]
         native = [p for p, error in report.not_loading.items() if not _PYTHON_ONLY.search(error)]
         for project in [*(report.failed or (projects if report.code else [])), *native]:
             if absent := forecasts[project].absent:
