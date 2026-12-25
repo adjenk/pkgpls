@@ -569,6 +569,36 @@ def test_a_build_gets_the_python_project_that_it_forgot_to_declare():
     assert machine.calls[-1] == command  # and the user's own command is what installs it
 
 
+def test_a_build_that_imports_torch_gets_it_with_what_the_project_declared(monkeypatch):
+    """aihwkit's asks PyTorch itself how it was compiled, in the Python of the build."""
+    here = []
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": f"{name} {version}".encode())
+    monkeypatch.setattr(runner, "declared_by", lambda source: ["ninja", source.decode()])
+    monkeypatch.setattr(runner, "_folder_of", lambda python, name: "".join(here))
+    machine = Undeclared({})
+    plain = machine.execute
+
+    def execute(argv, log):
+        if argv[-1] == "torch":
+            here.append("/v/torch")
+            machine.calls.append(list(argv))
+            return 0
+        if machine.wheel or "wheel" in argv or "--target" in argv or "apt-get" in argv:
+            return plain(argv, log)
+        machine.calls.append(list(argv))
+        log.write(b"ModuleNotFoundError: No module named 'torch'\n")
+        log.flush()
+        return 1
+
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["/v/bin/pip", "install", "--no-binary", "a", "a==1.2"]).code == 0
+    tools = next(call for call in machine.calls if "--target" in call)
+    assert tools[-2:] == ["ninja", "a 1.2"]
+    built = next(call for call in machine.calls if "--no-build-isolation" in call)
+    folder = tools[tools.index("--target") + 1]
+    assert next(word for word in built if word.startswith("PATH=")).startswith(f"PATH={folder}/bin")
+
+
 @pytest.mark.parametrize("extra, install", [([], False), (["--no-cache-dir"], True)])
 def test_nothing_is_built_apart_when_that_would_not_help(extra, install):
     machine = Undeclared({})

@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import re
+import sys
 import tarfile
 import urllib.request
 import zipfile
@@ -69,6 +70,8 @@ _REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings
 # What CMake is asked for and pip brings for the build: the files are in the wheel, where CMake
 # does not look by itself. Seen with deepmd-gnn: it asks for torch and says find_package(Torch)
 IN_WHEEL = "cmake-in-wheel:"
+_REQUIREMENT = re.compile(r"\w[\w.-]*(?:\[[\w,. -]+\])?\s*(?:\(?[<>=!~][^;@/]*)?(?:;[^@/]*)?")
+_UNREADABLE = (OSError, EOFError, ValueError, tarfile.TarError, zipfile.BadZipFile, zlib.error)
 _REQUIRED = re.compile(r"['\"]([\w.-]{1,60})")
 _QUOTED = re.compile(r"['\"]([\w+.-]{1,40})['\"]")
 
@@ -119,6 +122,24 @@ def release_without(project: str, word: str) -> str:
         if not uses:
             return version if place else ""  # not a name of this project, if not in the last
     return ""
+
+
+def declared_by(archive: bytes) -> list[str]:
+    """What the pyproject.toml of this source says that its build needs."""
+    if sys.version_info < (3, 11):
+        return []
+    import tomllib
+
+    found: list[str] = []
+    try:
+        for name, read in _members(archive):
+            if PurePosixPath(name).parts[1:] == ("pyproject.toml",):
+                found = tomllib.loads(read().decode())["build-system"]["requires"]
+                break
+    except (*_UNREADABLE, KeyError, TypeError):
+        return []
+    # Names and versions only: not an address, nor an option for pip
+    return [one for one in found if isinstance(one, str) and _REQUIREMENT.fullmatch(one.strip())]
 
 
 def _get(url: str) -> bytes:

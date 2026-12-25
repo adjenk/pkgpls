@@ -29,6 +29,8 @@ from typing import IO, Any
 
 from .distro import Distro, find_distro
 from .hook import is_root
+from .memory import free as _free
+from .memory import watched
 from .modules import VIRTUALENV, needs_system_python
 from .needs import BESIDE, RECIPES, is_manifest, named, needs_of, projects_in
 from .sources import (
@@ -37,12 +39,12 @@ from .sources import (
     NO_CONFIGURE,
     QMAKE,
     RUNS,
+    declared_by,
     names_of_source,
     release_without,
     releases_of,
     source_of,
 )
-from .stuck import watched
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
 
@@ -73,7 +75,7 @@ _PIP_VALUES |= {"--python", "--progress-bar", "--cache-dir", "--config-settings"
 # And those that change what is built, not where it goes
 _BUILD_OPTIONS = {"-c", "-i", "-f", "--no-binary", "--only-binary", "--index-url", "--constraint"}
 _BUILD_OPTIONS |= {"--extra-index-url", "--find-links", "--config-settings", "--cache-dir"}
-MEMORY_OF_A_BUILD = 2560 * 1024 * 1024
+MEMORY_OF_A_BUILD = 1536 * 1024 * 1024  # what takes more is seen by memory.py in time
 WAIT = 5  # seconds between two looks at the free memory
 _NOT_TO_BE_KILLED = {"sudo", "apt-get", "dnf", "yum", "zypper", "pacman", "apk", "xbps-install"}
 MAX_WIDE = 4
@@ -365,21 +367,6 @@ def _folder_of(python: str, module: str) -> str:
     return done.stdout.strip()
 
 
-def _free() -> int:
-    """The bytes of memory that builds can take: a container can have less than its machine."""
-    free = 0
-    try:
-        found = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
-        free = int(found[1]) * 1024 if found else 0
-        limit = Path("/sys/fs/cgroup/memory.max").read_text().strip()
-        if limit.isdigit():
-            used = int(Path("/sys/fs/cgroup/memory.current").read_text())
-            free = min(free, int(limit) - used)
-    except (OSError, ValueError):
-        pass  # no such files outside a container
-    return free
-
-
 def _processors() -> list[int]:
     return sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
 
@@ -657,6 +644,7 @@ def run(
         begins = 0
         links = ""
         settling: Future[tuple[str, bytes]] | None = None
+        tools_at: dict[int, str] = {}  # the programs that pip brought for the build of each
         with_torch: set[int] = set()  # the forecasts of those that did not declare it
         hopeless: dict[str, str] = {}  # what a long build said, that nothing was found to do about
         lost: list[str] = []  # not built at the same time as the others: each has its turn alone
@@ -854,7 +842,7 @@ def run(
                 wrapper.chmod(0o755)
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
-            programs = [qmakes.get(qt, "")]
+            programs = [qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
             if len(left) == 1 and id(left[0]) in small:
                 programs.append(small_compilers(small[id(left[0])]))
             paths = _searching(links, ":".join(filter(None, programs)), str(found))
@@ -936,11 +924,20 @@ def run(
                 return False
             with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
                 tools = [_TO_BUILD.get(name, "setuptools"), "wheel", "numpy", "Cython"]
-                if execute([*pip, "install", "--quiet", "--target", folder, *tools], log):
+                # And what it did declare, that pip does not bring to a build like this
+                own, _, version = project.partition("==")
+                declared = declared_by(source_of(own, version)) if name == "torch" else []
+                if execute(
+                    [*pip, "install", "--quiet", "--target", folder, *tools, *declared], log
+                ):
                     return False
+                if len(mine := list(left)) == 1:
+                    tools_at[id(mine[0])] = str(Path(folder, "bin"))
                 wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
                 wheel += ["--no-binary", ":all:", project]
-                return attempt(["env", f"PYTHONPATH={folder}", *wheel], left) == 0
+                code = attempt(["env", f"PYTHONPATH={folder}", *wheel], left)
+                tools_at.clear()
+                return code == 0
 
         def attempt(
             command: Sequence[str], left: Iterable[_Forecast], together: bool = False

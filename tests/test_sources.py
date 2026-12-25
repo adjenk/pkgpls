@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import sys
 import tarfile
 import zipfile
 
@@ -135,3 +136,20 @@ def test_what_cmake_looks_for_and_pip_brings_is_told():
     cmake = "find_package(Torch REQUIRED)\nfind_package(OpenSSL)\n"
     names = sources.names_of_source(_tar({"pyproject.toml": needs, "CMakeLists.txt": cmake}))
     assert "cmake-in-wheel:torch" in names and "cmake-in-wheel:openssl" not in names
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="Python reads TOML from 3.11 on")
+def test_what_a_build_declares_is_names_and_versions_only():
+    said = (
+        '[build-system]\nrequires = ["setuptools >= 77", "setuptools_scm[toml]>=6", "wheel",\n'
+        '"numpy>=2; python_version > \'3.8\'", "a @ https://x.org/a", "--index-url=b", "../c"]\n'
+    )
+    archive = _tar({"pyproject.toml": said, "b/pyproject.toml": "[build-system]"})
+    assert sources.declared_by(archive) == [
+        "setuptools >= 77",
+        "setuptools_scm[toml]>=6",
+        "wheel",
+        "numpy>=2; python_version > '3.8'",
+    ]
+    assert sources.declared_by(_tar({"setup.py": ""})) == sources.declared_by(b"no archive") == []
+    assert sources.declared_by(_tar({"pyproject.toml": "[tool]\n"})) == []

@@ -24,7 +24,7 @@ pytest && ruff check . && ruff format --check . && mypy
 | `src/pkgpls/sources.py` | What the source of a project asks for, read without running it |
 | `src/pkgpls/script.py` | Splits a plain shell script into commands for `run` |
 | `src/pkgpls/turns.py` | One `run --install` at a time; a second one follows the first |
-| `src/pkgpls/stuck.py` | Builds that filled the memory: which compiler to stop so that the others go on. |
+| `src/pkgpls/memory.py` | The memory that builds can take, and what is stopped just before it ends |
 | `src/pkgpls/before.py` | Looks at an install before an agent runs it |
 | `tools/build_modules.py` | Builds their maps from the lists of files |
 | `tools/blind_spots.py` | Shows what pkgpls cannot read yet, and mines logs for more |

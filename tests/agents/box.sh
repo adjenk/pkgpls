@@ -65,9 +65,10 @@ fi
 inside() {
     (
         ulimit -v "${BOX_MEMORY:-2500000}" # KiB for one process: a build must not take the machine
+        # BOX_GROUP: the memory group that the box runs in, seen in it as a container sees its own
         exec bwrap --bind "$box/root" / --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
             --dev /dev --proc /proc --bind "$box/tmp" /tmp --unshare-all --share-net --uid 0 --gid 0 \
-            --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
+            ${BOX_GROUP:+--ro-bind "$BOX_GROUP" /sys/fs/cgroup} --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
             --setenv PATH /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             --setenv DEBIAN_FRONTEND noninteractive --setenv MAKEFLAGS -j2 -- sh -c "$1"
     )
