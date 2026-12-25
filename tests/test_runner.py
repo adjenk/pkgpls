@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -574,14 +575,12 @@ def test_pip_is_given_no_limits_for_a_build_that_is_not_isolated(monkeypatch):
     plain, seen = machine.execute, []
 
     def execute(argv, log):
-        limits = [word for word in argv if word.startswith("PIP_BUILD_CONSTRAINT=")]
         if "torch==2.10.0" in argv:
             here.append("/v/torch")
-        elif "--target" in argv:
-            seen.append(Path(argv[argv.index("-c") + 1]).read_text())
         elif "--no-build-isolation" in argv:
-            seen.append(limits)
-            machine.built.add("one")
+            seen.append([word for word in argv if word.startswith("PIP_BUILD_CONSTRAINT=")])
+            brought = machine.brought[-1]
+            seen.append(Path(brought[brought.index("-c") + 1]).read_text())
         elif argv[-1] == "one" and "one" not in machine.built:
             said = b"No module named 'torch'\n" if here else b"torch/extension.h: No such file\n"
             log.write(said)
@@ -595,7 +594,7 @@ def test_pip_is_given_no_limits_for_a_build_that_is_not_isolated(monkeypatch):
     monkeypatch.setattr(runner, "_folder_of", lambda python, name: "".join(here[:1]))
     monkeypatch.setattr(machine, "execute", execute)
     assert machine.run(THREE).code == 0
-    assert seen == ["torch==2.10.0\n", []]
+    assert seen == [[], "torch==2.10.0\n"]
 
 
 def test_a_build_gets_the_python_project_that_it_forgot_to_declare():
@@ -678,7 +677,7 @@ class Wide(Machine):
 
     def __init__(self, lacks):
         super().__init__({})
-        self.each, self.built, self.chosen = lacks, set(), {}
+        self.each, self.built, self.chosen, self.brought = lacks, set(), {}, []
 
     def execute(self, argv, log):
         self.calls.append(list(argv))
@@ -690,6 +689,10 @@ class Wide(Machine):
                 return 2  # an old pip: no such option
             Path(argv[argv.index("--report") + 1]).write_text(json.dumps(self.chosen))
             return 0
+        if "sh" in argv:  # what a project forgot to declare is brought, and then it is built
+            bring, build = argv[-1].split(" || exit 1; exec ")
+            self.brought.append(shlex.split(bring.partition(" || ")[2]))
+            return self.execute([*argv[: argv.index("sh")], *shlex.split(build)], log)
         if "-c" in argv:
             self.pins = Path(argv[argv.index("-c") + 1]).read_text().split()
         asked = [word for word in argv if word in ("one", "two", "three")]
@@ -1739,18 +1742,24 @@ def test_what_a_project_forgot_to_declare_is_not_looked_for_among_packages(monke
     monkeypatch.setattr(runner, "_width", lambda: 2)
     machine = Wide({"two": NEED_ZLIB, "three": NEED_GSL})
     plain, tried = machine.execute, []
+    order, apart = [], threading.Event()
 
     def execute(argv, log):
-        if argv[-1] == "one" and "wheel" in argv and "--no-build-isolation" not in argv:
-            tried.append("DIST_EXTRA_CONFIG" in str(argv))
+        first = "wheel" in argv and "--no-build-isolation" not in argv
+        if first and argv[-1] == "one" and "one" not in machine.built:
+            tried.append(argv)
             log.write(b"ModuleNotFoundError: No module named 'numpy'\n")
             log.flush()
             return 1
+        if "--no-build-isolation" in argv:
+            apart.set()
+        if argv[-1] == "three" and "wheel" in argv:
+            order.append(apart.wait(20))  # it did not wait for the longest to end
         return plain(argv, log)
 
     monkeypatch.setattr(machine, "execute", execute)
-    machine.run(THREE)
-    assert tried.count(True) == 1  # beside the others: only packages could help it there
+    assert machine.run(THREE).code == 0
+    assert len(tried) == 1 and all(order) and "numpy" in machine.brought[0]
 
 
 def test_the_others_are_built_while_torch_is_installed(monkeypatch):

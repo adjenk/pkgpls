@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from queue import Queue
 from threading import Condition
-from typing import IO, Any
+from typing import IO, Any, NamedTuple
 
 from .distro import Distro, find_distro
 from .hook import is_root
@@ -378,6 +378,11 @@ def _processors() -> list[int]:
 def _width() -> int:
     """How many builds this machine takes at the same time. Each starts several compilers."""
     return max(1, min(len(_processors()) // 2, _free() // MEMORY_OF_A_BUILD, MAX_WIDE))
+
+
+class _Apart(NamedTuple):
+    bring: list[str]
+    build: list[str]
 
 
 class _Builds:
@@ -924,6 +929,24 @@ def run(
             with tempfile.TemporaryDirectory(prefix="pkgpls-pins-") as folder:
                 return shown(torch_from(_settle(command, folder, execute)[0]), mine[0])
 
+        def apart(name: str, project: str, folder: str, left: Iterable[_Forecast]) -> _Apart:
+            """How a project is built with what it forgot to declare: that is brought to a folder
+            of its own first, with what it did declare, for pip brings nothing to such a build."""
+            pip, mine = command[: command.index("install")], list(left)
+            tools = [_TO_BUILD.get(name, "setuptools"), "wheel", "numpy", "Cython"]
+            own, _, version = project.partition("==")
+            tools += declared_by(source_of(own, version)) if name == "torch" else []
+            # Nor does it take limits for one: they are for what is brought here
+            limits = flags.get(id(mine[0]), {}).get(_LIMITED[0], []) if len(mine) == 1 else []
+            tools += [word for file in limits for word in ("-c", file)]
+            if len(mine) == 1:
+                tools_at[id(mine[0])] = str(Path(folder, "bin"))
+            wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
+            return _Apart(
+                [*pip, "install", "--quiet", "--target", folder, *tools],
+                ["env", f"PYTHONPATH={folder}", *wheel, "--no-binary", ":all:", project],
+            )
+
         def built_with(
             name: str, whose: str, command: Sequence[str], left: Iterable[_Forecast]
         ) -> bool:
@@ -932,28 +955,17 @@ def run(
             at = _projects_at(command)
             if not install or len(at) != 1 or at[0][1] < 0 or "--no-cache-dir" in command:
                 return False
-            pip, project = command[: command.index("install")], command[at[0][1]]
+            project = command[at[0][1]]
             if whose and named(whose) != at[0][0]:
                 project = whose  # one that this project depends on
             _say(progress, f"{project} does not declare that its build needs {name}")
             if name == "torch" and not torch_from(settling.result()[0] if settling else ""):
                 return False
             with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
-                tools = [_TO_BUILD.get(name, "setuptools"), "wheel", "numpy", "Cython"]
-                # And what it did declare, that pip does not bring to a build like this
-                own, _, version = project.partition("==")
-                declared = declared_by(source_of(own, version)) if name == "torch" else []
-                mine = list(left)
-                # pip takes no limits for a build like this: they are for what is brought here
-                limits = flags.get(id(mine[0]), {}).get(_LIMITED[0], []) if len(mine) == 1 else []
-                tools += [*declared, *(word for file in limits for word in ("-c", file))]
-                if execute([*pip, "install", "--quiet", "--target", folder, *tools], log):
+                parts = apart(name, project, folder, left)
+                if execute(parts.bring, log):
                     return False
-                if len(mine) == 1:
-                    tools_at[id(mine[0])] = str(Path(folder, "bin"))
-                wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
-                wheel += ["--no-binary", ":all:", project]
-                code = attempt(["env", f"PYTHONPATH={folder}", *wheel], left)
+                code = attempt(parts.build, left)
                 tools_at.clear()
                 return code == 0
 
@@ -1016,6 +1028,8 @@ def run(
             names = " ".join(project.partition(":")[2] for project in builds)
             _say(progress, f"building {names}, {width} at a time")
             tries, since = dict.fromkeys(builds, 0), dict.fromkeys(builds, 0)
+            lines = {project: list(line) for project, line in builds.items()}
+            in_parts: set[str] = set()  # those that are built with what they forgot to declare
             parked: list[str] = []  # nothing was found for these, but another can bring it
             built: list[str] = []
             positions = dict(_projects_at(command))
@@ -1066,7 +1080,9 @@ def run(
                         report.rounds = max(report.rounds, tries[p])
                         since[p] = len(report.installed)
                         own = searching([forecasts[p]]) or ["env"]
-                        pool.start(p, [*own, *quick, *builds[p]])
+                        if p in in_parts:
+                            own = [w for w in own if w.partition("=")[0] not in _LIMITED]
+                        pool.start(p, [*own, *quick, *lines[p]])
                     # What runs takes its time
                     due = [one for one in (settling, bringing) if held and one and not one.done()]
                     ended = pool.ended(PATIENCE if built else None, due)
@@ -1100,8 +1116,25 @@ def run(
                             hopeless[p] = text
                         # Without memory it always says the same, and what helps is counted
                         again = again and not (helped and _NO_MEMORY.search(text))
-                        # No package brings what it forgot to declare: it is built apart, later
-                        forgot = not helped and _UNDECLARED.search(said[p])
+                        # No package brings what it forgot to declare
+                        forgot = None if helped else _UNDECLARED.search(said[p])
+                        if forgot and p not in in_parts and "--no-cache-dir" not in command:
+                            in_parts.add(p)
+                            _say(progress, f"{lines[p][-1]} does not declare {forgot[1]}")
+                            if forgot[1] == "torch" and id(forecasts[p]) not in with_torch:
+                                with_torch.add(id(forecasts[p]))
+                                same[p] = _SAME_RELEASE
+                                held.add(p)
+                            tools = tempfile.mkdtemp(prefix="tools-", dir=folder)
+                            parts = apart(forgot[1], lines[p][-1], tools, [forecasts[p]])
+                            both = (  # what was brought stays there for another try
+                                f"[ -d {shlex.quote(tools)}/setuptools ] ||"
+                                f" {shlex.join(parts.bring)} || exit 1;"
+                                f" exec {shlex.join(parts.build)}"
+                            )
+                            lines[p] = ["sh", "-c", both]
+                            waiting.append(p)
+                            continue
                         if p in hopeless or again or forgot or tries[p] >= MAX_ROUNDS:
                             lost.append(p)
                         elif helped or got:
