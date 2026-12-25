@@ -1340,8 +1340,11 @@ def test_a_compiler_that_runs_out_of_memory_is_asked_for_less(monkeypatch):
     monkeypatch.delenv("CXXFLAGS", raising=False)
     monkeypatch.delenv("CFLAGS", raising=False)
     error = "virtual memory exhausted: Cannot allocate memory\n"
-    assert _built_once(error, "CXXFLAGS=-O2 -g0")[0].rounds == 2
-    report, _ = _built_once(error, "CXXFLAGS=-O2 -g0 -O1")
+    report, calls = _built_once(error, "PKGPLS_LAST=-g0")
+    assert report.rounds == 2
+    # A CXXFLAGS would take the place of what a Makefile has of its own
+    assert not any(word.startswith("CXXFLAGS=") for argv in calls for word in argv)
+    report, _ = _built_once(error, "PKGPLS_LAST=-g0 -O1")
     assert report.code == 0 and report.rounds == 3
     assert any("built with -g0 -O1" in line for line in report.advice)
     assert _built_once(error, "never")[0].code
@@ -1748,7 +1751,8 @@ def test_a_compiler_without_memory_has_the_last_word_on_its_size(monkeypatch, tm
     machine = Machine({})
     monkeypatch.setattr(machine, "execute", execute)
     assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code == 0
-    assert said == [["-O3", "a.cpp"], ["-O3", "a.cpp", "-g0", "-O1", "-fno-lto"]]
+    assert said[0] == ["-O3", "a.cpp", "-g0"]
+    assert said[1:] == [["-O3", "a.cpp", "-g0", "-O1", "-fno-lto", "-g0", "-O1"]]
 
 
 def test_a_build_with_torch_has_the_release_that_will_be_installed(monkeypatch):
@@ -2060,6 +2064,39 @@ def test_a_warning_that_the_flags_of_the_build_turn_on_again(monkeypatch):
     last = next(argv for argv in calls if f"PKGPLS_LAST={flag}" in argv)
     assert any(word.startswith("PATH=") and "pkgpls-cc-" in word for word in last)
     assert any(flag in line and "PKGPLS_LAST" not in line for line in report.advice)
+
+
+def test_flags_that_took_the_place_of_those_of_a_makefile_come_after_them(monkeypatch):
+    for name in ("CFLAGS", "CXXFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    said = []
+    forgot = "note: 'x' is defined in header '<cstdint>'; this is probably fixable by adding"
+    forgot += " '#include <cstdint>'\n"
+
+    def execute(argv, log):
+        if "old" not in argv:
+            return 0
+        said.append([word for word in argv if word.startswith(("CXXFLAGS=", "PKGPLS_LAST="))])
+        error = "ld: relocation against `.rodata' can not be used; recompile with -fPIC\n"
+        log.write(({1: forgot, 2: error}.get(len(said), "")).encode())
+        log.flush()
+        return int(len(said) < 3)
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == 0
+    assert said == [
+        [],
+        ["CXXFLAGS=-O2 -include cstdint"],
+        ["PKGPLS_LAST=-include cstdint"],
+    ]
 
 
 def test_the_compiler_is_given_the_last_word(tmp_path):

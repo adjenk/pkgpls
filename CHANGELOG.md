@@ -80,7 +80,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - PyTorch, where a build uses it and only declares that the project needs it to run: it is
   installed first, in the release that pip chose.
 - Where two modules get in each other's way, one job at a time.
-- A compiler flag that a project's own CMake flags undo: the compiler gets it last.
+- A compiler flag that a project's own CMake flags undo: the compiler gets it last. So are the flags
+  for less memory given, as a `CXXFLAGS` takes the place of a Makefile's own, `-fPIC` included.
 - PyPI's `gdal`, in the last release that fits the library that is here.
 - A release that pip leaves out without a word, for an older one, because the source takes its
   version from the name of its folder: it is built in a folder with that name.

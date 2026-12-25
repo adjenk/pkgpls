@@ -167,6 +167,7 @@ _NO_OPENMP = re.compile(
 _OF_DEBIAN = ("debian", "ubuntu")
 _NO_FILE = re.compile(r"fatal error: .{1,200}(?:file not found|No such file)")
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
+_NO_PIC = re.compile(r"recompile with -fPIC")
 _LAST_WORD = "PKGPLS_LAST"  # what the compiler is given after all that the build gives it
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
@@ -795,14 +796,23 @@ def run(
                 return False
             given = flags.setdefault(id(mine[0]), {})
             new = False
+            last = given.setdefault(_LAST_WORD, [])
+            for name in ("CFLAGS", "CXXFLAGS"):
+                # A Makefile's own flags are only for who gives none, and -fPIC was one of them
+                if _NO_PIC.search(text) and (ours := given.pop(name, [])):
+                    last += [flag for flag in ours if flag not in last]
+                    patient.add(id(mine[0]))
+                    new = True
             for header in dict.fromkeys(_FORGOTTEN.findall(text)):
                 # Those of C++ have no ending, and a C compiler would not find them
                 name = "CFLAGS" if header.endswith(".h") else "CXXFLAGS"
-                if (flag := f"-include {header}") not in given.setdefault(name, []):
+                flag = f"-include {header}"
+                if flag not in last and flag not in given.setdefault(name, []):
                     given[name].append(flag)
                     new = True
             for warning in dict.fromkeys(_STRICTER.findall(text) + _NO_RETURN.findall(text)):
-                if (flag := f"-Wno-error={warning}") not in given.setdefault("CFLAGS", []):
+                flag = f"-Wno-error={warning}"
+                if flag not in last and flag not in given.setdefault("CFLAGS", []):
                     given["CFLAGS"].append(flag)
                     new = True
             for ending, warning in dict.fromkeys(_AS_ERROR.findall(text)):
@@ -811,14 +821,16 @@ def run(
                 # A flag of one language is itself a warning in the other
                 in_c = ending == "c" or (ending == "h" and f"cc1: {_ALL_WARNINGS}" in text)
                 name = "CFLAGS" if in_c else "CXXFLAGS"
-                if (flag := f"-Wno-error={warning}") not in given.setdefault(name, []):
+                flag = f"-Wno-error={warning}"
+                if flag in last:
+                    continue
+                if flag not in given.setdefault(name, []):
                     given[name].append(flag)
-                    new = True
-                elif flag not in given.setdefault(_LAST_WORD, []):
+                else:
                     # pynng gives CMake flags of its own: only the compiler itself can be told
-                    given[_LAST_WORD].append(flag)
+                    last.append(flag)
                     patient.add(id(mine[0]))
-                    new = True
+                new = True
             if (old_gdal := _OLD_GDAL.search(text)) and limited(given, f"gdal<={old_gdal[1]}"):
                 report.advice.append(GDAL.format(old_gdal[1]))
                 new = True
@@ -828,7 +840,8 @@ def run(
                 if limited(given, limit):
                     _say(progress, f"building with {limit}, that its source was written for")
                     return True
-            if _OLD_C.search(text) and "-std=gnu17" not in given.setdefault("CFLAGS", []):
+            old_c = _OLD_C.search(text) and "-std=gnu17" not in last
+            if old_c and "-std=gnu17" not in given.setdefault("CFLAGS", []):
                 given["CFLAGS"].append("-std=gnu17")
                 new = True
             if _OLD_CYTHON.search(text) and "CYTHON_FORCE_REGEN" not in given:
@@ -847,9 +860,8 @@ def run(
             if _NO_MEMORY.search(text):
                 if "SIGKILL" in text:  # as cargo says it, and rustc has no such flags
                     given[_CARGO_JOBS] = ["1"]
-                smaller = [flag for flag in _SMALLER if flag not in given.get("CXXFLAGS", ())][:1]
-                for name in ("CFLAGS", "CXXFLAGS"):
-                    given.setdefault(name, []).extend(smaller)
+                smaller = [flag for flag in _SMALLER if flag not in last][:1]
+                last += smaller
                 if smaller == [_SMALLER[-1]]:  # and then one compiler at a time
                     small[id(mine[0])] = bool(_IN_CPP.search(text)) and has_clang()
                     if not shutil.which("flock"):
