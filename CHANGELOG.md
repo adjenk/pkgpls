@@ -58,8 +58,12 @@ What a build gets for itself alone, and is told about in the report, now also co
   that broke it, and the policy that CMake 4 asks for.
 - Compiler flags, added to Python's own: a warning that a project's `-Werror` made an error, C as it
   was before C23, the header folders of numpy, the folders that pkg-config leaves out.
-- Less memory, when the compiler was killed: no debugging notes, then fewer optimizations and one
-  compiler at a time. Where two modules get in each other's way, one job at a time.
+- Less memory, when the compiler was killed: no debugging notes, then fewer optimizations, one
+  compiler at a time and, for C++, clang, which keeps much less of its templates. A file of diode
+  does not compile with GCC in 3.6 GB, and takes clang 2.4.
+- What pip brings for the build and CMake does not find by itself, such as PyTorch, and in the
+  release that will be installed.
+- Where two modules get in each other's way, one job at a time.
 - A project whose source needs a newer library than this system has: the newest release from before
   the function that is missing, if the command did not name a version.
 

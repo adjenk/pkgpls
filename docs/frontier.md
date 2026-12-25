@@ -120,6 +120,13 @@ Ordered by what it could change for users against what it costs. Each one ends i
 
    Every run with pkgpls cost less than every run without, in each row. It is four runs of one
    model on one system, on projects that pkgpls knows, and the agents were told of the command.
+   Six more tests followed, each with new projects and the same goal, fixed before its first round:
+   every run with pkgpls costs less than every run without, with half of the replies and of the
+   tokens read at most, and no project lost. **None has reached it yet.** The nearest, on
+   2026-12-23, took 930 and 930 seconds against 1491 and 1534, 11 and 11 replies against 17 and 19,
+   and 56% of the tokens. The last, on 2026-12-24, was ended in its second run: four projects were
+   ready after 12 minutes and were not installed, as pkgpls waited for pip, and the agent started
+   a second pkgpls beside the first. Each of them showed what to correct next.
 2. **Answer before the failure.** Done as `pkgpls needs` and the MCP tool `needs_before_build`: it
    reads a project's manifests and says in one call what the system needs. Of 30 Python projects
    built from source on Debian 13, 21 built on the first try, against 7 without it. Next: the same
