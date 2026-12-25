@@ -1008,3 +1008,17 @@ def test_a_header_of_cpp_can_have_no_extension(said):
 def test_the_headers_of_a_large_project_are_of_its_package(header, suse, debian):
     assert provider(header, find_distro("opensuse:16.0")) == suse
     assert provider(header, find_distro("debian:13")) == debian
+
+
+def test_cmake_lists_the_names_behind_the_one_that_a_project_gives_it():
+    """pygplates asks for find_package(QT NAMES Qt6 Qt5). No package is called so, and the closest
+    name on Ubuntu was of qtutilities."""
+    said = (
+        'Could not find a package configuration file provided by "{}"{} with any of\n'
+        "  the following names:\n\n    {}Config.cmake\n    {}-config.cmake\n"
+    )
+    assert names_in(said.format("QT", "", "Qt6", "qt6")) == ["cmake:Qt6"]
+    version = " (requested version 2.1)"
+    assert names_in(said.format("gflags", version, "gflags", "gflags")) == ["cmake:gflags"]
+    short = 'Could not find a package configuration file provided by "fmt", but\n'
+    assert names_in(short) == ["cmake:fmt"]

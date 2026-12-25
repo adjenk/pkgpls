@@ -262,7 +262,12 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             rf"Could NOT find ({_MODULE})(?![\w.+-]|: Found unsuitable)",
             "cmake:{}",
         ),  # CMake find modules
-        (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
+        (  # find_package(QT NAMES Qt6 Qt5): the first is only what the project calls it
+            r'package configuration file provided by (?:"[\w.+-]{1,60}"(?: \([^)\n]{0,80}\))?'
+            r"\s+with\s+any\s+of\s+the\s+following\s+names:\s+(\w{1,60}?)(?:Config|-config)\.cmake"
+            rf"|{_QUOTE}?\"?({_MODULE}))",
+            "cmake:{}",
+        ),
         (rf"Configuration failed because ({_MODULE}) was not found", _r_missing),  # R packages
         (rf"pkg-config knows about ({_MODULE})\.\.\. no", "{}.pc"),  # R and autoconf scripts
         # A program, not a library: protoc, h5cc, dot

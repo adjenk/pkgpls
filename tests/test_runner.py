@@ -1017,6 +1017,25 @@ def test_whether_a_wheel_has_modules(tmp_path):
     assert not runner._has_modules(tmp_path / "absent")
 
 
+@pytest.mark.parametrize(
+    ("pure", "module", "lost"),
+    [("false", b"", True), ("true", b"", False), ("false", b"\x7fELF...", False)],
+)
+def test_a_project_of_this_platform_with_nothing_compiled_lost_it(tmp_path, pure, module, lost):
+    """torchopt: its extension is optional, and pip says nothing when it does not compile."""
+    venv = tmp_path / "venv"
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", venv], check=True)
+    place = next(venv.glob("lib/python3*/site-packages"))
+    info = place / "one-1.0.dist-info"
+    info.mkdir()
+    (place / "one.py").write_text("")
+    (place / "program").write_bytes(module)
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: one\nVersion: 1.0\n")
+    (info / "WHEEL").write_text(f"Wheel-Version: 1.0\nRoot-Is-Purelib: {pure}\n")
+    (info / "RECORD").write_text("one.py,,\nprogram,,\none-1.0.dist-info/METADATA,,\n")
+    assert runner._lost_its_modules(str(venv / "bin/python"), "one") is lost
+
+
 def test_what_was_installed_without_a_module_is_pure():
     assert runner._is_pure(sys.executable, "pytest")
     assert not runner._is_pure(sys.executable, "no-such-project")

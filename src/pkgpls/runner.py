@@ -115,7 +115,7 @@ _OF_THE_SYSTEM = re.compile(r"system (RPM) module|(selinux) python bindings", re
 # What setuptools took away in its release 81, and older projects still call
 # What a build brings from PyPI is the newest, and a source can be from before it
 _LIMITS = (
-    (re.compile(r"unexpected keyword argument 'dry_run'"), "setuptools<81"),
+    (re.compile(r"(?:unexpected keyword argument|has no attribute) 'dry_run'"), "setuptools<81"),
     (re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: static assertion failed"), "pybind11<3"),
     (re.compile(r"undeclared name not builtin: long\b"), "Cython<3.1"),
 )
@@ -1446,8 +1446,10 @@ def run(
                 newest = left_out.get(named(project.partition(":")[2]))
                 if install and newest and project in singles:
                     in_its_folder(project, newest, singles[project])
-                compiled = install and COMPILED in asked.get(project, ())
-                if compiled and project in singles and _is_pure(python, project.partition(":")[2]):
+                name = project.partition(":")[2]
+                compiled = install and project in singles and COMPILED in asked.get(project, ())
+                lost_them = install and project in singles and _lost_its_modules(python, name)
+                if (compiled and _is_pure(python, name)) or lost_them:
                     whole(project, singles[project])
                     if project in report.partial and (
                         fits := with_older(project, singles[project])
@@ -1526,15 +1528,42 @@ sys.exit(3 if files and not any(file.suffix == ".so" for file in files) else 0)
 """
 
 
+# torchopt's extension is optional: pip builds it in vain, says nothing, and installs a project of
+# this platform that has nothing of it
+_LOST = """
+import importlib.metadata, sys
+one = importlib.metadata.distribution(sys.argv[1])
+def compiled(file):
+    if file.suffix in (".py", ".pyc", ".pyi", ".txt", ".json"):
+        return False
+    try:
+        with open(file.locate(), "rb") as data:
+            return data.read(4) == b"\\x7fELF"
+    except OSError:
+        return False
+here = "Root-Is-Purelib: false" in (one.read_text("WHEEL") or "")
+sys.exit(3 if here and one.files and not any(map(compiled, one.files)) else 0)
+"""
+
+
 def _is_pure(python: str, project: str) -> bool:
     """Whether nothing of what was installed is compiled."""
+    return _says_so(python, _PURE, project)
+
+
+def _says_so(python: str, asks: str, project: str) -> bool:
     try:
         done = subprocess.run(  # noqa: S603 as in _load
-            [python, "-I", "-c", _PURE, project], capture_output=True, timeout=MAX_LOAD, check=False
+            [python, "-I", "-c", asks, project], capture_output=True, timeout=MAX_LOAD, check=False
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
     return done.returncode == 3
+
+
+def _lost_its_modules(python: str, project: str) -> bool:
+    """Whether what was built for this platform has nothing compiled."""
+    return _says_so(python, _LOST, project)
 
 
 def _has_modules(wheel: Path) -> bool:
