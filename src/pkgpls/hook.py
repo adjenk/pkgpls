@@ -69,6 +69,7 @@ SIGNS = (
     "could not find any library",
     "NoBackendError",
     "needs to be in PATH",
+    "' not found. Is ",
     "but it's not installed",
     "but not installed",
     "is required but",

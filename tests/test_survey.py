@@ -824,6 +824,34 @@ MISSING_PROGRAMS = [
         ["bin:x86_64-linux-gnu-gcc"],
     ),
     ("gyp ERR! stack Error: not found: make", ["bin:make"]),
+    (
+        "CMake Error at cmake/Packages.cmake:43 (find_library):\n  Could not find A_GMP_LIBRARY"
+        " using the following names: gmp, gmp10\nCall Stack (most recent call first):",
+        ["-lgmp"],
+    ),
+    (
+        "CMake Error at CMakeLists.txt:4 (find_program):\n  Could not find SWIG using the following"
+        " names: swig",
+        ["bin:swig"],
+    ),
+    (
+        "CMake Error at CMakeLists.txt:4 (find_path):\n  Could not find GMP_INC using the following"
+        " files: gmp.h",
+        ["gmp.h"],
+    ),
+    (
+        "CMake Error at cmake/FindOpenBLAS.cmake:79 (MESSAGE):\n  Could not find OpenBLAS\n",
+        ["cmake:OpenBLAS"],
+    ),
+    (
+        "CMake Error at cmake/FindTools.cmake:9 (message):\n  Could not find the file a.txt\n",
+        [],
+    ),
+    (
+        "warning: openssl-sys@0.9.118: configuring OpenSSL build: Command 'perl' not found. Is perl"
+        " installed?",
+        ["bin:perl"],
+    ),
     ("Error: spawn ffmpeg ENOENT\n    at ChildProcess._handle.onexit", ["bin:ffmpeg"]),
     ("npm ERR! code ENOENT\nnpm ERR! syscall spawn git\nnpm ERR! path git", ["bin:git"]),
     (

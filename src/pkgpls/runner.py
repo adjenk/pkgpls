@@ -452,6 +452,11 @@ def _stem(name: str) -> str:
     return name if len(name) > 2 else ""
 
 
+_OPENSSL = [f"perl:{name}" for name in ("FindBin", "IPC::Cmd", "File::Compare", "File::Copy")]
+_OPENSSL += ["bin:perl", "perl:Time::Piece"]
+MAX_OF_CRATES = 6
+
+
 def _for_bindgen(distro: Distro) -> dict[str, str | None]:
     """What bindgen needs. SUSE's libclang comes without the headers of its own, clang has them."""
     names = ["libclang.so"]
@@ -481,6 +486,12 @@ def _forecast(
     forecast = _Forecast({p for p in needs.values() if p in seen})
     if "crate:clang-sys" in asked:  # each failure of a Rust project costs all of its build
         forecast.now |= {package for package in _for_bindgen(distro).values() if package}
+    if "crate:openssl-src" in asked:  # the whole of OpenSSL, that perl configures
+        forecast.now |= {package for name in _OPENSSL if (package := provider(name, distro))}
+    # Cargo.lock names what is optional too, but a few packages cost less than a second build
+    of_crates = {package for need in crates.values() for package in need.values() if package}
+    if len(of_crates) <= MAX_OF_CRATES:
+        forecast.now |= of_crates
     # No recipe has it, and the source both includes it and links with it
     forecast.now |= {package for package, kinds in proofs.items() if len(kinds) == 2}
     for name, package in needs.items():
@@ -1381,7 +1392,9 @@ for name, file in plain.items():
             code = opened.read()
     except (AttributeError, OSError):
         continue
-    if code[:4] == b"\x7fELF" and b"PyInit_" + name.rpartition(".")[2].encode() not in code:
+    if code[:4] in (b"\\xcf\\xfa\\xed\\xfe", b"\\xca\\xfe\\xba\\xbe"):
+        del names[name]  # of macOS, that socketify brings to every system
+    elif code[:4] == b"\x7fELF" and b"PyInit_" + name.rpartition(".")[2].encode() not in code:
         del names[name]
 for name in sorted(names, key=names.get)[:30]:
     if name.split(".")[0] not in ("test", "tests", "setup"):

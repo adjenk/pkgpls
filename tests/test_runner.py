@@ -968,7 +968,11 @@ def test_a_library_that_python_does_not_import_is_not_imported(tmp_path):
     # It would fail, and scalene's kills the Python that imports it
     (tmp_path / "thing" / "libthing.so").write_bytes(b"\x7fELF, and no extension")
     (info / "METADATA").write_text("Name: thing\nVersion: 1\n")
-    (info / "RECORD").write_text("thing/__init__.py,,\nthing/libthing.so,,\n")
+    # Of macOS, that socketify brings to every system
+    (tmp_path / "thing" / "lib_darwin.so").write_bytes(b"\xcf\xfa\xed\xfe, and more")
+    (info / "RECORD").write_text(
+        "thing/__init__.py,,\nthing/libthing.so,,\nthing/lib_darwin.so,,\n"
+    )
     code = f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n{runner._IMPORTS}"
 
     def imports():
@@ -1502,6 +1506,13 @@ def test_a_rust_project_with_bindgen_gets_clang_before_its_first_build():
     assert {"libclang13", "clang21"} <= runner._forecast({}, ["crate:clang-sys"], suse).now
     here = runner._forecast({}, ["crate:clang-sys"], DEBIAN).now
     assert here == {"libclang-dev"}
+
+
+def test_a_rust_project_gets_what_its_crates_need_before_its_first_build():
+    """A failure of dora-rs came after 14 minutes: its OpenSSL is compiled too, and perl does it."""
+    suse = find_distro("opensuse:16.0", "x86_64")
+    now = runner._forecast({}, ["crate:openssl-sys", "crate:openssl-src"], suse).now
+    assert {"perl", "libopenssl-devel"} <= now
 
 
 def test_what_was_built_is_installed_before_the_longest_ends(monkeypatch, capsys):
