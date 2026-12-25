@@ -259,7 +259,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"(?<![\w.+-])({_CONFIG}):? not found", "{}"),
         (rf"(?:Could not run |No such file or directory: {_QUOTE})({_CONFIG})\b", "{}"),
         (
-            rf"Could NOT find ({_MODULE})(?![\w.+-]|: Found unsuitable)",
+            rf"Could NOT find ({_MODULE})"
+            r"(?![\w.+-]|: Found\s+unsuitable(?!\s+version\s+\"[\w.-]{0,80}NOTFOUND))",
             "cmake:{}",
         ),  # CMake find modules
         (  # find_package(QT NAMES Qt6 Qt5): the first is only what the project calls it
@@ -627,13 +628,13 @@ _WRONG_VERSIONS = [
         ),
         (  # CMake's find modules, which wrap the line anywhere
             rf"Could NOT find (?P<name>{_MODULE}): Found\s+unsuitable\s+version"
-            rf"\s+\"(?P<found>{_NUMBER})\",\s+but\s+required\s+is\s+at\s+least"
+            rf"\s+\"(?P<found>(?![\w.-]{{0,80}}NOTFOUND){_NUMBER})\",\s+but\s+required\s+is\s+at\s+least"
             rf"\s+\"(?P<needs>{_NUMBER})\"",
             ">= {}",
         ),
         (
             rf"Could NOT find (?P<name>{_MODULE}): Found\s+unsuitable\s+version"
-            rf"\s+\"(?P<found>{_NUMBER})\",\s+but\s+required\s+is\s+exact\s+version"
+            rf"\s+\"(?P<found>(?![\w.-]{{0,80}}NOTFOUND){_NUMBER})\",\s+but\s+required\s+is\s+exact\s+version"
             rf"\s+\"(?P<needs>{_NUMBER})\"",
             "= {}",
         ),

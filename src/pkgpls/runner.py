@@ -141,17 +141,17 @@ _COMPILERS = ("gcc", "g++", "cc", "c++")
 # One source without memory for it ends a build of minutes. It is compiled again when no other one
 # is, with less: the lock is shared by those that compile, and it waits to have it alone
 _PATIENT = """#!/bin/sh
-said=$(mktemp) || exec {program} "$@" {less} $PKGPLS_LAST
+said=$(mktemp) || exec {program} "$@" {less} {last}
 trap 'rm -f "$said"' EXIT
 exec 9>>{lock}
 flock -s 9 2>/dev/null
-{program} "$@" {first} $PKGPLS_LAST 2>"$said" 9>&-
+{program} "$@" {first} {last} 2>"$said" 9>&-
 code=$?
 ended='Killed\\|memory exhausted\\|memory allocating\\|signal 9'
 # Clang compiles in the program that was called, and then only its code says it
 if [ $code = 137 ] || {{ [ $code != 0 ] && grep -q "$ended" "$said"; }}; then
     flock -x 9 2>/dev/null
-    {program} "$@" {less} $PKGPLS_LAST 2>"$said" 9>&-
+    {program} "$@" {less} {last} 2>"$said" 9>&-
     code=$?
 fi
 cat "$said" >&2
@@ -167,6 +167,7 @@ _NO_OPENMP = re.compile(
 _OF_DEBIAN = ("debian", "ubuntu")
 _NO_FILE = re.compile(r"fatal error: .{1,200}(?:file not found|No such file)")
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
+_LAST_CPP = "PKGPLS_LAST_CPP"  # the same, of those that compile C++
 _NO_PIC = re.compile(r"recompile with -fPIC")
 _LAST_WORD = "PKGPLS_LAST"  # what the compiler is given after all that the build gives it
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
@@ -234,6 +235,8 @@ _TOO_NEW = re.compile(
 )
 # Since GCC 15 a C source is read as C23, where `bool` is a word of the language and `f()` takes
 # nothing: a source from before is read as it was until then
+# The headers of PyTorch, for a project that asks CMake for the C++ of when it was written
+_OLD_CPP = re.compile(r"#error C\+\+(\d\d) or later compatible compiler is required")
 _OLD_C = re.compile(
     rf"with {_Q}-std=c23{_Q} onwards"
     rf"|error: too many arguments to function {_Q}\w+{_Q}; expected 0, have"
@@ -751,6 +754,10 @@ def run(
                                 program=shlex.quote(program),
                                 first="" if clang is None else less,
                                 less=less,
+                                last=" ".join(
+                                    f"${word}"
+                                    for word in (_LAST_WORD, _LAST_CPP)[: 1 + ("+" in name)]
+                                ),
                             )
                         )
                         wrapper.chmod(0o755)
@@ -843,6 +850,10 @@ def run(
                 if limited(given, limit):
                     _say(progress, f"building with {limit}, that its source was written for")
                     return True
+            if (old_cpp := _OLD_CPP.search(text)) and not given.get(_LAST_CPP):
+                given[_LAST_CPP] = [f"-std=c++{old_cpp[1]}"]
+                patient.add(id(mine[0]))
+                new = True
             old_c = _OLD_C.search(text) and "-std=gnu17" not in last
             if old_c and "-std=gnu17" not in given.setdefault("CFLAGS", []):
                 given["CFLAGS"].append("-std=gnu17")
@@ -1624,7 +1635,7 @@ def _flags_of(python: str) -> str:
 
 def _told(given: Mapping[str, list[str]]) -> str:
     """These settings of a build in words, each flag once."""
-    names = ("CFLAGS", "CXXFLAGS", _LAST_WORD)
+    names = ("CFLAGS", "CXXFLAGS", _LAST_WORD, _LAST_CPP)
     files = (*_LIMITED, _TOOLCHAIN_FILE)
     shown = {name: some for name, some in given.items() if name not in files}
     flags = [flag if name in names else f"{name}={flag}" for name in shown for flag in shown[name]]

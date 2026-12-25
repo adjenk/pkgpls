@@ -2122,7 +2122,9 @@ def test_the_compiler_is_given_the_last_word(tmp_path):
     real, wrapper = tmp_path / "real", tmp_path / "gcc"
     real.write_text('#!/bin/sh\necho "$@"\n')
     wrapper.write_text(
-        runner._PATIENT.format(lock=tmp_path / "lock", program=real, first="", less="-g0")
+        runner._PATIENT.format(
+            lock=tmp_path / "lock", program=real, first="", less="-g0", last="$PKGPLS_LAST"
+        )
     )
     for file in (real, wrapper):
         file.chmod(0o755)
@@ -2246,3 +2248,39 @@ def test_what_was_solved_on_the_way_is_not_told_at_the_end(ends):
     assert not report.unknown
     assert not any("build libgdal from source" in line for line in report.advice)
     assert any("gdal<=3.11.3" in line for line in report.advice)
+
+
+def test_a_project_older_than_the_cpp_of_pytorch_is_compiled_with_it(monkeypatch, tmp_path):
+    """torchopt asks CMake for C++17, that comes after the flags that a build is given."""
+    for name in ("gcc", "g++"):
+        (tmp_path / name).write_text('#!/bin/sh\necho "$@"\n')
+        (tmp_path / name).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    error = "torch/all.h:9:2: error: #error C++20 or later compatible compiler is required to use"
+    report, calls = _built_once(f"{error} PyTorch.\n", "PKGPLS_LAST_CPP=-std=c++20")
+    assert report.code == 0
+    assert any("-std=c++20" in line for line in report.advice)
+    assert "PKGPLS_LAST_CPP=-std=c++20" in calls[-1]
+
+
+def test_only_cpp_is_given_the_flags_of_cpp(monkeypatch, tmp_path):
+    for name in ("gcc", "g++"):
+        (tmp_path / name).write_text('#!/bin/sh\necho "$@"\n')
+        (tmp_path / name).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    said = []
+
+    def execute(argv, log):
+        if "old" not in argv or "env" not in argv:
+            log.write(b"a.h:1:2: error: #error C++20 or later compatible compiler is required\n")
+            log.flush()
+            return int("old" in argv)
+        for name in ("gcc", "g++"):
+            line = [*argv[: argv.index("pip")], name, "-std=c++17", "a"]
+            said.append(subprocess.run(line, capture_output=True, text=True).stdout.split())
+        return 0
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "old", "old"]).code == 0
+    assert said == [["-std=c++17", "a"], ["-std=c++17", "a", "-std=c++20"]]

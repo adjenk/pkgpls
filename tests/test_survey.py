@@ -1022,3 +1022,16 @@ def test_cmake_lists_the_names_behind_the_one_that_a_project_gives_it():
     assert names_in(said.format("gflags", version, "gflags", "gflags")) == ["cmake:gflags"]
     short = 'Could not find a package configuration file provided by "fmt", but\n'
     assert names_in(short) == ["cmake:fmt"]
+
+
+def test_a_version_that_cmake_did_not_find_is_a_library_that_is_not_here():
+    said = (
+        'Could NOT find GDAL: Found unsuitable version "{}", but\n'
+        '  required is at least "2.0" (found {})\n'
+    )
+    absent = said.format("GDAL_VERSION-NOTFOUND", "GDAL_LIBRARY-NOTFOUND")
+    assert names_in(absent) == ["cmake:GDAL"]
+    assert not survey.wrong_versions(absent)
+    old = said.format("1.9", "/usr/lib/libgdal.so")
+    assert not names_in(old)
+    assert survey.wrong_versions(old)[0].found == "1.9"

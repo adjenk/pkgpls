@@ -87,6 +87,7 @@ What a build gets for itself alone, and is told about in the report, now also co
   version from the name of its folder: it is built in a folder with that name.
 - Modules that were left out in silence: when what was built for this platform has nothing compiled
   in it, as torchopt with its optional extension, it is built again and what stopped it is solved.
+- The C++ that the headers of PyTorch ask for, where the project says an older one to CMake.
 - `find_package(QT NAMES Qt6 Qt5)`: the names that CMake lists, and not the project's own for them.
 - A library that a project names in its own words, as in "requires CFITSIO development metadata".
   This is only tried by `run --install`, where the build says if it was the one, and never told as
