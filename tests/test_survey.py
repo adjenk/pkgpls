@@ -994,3 +994,19 @@ def test_a_header_of_cpp_can_have_no_extension(said):
     assert errors_in(said, probes=False) == ["Eigen/Core"]
     assert provider("Eigen/Core", find_distro("opensuse:16.0")) == "eigen3-devel"
     assert not errors_in(said.replace("Eigen/Core", "src/main"), probes=False)
+
+
+@pytest.mark.parametrize(
+    "header, suse, debian",
+    [
+        ("CGAL/Min_sphere_of_spheres_d_traits_d.h", "cgal-devel", "libcgal-dev"),
+        ("opencv2/core.hpp", "opencv-devel", "libopencv-dev"),  # and not opencv3-devel
+        ("vtkVersion.h", "vtk-devel", "libvtk9-dev"),
+        ("H5Cpp.h", "hdf5-devel", "libhdf5-dev"),
+        ("cryptopp/aes.h", "libcryptopp-devel", "libcrypto++-dev"),
+        ("catch2/catch.hpp", "Catch2-2-devel", None),  # the third version has no such header
+    ],
+)
+def test_the_headers_of_a_large_project_are_of_its_package(header, suse, debian):
+    assert provider(header, find_distro("opensuse:16.0")) == suse
+    assert provider(header, find_distro("debian:13")) == debian

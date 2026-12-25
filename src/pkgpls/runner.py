@@ -161,6 +161,7 @@ _NO_OPENMP = re.compile(
     r"Could NOT find OpenMP|\bomp\.h['\"]? (?:file )?not found|cannot find -lomp\b"
 )
 _OF_DEBIAN = ("debian", "ubuntu")
+_NO_FILE = re.compile(r"fatal error: .{1,200}(?:file not found|No such file)")
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
@@ -836,7 +837,8 @@ def run(
                 small.get(id(mine[0])) and _NO_OPENMP.search(text) and get(filter(None, [openmp()]))
             ):
                 new = True  # clang has its own, apart from it
-            elif small.get(id(mine[0])):  # a source that only GCC takes
+            # A source that only GCC takes. What is not here is not here for GCC either
+            elif small.get(id(mine[0])) and not _NO_FILE.search(text):
                 small[id(mine[0])] = False
                 new = True
             if new:

@@ -1231,11 +1231,27 @@ def _own(packages: Mapping[str, str] | None, distro: Distro) -> str | None:
     return packages.get(distro.id, packages.get(distro.name)) if packages else None
 
 
+# Headers of large projects that more than one package shares, or that are not where compilers look:
+# no list of files says whose they are, and what CMake calls the project does
+_PROJECTS = {
+    "CGAL/": "cmake:CGAL",
+    "opencv2/": "cmake:OpenCV",
+    "H5Cpp.h": "cmake:HDF5",
+    "cryptopp/": "-lcryptopp",
+}
+
+
 def provider(name: str, distro: Distro) -> str | None:
     """The package with this library. For GLIBC_2.38, the version the distro has if enough."""
     # A plugin can have the name of a library: compiz-plugins has a libpng.so of its own
     linked = distro.packages.get(f"dev:{name}") if name.startswith("-l") else None
-    return linked or _known(name, distro) or _in_files(name, distro)
+    if found := linked or _known(name, distro):
+        return found
+    # Before the lists of files, where the folder of a project can be of another version of it
+    project = _PROJECTS.get(name) or _PROJECTS.get(name.partition("/")[0] + "/")
+    if not project and re.fullmatch(r"vtk[A-Z]\w*\.h", name):
+        project = "cmake:VTK"
+    return (provider(project, distro) if project else None) or _in_files(name, distro)
 
 
 def _in_files(name: str, distro: Distro) -> str | None:
