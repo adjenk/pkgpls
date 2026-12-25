@@ -560,6 +560,44 @@ class Undeclared(Machine):
         return 1
 
 
+def test_pip_is_given_no_limits_for_a_build_that_is_not_isolated(monkeypatch):
+    """It refuses them together: "--build-constraint cannot be used with --no-build-isolation"."""
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    here = []
+
+    def settle(command, folder, execute):
+        pins = Path(folder, "pins.txt")
+        pins.write_text("torch==2.10.0\n")
+        return str(pins), b""
+
+    machine = Wide({})
+    plain, seen = machine.execute, []
+
+    def execute(argv, log):
+        limits = [word for word in argv if word.startswith("PIP_BUILD_CONSTRAINT=")]
+        if "torch==2.10.0" in argv:
+            here.append("/v/torch")
+        elif "--target" in argv:
+            seen.append(Path(argv[argv.index("-c") + 1]).read_text())
+        elif "--no-build-isolation" in argv:
+            seen.append(limits)
+            machine.built.add("one")
+        elif argv[-1] == "one" and "one" not in machine.built:
+            said = b"No module named 'torch'\n" if here else b"torch/extension.h: No such file\n"
+            log.write(said)
+            log.flush()
+            return 1
+        return plain(argv, log)
+
+    monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
+    monkeypatch.setattr(runner, "_settle", settle)
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
+    monkeypatch.setattr(runner, "_folder_of", lambda python, name: "".join(here[:1]))
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(THREE).code == 0
+    assert seen == ["torch==2.10.0\n", []]
+
+
 def test_a_build_gets_the_python_project_that_it_forgot_to_declare():
     machine = Undeclared({})
     command = ["/v/bin/pip", "install", "--no-binary", "iow", "iow==1.0.8"]

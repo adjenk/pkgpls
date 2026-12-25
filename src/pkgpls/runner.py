@@ -943,11 +943,13 @@ def run(
                 # And what it did declare, that pip does not bring to a build like this
                 own, _, version = project.partition("==")
                 declared = declared_by(source_of(own, version)) if name == "torch" else []
-                if execute(
-                    [*pip, "install", "--quiet", "--target", folder, *tools, *declared], log
-                ):
+                mine = list(left)
+                # pip takes no limits for a build like this: they are for what is brought here
+                limits = flags.get(id(mine[0]), {}).get(_LIMITED[0], []) if len(mine) == 1 else []
+                tools += [*declared, *(word for file in limits for word in ("-c", file))]
+                if execute([*pip, "install", "--quiet", "--target", folder, *tools], log):
                     return False
-                if len(mine := list(left)) == 1:
+                if len(mine) == 1:
                     tools_at[id(mine[0])] = str(Path(folder, "bin"))
                 wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
                 wheel += ["--no-binary", ":all:", project]
@@ -967,7 +969,10 @@ def run(
                 log.flush()
                 begins = log.tell()
                 mine = forecasts.values() if together else left
-                code = execute([*searching(mine), *command], log)
+                given = searching(mine)
+                if "--no-build-isolation" in command:
+                    given = [word for word in given if word.partition("=")[0] not in _LIMITED]
+                code = execute([*given, *command], log)
                 if code == 0:
                     break
                 text = _read(report.log, begins)
