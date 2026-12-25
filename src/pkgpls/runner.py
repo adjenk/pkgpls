@@ -8,6 +8,7 @@ and only packages that the package manager takes from the distribution's own sig
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import os
 import re
@@ -41,6 +42,7 @@ from .sources import (
     releases_of,
     source_of,
 )
+from .stuck import watched
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
 
@@ -124,6 +126,7 @@ _ALL_FOLDERS = ("PKG_CONFIG_ALLOW_SYSTEM_LIBS", "PKG_CONFIG_ALLOW_SYSTEM_CFLAGS"
 # asks for, it needs much less, and without its longest optimizations less again
 _NO_MEMORY = re.compile(
     r"virtual memory exhausted|out of memory allocating|Killed signal terminated program cc1"
+    r"|unable to execute command: Killed|\bld terminated with signal 9|\(signal: 9, SIGKILL"
 )
 _SMALLER = ("-g0", "-O1")
 # A project can add its own -O3 after the flags that it is given, as diode does, and the last one
@@ -134,6 +137,7 @@ _COMPILERS = ("gcc", "g++", "cc", "c++")
 _CLANG = "clang++"
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
+_CARGO_JOBS = "CARGO_BUILD_JOBS"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"pkg_resources": "setuptools<81"}
 
@@ -579,7 +583,8 @@ def run(
     report = Report(1, Path(name))
     start = time.monotonic()
     tried: set[str] = set()
-    with os.fdopen(descriptor, "wb") as log:
+    watch = watched(functools.partial(_say, progress)) if install else contextlib.nullcontext()
+    with os.fdopen(descriptor, "wb") as log, watch:
 
         def get(packages: Iterable[str]) -> bool:
             """Whether any of them was installed."""
@@ -708,7 +713,7 @@ def run(
 
         def usual(name: str) -> str:
             """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
-            if name in ("MAKEFLAGS", _CMAKE_JOBS):
+            if name in ("MAKEFLAGS", _CMAKE_JOBS, _CARGO_JOBS):
                 return ""  # one job, in the place of what the environment asks for
             if os.environ.get(name) or name not in ("CFLAGS", "CXXFLAGS"):
                 return os.environ.get(name, "")
@@ -777,6 +782,8 @@ def run(
                 given |= {name: ["1"] for name in _ALL_FOLDERS}
                 new = True
             if _NO_MEMORY.search(text):
+                if "SIGKILL" in text:  # as cargo says it, and rustc has no such flags
+                    given[_CARGO_JOBS] = ["1"]
                 smaller = [flag for flag in _SMALLER if flag not in given.get("CXXFLAGS", ())][:1]
                 for name in ("CFLAGS", "CXXFLAGS"):
                     given.setdefault(name, []).extend(smaller)

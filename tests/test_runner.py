@@ -1707,6 +1707,26 @@ def test_cmake_finds_what_pip_brought_for_the_build(tmp_path):
     assert not subprocess.run(line, env=os.environ | path | given, capture_output=True).returncode
 
 
+def test_a_rust_project_whose_compiler_was_stopped_is_built_one_crate_at_a_time(monkeypatch):
+    monkeypatch.setenv("CARGO_BUILD_JOBS", "8")
+    seen = []
+
+    def execute(argv, log):
+        if argv[-1] != "a":
+            return 0  # not the project: what it needs
+        seen.append("CARGO_BUILD_JOBS=1" in argv)
+        log.write(
+            b"process didn't exit successfully: `rustc --crate-name a` (signal: 9, SIGKILL)\n"
+        )
+        log.flush()
+        return 0 if seen[-1] else 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code == 0
+    assert seen == [False, True]
+
+
 @pytest.mark.parametrize("takes", ["clang++", "g++"])
 def test_when_gcc_has_no_memory_clang_compiles_and_gcc_what_clang_refuses(
     monkeypatch, tmp_path, takes

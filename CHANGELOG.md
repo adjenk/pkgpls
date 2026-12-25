@@ -61,6 +61,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - Less memory, when the compiler was killed: no debugging notes, then fewer optimizations, one
   compiler at a time and, for C++, clang, which keeps much less of its templates. A file of diode
   does not compile with GCC in 3.6 GB, and takes clang 2.4.
+- A way out when builds fill the memory and nothing moves any more, which gives no error: the
+  largest compiler is stopped, its project is built again with less, and the others go on.
 - What pip brings for the build and CMake does not find by itself, such as PyTorch, and in the
   release that will be installed.
 - PyTorch, where a build uses it and only declares that the project needs it to run: it is
