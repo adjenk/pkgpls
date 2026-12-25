@@ -2321,3 +2321,9 @@ def test_a_module_is_built_for_the_strings_of_the_pytorch_that_is_here(monkeypat
     )
     assert builds == ([[f"PKGPLS_LAST_CPP={flag}"]] if flag else [])
     assert bool(report.not_loading) is not bool(flag)
+
+
+def test_a_library_and_its_header_of_the_same_name_are_needed_from_the_start():
+    """scylla-driver goes on without libev and says nothing. Many packages have an ev.h."""
+    assert runner._forecast({}, ["ev.h", "-lev", "compiled"], DEBIAN).now == {"libev-dev"}
+    assert not runner._forecast({}, ["-lev", "compiled"], DEBIAN).now

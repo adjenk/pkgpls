@@ -101,6 +101,11 @@ def test_a_pyqt_project_says_which_qmake_it_runs(name, qt):
     [
         ({"setup.py": "subprocess.check_call(['cmake', '--version'])"}, ["runs:cmake"]),  # dm-tree
         ({"setup.py": "check_call(\n    ['cmake', '-S', src])"}, ["runs:cmake"]),
+        (
+            {"setup.py": "self.spawn(['cmake', ext.sourcedir] + args)"},
+            ["runs:cmake"],
+        ),  # aicspylibczi
+        ({"setup.py": "requirements = ['cmake', 'ninja']"}, []),
         ({"setup.py": 'subprocess.run(f"msgfmt po/{x}.po", shell=True)'}, ["runs:msgfmt"]),
         ({"setup.py": "found = shutil.which('cmake')"}, ["runs:cmake"]),  # pycares
         (

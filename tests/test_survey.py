@@ -71,6 +71,8 @@ def distros(monkeypatch):
         ("Failed to run protoc.", ["bin:protoc"]),
         ("Could not find `dot` executable!", ["bin:dot"]),
         ("FileNotFoundError: [Errno 2] No such file or directory: 'dot'", ["bin:dot"]),
+        ("      error: [Errno 2] No such file or directory: 'cmake'", ["bin:cmake"]),
+        ("error: [Errno 2] No such file or directory: 'requirements.txt'", []),
         ("checking for h5cc... no\nchecking for h5pcc... no", ["bin:h5cc", "bin:h5pcc"]),
         ("RequiredDependencyException: jpeg", ["jpeglib.h"]),
         ("RequiredDependencyException: zlib", ["zlib.h"]),

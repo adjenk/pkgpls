@@ -562,6 +562,9 @@ def _forecast(
     for word in words:
         if package := provider(word, distro):
             proofs.setdefault(package, set()).add(word.startswith(("-l", "pc:")))
+            # scylla-driver, of libev: many packages have an ev.h, so ev.h alone names none
+            if word.startswith("-l") and f"{word[2:]}.h" in words:
+                proofs[package].add(False)
     seen = set(proofs) | {p for need in crates.values() for p in need.values() if p}
     called = {_stem(word) for word in words} - {""}
     seen |= {package for name, package in needs.items() if package and _stem(name) in called}

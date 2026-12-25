@@ -63,7 +63,8 @@ _PROGRAM = re.compile(
 # The same, called by the project's own setup.py: the build stops without them
 RUNS = "runs:"
 _CALL = r"(?:\bwhich|\b(?:run|call|check_call|check_output|Popen|system))\(\s*[\[(]?\s*f?['\"]"
-_RUNS = re.compile(rf"(?:{_CALL}|\[\s*['\"](?=\w+['\"],\s*['\"]-))(cmake|msgfmt)(?=['\" ])")
+_FIRST = r"\[\s*['\"](?=\w+['\"],\s*(?:['\"]-|[a-z_]))"  # and options, or a variable
+_RUNS = re.compile(rf"(?:{_CALL}|{_FIRST})(cmake|msgfmt)(?=['\" ])")
 COMPILED = "compiled"  # its setup.py has modules to compile, and can go on without them
 _EXTENSION = re.compile(r"\bExtension\(")
 _REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings these as wheels

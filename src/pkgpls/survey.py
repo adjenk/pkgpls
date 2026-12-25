@@ -393,7 +393,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             "bin:{}",
         ),
         (
-            rf"FileNotFoundError: \[Errno 2\] No such file or directory: "
+            rf"\[Errno 2\] No such file or directory: "  # aicspylibczi: "error: [Errno 2]..."
             rf"{_QUOTE}({_PROGRAM}){_QUOTE}",
             "bin:{}",
         ),
