@@ -48,7 +48,7 @@ from .sources import (
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
 from .verify import OFFICIAL, Check, verify
 
-MAX_ROUNDS = 8
+MAX_ROUNDS = 12  # each one had something new done about it
 MAX_READ = 4 * 1024 * 1024  # the end of a log, where the error is
 TAIL = 25  # lines shown of a command that still fails
 TAIL_OF_EACH = 6
@@ -137,6 +137,10 @@ _COMPILERS = ("gcc", "g++", "cc", "c++")
 # Of the templates of C++, clang keeps much less: a file of diode takes GCC over 3.5 GB even with
 # no optimization, and clang 2.2
 _CLANG = "clang++"
+_NO_OPENMP = re.compile(
+    r"Could NOT find OpenMP|\bomp\.h['\"]? (?:file )?not found|cannot find -lomp\b"
+)
+_OF_DEBIAN = ("debian", "ubuntu")
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
@@ -702,6 +706,11 @@ def run(
                 )
             return bool(shutil.which(_CLANG))
 
+        def openmp() -> str:
+            """The package with the OpenMP of this system's clang."""
+            # Debian has one for each release of clang, and this one is of its default
+            return "libomp-dev" if distro.name in _OF_DEBIAN else provider("-lomp", distro) or ""
+
         def usual(name: str) -> str:
             """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
             if name in ("MAKEFLAGS", _CMAKE_JOBS, _CARGO_JOBS):
@@ -785,6 +794,10 @@ def run(
                 if not smaller and small.get(id(mine[0])):
                     small[id(mine[0])] = False
                     new = True
+            elif (
+                small.get(id(mine[0])) and _NO_OPENMP.search(text) and get(filter(None, [openmp()]))
+            ):
+                new = True  # clang has its own, apart from it
             elif small.get(id(mine[0])):  # a source that only GCC takes
                 small[id(mine[0])] = False
                 new = True

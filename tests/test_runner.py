@@ -1808,6 +1808,33 @@ def test_a_rust_project_whose_compiler_was_stopped_is_built_one_crate_at_a_time(
     assert seen == [False, True]
 
 
+def test_clang_gets_its_own_openmp(monkeypatch, tmp_path):
+    """multipers: GCC has no memory for it, and with clang CMake found no OpenMP."""
+    for name in ("clang++", "g++"):
+        (tmp_path / name).touch(mode=0o755)
+    which = shutil.which
+    monkeypatch.setattr(
+        runner.shutil, "which", lambda n: which(n, path=str(tmp_path) if "+" in n else None)
+    )
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if argv[-1] != "a" or "pip" not in argv or any("libomp-dev" in call for call in calls):
+            return 0
+        clang = "MAKEFLAGS=-j1" in argv
+        log.write(b"Could NOT find OpenMP_CXX (missing: OpenMP_CXX_FLAGS)\n" if clang else b"")
+        log.write(b"" if clang else b"g++: fatal error: Killed signal terminated program cc1plus\n")
+        log.flush()
+        return 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    report = machine.run(["pip", "install", "--no-binary", "a", "a"])
+    assert report.code == 0 and "libomp-dev" in report.installed
+    assert any("and clang++" in line for line in report.advice)
+
+
 @pytest.mark.parametrize("takes", ["clang++", "g++"])
 def test_when_gcc_has_no_memory_clang_compiles_and_gcc_what_clang_refuses(
     monkeypatch, tmp_path, takes
