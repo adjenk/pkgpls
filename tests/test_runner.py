@@ -1627,11 +1627,58 @@ def test_what_was_built_does_not_wait_for_the_versions_of_all(monkeypatch, capsy
 def test_a_build_without_memory_has_one_compiler_at_last(monkeypatch):
     for name in ("CFLAGS", "CXXFLAGS", "MAKEFLAGS"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)  # nor flock, to wait with
     killed = "g++: fatal error: Killed signal terminated program cc1plus\n"
     machine = Machine({"one": killed})
     machine.run(["pip", "install", "--no-binary", "a", "a"])
     last = [call for call in machine.calls if "a" in call][-1]
     assert {"MAKEFLAGS=-j1", "CMAKE_BUILD_PARALLEL_LEVEL=1"} <= set(last)
+
+
+@pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
+def test_only_the_source_without_memory_is_compiled_again_and_alone(monkeypatch, tmp_path):
+    """multipers: three of its sources have no place beside others, and each one ended it all."""
+    for name in ("CFLAGS", "CXXFLAGS", "MAKEFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "g++").write_text(
+        f"""#!/bin/sh
+echo "$1" >> {tmp_path}/log
+[ "$1" != big.cpp ] || [ "$(ls {tmp_path}/busy)" = "" ] && [ "$1" = big.cpp ] && exit 0
+if [ "$1" = big.cpp ]; then
+    echo "g++: fatal error: Killed signal terminated program cc1plus" >&2; exit 1
+fi
+[ "$1" != bad.cpp ] || {{ echo "bad.cpp: error: no" >&2; exit 3; }}
+sleep 0.6; rm {tmp_path}/busy/$1
+"""
+    )
+    (tmp_path / "g++").chmod(0o755)
+    (tmp_path / "busy").mkdir()
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    codes, said = [], []
+
+    def execute(argv, log):
+        if argv[-1] != "a" or "pip" not in argv:
+            return 0
+        environment = argv[: argv.index("pip")]
+        for name in ("one.cpp", "two.cpp"):
+            (tmp_path / "busy" / name).touch()
+        builds = [
+            subprocess.Popen([*environment, "g++", name], stderr=subprocess.PIPE)
+            for name in ("one.cpp", "two.cpp", "big.cpp", "bad.cpp")
+        ]
+        said.append([one.communicate()[1] for one in builds])
+        codes.append([one.returncode for one in builds])
+        log.write(said[-1][2])
+        log.flush()
+        return codes[-1][2]
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code == 0
+    # At first as always; then only that source is compiled twice, and what fails says it as before
+    assert codes == [[0, 0, 1, 3], [0, 0, 0, 3]]
+    assert said[1][2] == b"" and said[1][3] == b"bad.cpp: error: no\n"
+    assert (tmp_path / "log").read_text().split().count("big.cpp") == 3
 
 
 def test_a_compiler_without_memory_has_the_last_word_on_its_size(monkeypatch, tmp_path):
@@ -1869,7 +1916,7 @@ def test_clang_gets_its_own_openmp(monkeypatch, tmp_path):
         calls.append(list(argv))
         if argv[-1] != "a" or "pip" not in argv or any("libomp-dev" in call for call in calls):
             return 0
-        clang = "MAKEFLAGS=-j1" in argv
+        clang = "-O1" in " ".join(argv)
         log.write(b"Could NOT find OpenMP_CXX (missing: OpenMP_CXX_FLAGS)\n" if clang else b"")
         log.write(b"" if clang else b"g++: fatal error: Killed signal terminated program cc1plus\n")
         log.flush()

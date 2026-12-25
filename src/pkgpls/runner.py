@@ -134,6 +134,24 @@ _SMALLER = ("-g0", "-O1")
 # A project can add its own -O3 after the flags that it is given, as diode does, and the last one
 # counts: only what comes after all of them is sure
 _COMPILERS = ("gcc", "g++", "cc", "c++")
+# One source without memory for it ends a build of minutes. It is compiled again when no other one
+# is, with less: the lock is shared by those that compile, and it waits to have it alone
+_PATIENT = """#!/bin/sh
+said=$(mktemp) || exec {program} "$@" {less}
+trap 'rm -f "$said"' EXIT
+exec 9>>{lock}
+flock -s 9 2>/dev/null
+{program} "$@" {first} 2>"$said" 9>&-
+code=$?
+ended='Killed\\|memory exhausted\\|memory allocating\\|signal 9'
+if [ $code != 0 ] && grep -q "$ended" "$said"; then
+    flock -x 9 2>/dev/null
+    {program} "$@" {less} 2>"$said" 9>&-
+    code=$?
+fi
+cat "$said" >&2
+exit $code
+"""
 # Of the templates of C++, clang keeps much less: a file of diode takes GCC over 3.5 GB even with
 # no optimization, and clang 2.2
 _CLANG = "clang++"
@@ -689,16 +707,27 @@ def run(
         # Whether the build of this forecast, whose compiler gets the last word on its size, has
         # clang for C++
         small: dict[int, bool] = {}
-        compilers: dict[bool, str] = {}
+        # Those in which only a source that had no memory is compiled again, and not all of them
+        patient: set[int] = set()
+        compilers: dict[bool | None, str] = {}
 
-        def small_compilers(clang: bool) -> str:
+        def small_compilers(clang: bool | None) -> str:
+            """A folder with compilers that take less: at once, or (None) when it is needed."""
             if clang not in compilers:
                 compilers[clang] = tempfile.mkdtemp(prefix="pkgpls-cc-")
+                lock = Path(tempfile.gettempdir(), f"pkgpls-cc-{os.getpid()}.lock")
                 for name in _COMPILERS:
                     if program := shutil.which(_CLANG if clang and "+" in name else name):
                         wrapper = Path(compilers[clang], name)
-                        last = " ".join((*_SMALLER, "-fno-lto"))
-                        wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(program)} "$@" {last}\n')
+                        less = " ".join((*_SMALLER, "-fno-lto"))
+                        wrapper.write_text(
+                            _PATIENT.format(
+                                lock=shlex.quote(str(lock)),
+                                program=shlex.quote(program),
+                                first="" if clang is None else less,
+                                less=less,
+                            )
+                        )
                         wrapper.chmod(0o755)
             return compilers[clang]
 
@@ -794,7 +823,9 @@ def run(
                     given.setdefault(name, []).extend(smaller)
                 if smaller == [_SMALLER[-1]]:  # and then one compiler at a time
                     small[id(mine[0])] = bool(_IN_CPP.search(text)) and has_clang()
-                    given |= {"MAKEFLAGS": ["-j1"], _CMAKE_JOBS: ["1"]}
+                    if not shutil.which("flock"):
+                        given |= {"MAKEFLAGS": ["-j1"], _CMAKE_JOBS: ["1"]}
+                patient.add(id(mine[0]))
                 new = new or bool(smaller)
                 if not smaller and small.get(id(mine[0])):
                     small[id(mine[0])] = False
@@ -866,6 +897,8 @@ def run(
             programs = [qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
             if len(left) == 1 and id(left[0]) in small:
                 programs.append(small_compilers(small[id(left[0])]))
+            elif len(left) == 1 and id(left[0]) in patient:
+                programs.append(small_compilers(None))
             paths = _searching(links, ":".join(filter(None, programs)), str(found))
             given = flags.get(id(left[0]), {}) if len(left) == 1 else {}
             more = [

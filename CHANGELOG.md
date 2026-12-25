@@ -65,6 +65,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - Less memory, when the compiler was killed: no debugging notes, then fewer optimizations, one
   compiler at a time and, for C++, clang, which keeps much less of its templates. A file of diode
   does not compile with GCC in 3.6 GB, and takes clang 2.4.
+- After that, only a source that had no memory is compiled again, when no other one is, and not the
+  whole project.
 - When little memory is left the largest compiler goes on and the others wait where they are, so
   that none of their work is lost.
 - Not all of the memory: just before it ends, the largest compiler is stopped, its project is built
