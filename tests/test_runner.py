@@ -1696,6 +1696,38 @@ def test_a_build_that_did_not_declare_torch_gets_the_release_that_will_be_instal
     assert len([argv for argv in calls if "torch==2.10.0" in argv]) == 1
 
 
+def test_the_others_are_built_while_torch_is_installed(monkeypatch):
+    """It took 8 minutes, and a project that was ready to be tried again waited for it."""
+    monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    here, order, others = [], [], threading.Event()
+
+    def settle(command, folder, execute):
+        pins = Path(folder, "pins.txt")
+        pins.write_text("torch==2.10.0\n")
+        return str(pins), b""
+
+    machine = Wide({})
+    plain = machine.execute
+
+    def execute(argv, log):
+        if "torch==2.10.0" in argv and "wheel" not in argv:
+            order.append("others" if others.wait(20) else "nothing")
+            here.append("/v/torch")
+        elif argv[-1] == "one" and "wheel" in argv and not here:
+            log.write(b"torch/extension.h: No such file\n")
+            log.flush()
+            return 1
+        elif argv[-1] == "three" and "wheel" in argv:
+            others.set()
+        return plain(argv, log)
+
+    monkeypatch.setattr(runner, "_settle", settle)
+    monkeypatch.setattr(runner, "_folder_of", lambda python, name: "".join(here[:1]))
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(THREE).code == 0 and order == ["others"]
+
+
 def test_a_build_says_no_more_than_once_that_it_lacks_torch(monkeypatch):
     monkeypatch.setattr(runner, "_folder_of", lambda python, name: "")
     monkeypatch.setattr(runner, "_settle", lambda command, folder, execute: ("", b""))

@@ -404,12 +404,15 @@ class _Builds:
     def start(self, project: str, command: Sequence[str]) -> None:
         self.running[self._pool.submit(self._one, project, command)] = project
 
-    def ended(self, patience: float | None = None) -> dict[str, tuple[str | None, float]]:
+    def ended(
+        self, patience: float | None = None, also: Sequence[Future[Any]] = ()
+    ) -> dict[str, tuple[str | None, float]]:
         """Those that ended, one at least: what each said if it failed, and its seconds. The log
-        has them one after another. None, if there was not one in the seconds of `patience`."""
-        done, _ = wait(self.running, patience, return_when=FIRST_COMPLETED)
+        has them one after another. None, if there was not one in the seconds of `patience`, or
+        if one of the others that a build waits for ended before."""
+        done, _ = wait([*self.running, *also], patience, return_when=FIRST_COMPLETED)
         said: dict[str, tuple[str | None, float]] = {}
-        for one in done:
+        for one in done & self.running.keys():
             code, text, seconds = one.result()
             self.log.write(text)
             said[self.running.pop(one)] = text.decode(errors="replace") if code else None, seconds
@@ -886,9 +889,9 @@ def run(
                     here = _folder_of(python, "torch")
             return here
 
-        def shown(pins: str, one: _Forecast) -> bool:
+        def shown(here: str, one: _Forecast) -> bool:
             """Whether CMake now finds the PyTorch that this project did not declare."""
-            if os.environ.get(_TOOLCHAIN_FILE) or not (here := torch_from(pins)):
+            if not here:
                 return False
             toolchain = Path(tempfile.mkdtemp(prefix="pkgpls-cmake-"), "in-wheels.cmake")
             toolchain.write_text(f"{IN_WHEELS}list(APPEND CMAKE_PREFIX_PATH [=[{here}]=])\n")
@@ -900,13 +903,13 @@ def run(
             mine = list(left)
             if not install or len(mine) != 1 or not _NO_TORCH.search(text):
                 return False
-            if id(mine[0]) in with_torch:
+            if id(mine[0]) in with_torch or os.environ.get(_TOOLCHAIN_FILE):
                 return False
             with_torch.add(id(mine[0]))
             if settling:
-                return shown(settling.result()[0], mine[0])
+                return shown(torch_from(settling.result()[0]), mine[0])
             with tempfile.TemporaryDirectory(prefix="pkgpls-pins-") as folder:
-                return shown(_settle(command, folder, execute)[0], mine[0])
+                return shown(torch_from(_settle(command, folder, execute)[0]), mine[0])
 
         def built_with(
             name: str, whose: str, command: Sequence[str], left: Iterable[_Forecast]
@@ -1015,24 +1018,25 @@ def run(
                     _say(progress, f"installed so far: {names}")
                 built.clear()
 
+            bringing: Future[str] | None = None  # PyTorch, that takes minutes
+
             def turn() -> str | None:
                 """The next to build. One that must be built with the release that pip will choose
-                waits for the choice, if there is nothing else to do."""
-                if held and settling and (settling.done() or not set(waiting) - held):
-                    if not settling.done():
-                        if pool.running:
-                            return None
-                        if built:
-                            so_far()
+                waits for the choice, and one that did not declare PyTorch for it to be there."""
+                nonlocal bringing
+                if held and settling and settling.done():
                     pins = settling.result()[0]
-                    for p in held:
-                        if id(forecasts[p]) in with_torch:
-                            shown(pins, forecasts[p])
+                    bare = {p for p in held if id(forecasts[p]) in with_torch}
+                    if bare and not bringing:
+                        bringing = aside.submit(torch_from, pins)
+                    ready = held if bringing and bringing.done() else held - bare
+                    for p in ready & bare:
+                        shown(bringing.result() if bringing else "", forecasts[p])
                     for one in Path(pins).read_text().split() if pins else []:
-                        for p in held:
+                        for p in ready:
                             if one.partition("==")[0].lower() in same[p]:
                                 limited(flags.setdefault(id(forecasts[p]), {}), one)
-                    held.clear()
+                    held.difference_update(set(ready))
                 return next((p for p in waiting if p not in held), None)
 
             # A short build does not wait for a long one to be tried again
@@ -1046,17 +1050,19 @@ def run(
                         own = searching([forecasts[p]]) or ["env"]
                         pool.start(p, [*own, *quick, *builds[p]])
                     # What runs takes its time
-                    ended = pool.ended(PATIENCE if built else None)
-                    if not ended:
+                    due = [one for one in (settling, bringing) if held and one and not one.done()]
+                    ended = pool.ended(PATIENCE if built else None, due)
+                    # Not two pips at the same time in one environment
+                    if not ended and built and not (bringing and not bringing.done()):
                         so_far()
-                        ended = pool.ended()
                     for p, (text, seconds) in ended.items():
                         if text is None:
                             built.append(p)
                             continue
                         had = len(report.installed)
                         helped = helps(text, [forecasts[p]])
-                        if not helped and _NO_TORCH.search(text) and not same[p]:
+                        no_torch = _NO_TORCH.search(text) and not os.environ.get(_TOOLCHAIN_FILE)
+                        if not helped and no_torch and not same[p]:
                             # Not declared: it waits as well, and is given what will be installed
                             with_torch.add(id(forecasts[p]))
                             same[p] = _SAME_RELEASE
