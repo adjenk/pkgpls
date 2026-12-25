@@ -9,6 +9,10 @@ begin.
 So when little is left only the largest compiler goes on, and the others wait where they are: it is
 the nearest to its end, and what it held is then theirs. Nothing of their work is lost. If that is
 not enough the largest is stopped, and its project is built again in a way that takes less.
+
+The kernel also says which part of the time all the programs waited for memory. Ubuntu and Fedora
+run systemd-oomd, that past 50% for 20 seconds kills all that a terminal or an agent started, and
+them too. So that is looked at as well, and acted on before.
 """
 
 from __future__ import annotations
@@ -32,6 +36,10 @@ MIN_SIZE = 128 * 1024 * 1024  # a smaller one is not what fills a machine
 # What the largest one can still take when the others begin to wait, over what is short
 TIGHT = 1100 * 1024 * 1024
 TIGHT_SHARE = 0.3
+# Of the last ten seconds, the part that was lost to wait for memory: the others begin to wait, and
+# the largest is stopped
+PRESSED, TOO_PRESSED = 20.0, 40.0
+CALM = 15  # seconds until what was stopped is no longer in that average
 STUCK = 60  # seconds without any work, by the one that the others wait for
 
 # What can be stopped, for its build says so and is tried again. Never pip, or a program of others
@@ -61,6 +69,26 @@ def _number(file: Path, name: str = "") -> int | None:
     return int(found[1]) if found else None
 
 
+def _groups() -> list[Path]:
+    """The memory group that holds this program, and those that hold it."""
+    try:
+        mine = re.search(r"^0::/(.*)$", (PROC / "self/cgroup").read_text(), re.M)
+    except OSError:
+        mine = None
+    group = GROUPS / (mine[1] if mine else "")
+    return [one for one in (group, *group.parents) if one == GROUPS or GROUPS in one.parents]
+
+
+def pressure() -> float:
+    """The percentage of the last ten seconds in which nothing went on, for want of memory."""
+    most = 0.0
+    for file in (PROC / "pressure/memory", *(group / "memory.pressure" for group in _groups())):
+        with contextlib.suppress(OSError):
+            if found := re.search(r"^full avg10=([\d.]+)", file.read_text(), re.M):
+                most = max(most, float(found[1]))
+    return most
+
+
 def rooms(swap: bool = False) -> list[Room]:
     """The memory left: of the machine, and of each group that holds this program. A container, or
     a service, can have less than its machine."""
@@ -70,14 +98,7 @@ def rooms(swap: bool = False) -> list[Room]:
     available, total = _number(info, "MemAvailable"), _number(info, "MemTotal")
     if available is not None and total:
         found.append(Room(available * 1024 + spare, total * 1024))
-    try:
-        mine = re.search(r"^0::/(.*)$", (PROC / "self/cgroup").read_text(), re.M)
-    except OSError:
-        mine = None
-    group = GROUPS / (mine[1] if mine else "")
-    for folder in (group, *group.parents):
-        if folder != GROUPS and GROUPS not in folder.parents:
-            break
+    for folder in _groups():
         limit, used = _number(folder / "memory.max"), _number(folder / "memory.current")
         if limit and used is not None:
             files = _number(folder / "memory.stat", "file") or 0
@@ -232,17 +253,19 @@ def watched(say: Callable[[str], None], every: float = EVERY) -> Iterator[None]:
 
     def watch() -> None:
         before = told = False
+        calm = 0.0
         while not end.wait(every):
-            tight = is_tight()
+            pressed = pressure()
+            tight = is_tight() or pressed > PRESSED
             if (tight or turns.waiting) and turns.look(tight, time.monotonic()) and not told:
                 told = True
                 say("little memory is left: the largest compiler goes on, and the others wait")
-            now = is_short()
+            now = is_short() or (pressed > TOO_PRESSED and time.monotonic() > calm)
             # Twice in a row: a linker can take much for a moment
             if now and before and (one := stop_largest(os.getpid())):
                 size = one.size // (1024 * 1024)
                 say(f"the memory was about to end: stopped {one.name}, the largest ({size} MB)")
-                now = False
+                now, calm = False, time.monotonic() + CALM
             before = now
 
     thread = Thread(target=watch, daemon=True)

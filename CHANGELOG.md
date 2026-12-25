@@ -68,6 +68,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - The folder of a header that is not where compilers look, as `/usr/include/eigen3` of `Eigen/Core`.
 - After that, only a source that had no memory is compiled again, when no other one is, and not the
   whole project.
+- The pressure on the memory, as the kernel says it: systemd-oomd, of Ubuntu and Fedora, kills all
+  that a terminal or an agent started when it is over 50% for 20 seconds.
 - When little memory is left the largest compiler goes on and the others wait where they are, so
   that none of their work is lost.
 - Not all of the memory: just before it ends, the largest compiler is stopped, its project is built

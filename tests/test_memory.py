@@ -177,3 +177,44 @@ def test_nothing_waits_for_one_that_does_not_work(compilers):
         turns.look(True, now)
     assert not turns.waiting and sent[-1] == (5, signal.SIGCONT)
     assert not turns.look(True, 100 + memory.STUCK) and not turns.waiting
+
+
+def test_the_pressure_is_the_most_of_the_machine_and_of_the_groups(machine):
+    assert memory.pressure() == 0  # a kernel that does not say it
+    (machine.proc / "pressure").mkdir()
+    said = "some avg10=70.00 avg60=1.00 avg300=1.00 total=9\nfull avg10={} avg60=1.00 total=9\n"
+    (machine.proc / "pressure/memory").write_text(said.format("3.50"))
+    assert memory.pressure() == 3.5
+    machine("", "max", 4000 * MB, 100 * MB)
+    (memory.GROUPS / "memory.pressure").write_text(said.format("61.97"))
+    assert memory.pressure() == 61.97
+
+
+def test_one_is_stopped_for_the_pressure_and_the_next_only_after_a_while(monkeypatch):
+    """systemd-oomd killed a whole trial at 61.97%, with 34 minutes of builds."""
+    stopped = []
+    monkeypatch.setattr(memory, "is_short", lambda: False)
+    monkeypatch.setattr(memory, "is_tight", lambda: False)
+    monkeypatch.setattr(memory, "descendants", lambda root: {})
+    monkeypatch.setattr(memory, "pressure", lambda: 45.0)
+    one = Process("cc1plus", 900 * MB)
+    monkeypatch.setattr(memory, "stop_largest", lambda root: stopped.append(root) or one)
+    with memory.watched(lambda said: None, every=0.01):
+        time.sleep(0.5)
+    assert len(stopped) == 1
+    monkeypatch.setattr(memory, "CALM", 0)
+    with memory.watched(lambda said: None, every=0.01):
+        time.sleep(0.5)
+    assert len(stopped) > 2
+
+
+def test_with_some_pressure_they_only_wait(monkeypatch):
+    looks = []
+    monkeypatch.setattr(memory, "is_short", lambda: False)
+    monkeypatch.setattr(memory, "is_tight", lambda: False)
+    monkeypatch.setattr(memory, "pressure", lambda: 25.0)
+    monkeypatch.setattr(memory, "stop_largest", lambda root: pytest.fail("it was stopped"))
+    monkeypatch.setattr(memory.Turns, "look", lambda self, tight, now: looks.append(tight))
+    with memory.watched(print, every=0.01):
+        time.sleep(0.2)
+    assert looks and all(looks)
