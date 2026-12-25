@@ -100,7 +100,7 @@ BOOST_PYTHON = (
 
 # What an old setup.py imports, and its project does not declare. A fixed list: a name read in an
 # error must not choose what is taken from PyPI. setuptools 81 took pkg_resources out
-_UNDECLARED = re.compile(r"No module named '(numpy|Cython|pkg_resources)(?:\.[.\w]+)?'")
+_UNDECLARED = re.compile(r"No module named '(numpy|Cython|pkg_resources|torch)(?:\.[.\w]+)?'")
 _SAID_NEEDED = re.compile(r"\b(?:need|requires?|install) (Cython)\b", re.I)  # urh, in its own words
 # sip looks for PyQt where the wheel will be installed, and not where it was put for the build
 _NO_BINDINGS = re.compile(r"'(Qt\w+)/\1mod\.sip' could not be found")
@@ -135,7 +135,7 @@ _CLANG = "clang++"
 _IN_CPP = re.compile(r"\bcc1plus\b|\b[gc]\+\+[ :]")
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
-_TO_BUILD = {"numpy": "setuptools", "Cython": "setuptools", "pkg_resources": "setuptools<81"}
+_TO_BUILD = {"pkg_resources": "setuptools<81"}
 
 # pip puts what a build asks for in a folder of its own, that only PATH names, and CMake looks for a
 # package there if it is told to
@@ -153,6 +153,10 @@ endforeach()
 # Its libraries change with each release: what is compiled with one does not load with another, so
 # the build has to have the one that will be installed
 _SAME_RELEASE = {"torch"}
+# What a build says that uses PyTorch and does not declare it, as aihwkit's
+_NO_TORCH = re.compile(
+    r"\btorch/(?:extension|torch)\.h\b|package configuration file provided by \"Torch\""
+)
 _LIMITED = ("PIP_BUILD_CONSTRAINT", "PIP_CONSTRAINT")  # the second for a pip before 25.3
 
 # Debian's libfftw3-dev has both, and so have the others: a project that wants FFTW can want this
@@ -327,6 +331,34 @@ def _settle(
                 execute([*_wheel(command, str(Path(folder, "others"))), *others], own)
         own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
         return str(pins) if chosen else "", own.read()
+
+
+def _pinned(pins: str, name: str) -> str:
+    """This project and its version, among those that pip chose."""
+    try:
+        chosen = Path(pins).read_text().split() if pins else []
+    except OSError:
+        return ""  # it was in a folder of its own, that is gone
+    return next((one for one in chosen if one.partition("==")[0].lower() == name), "")
+
+
+def _folder_of(python: str, module: str) -> str:
+    """Where this Python has a module, without importing it."""
+    code = (
+        "import importlib.util, sys; found = importlib.util.find_spec(sys.argv[1]);"
+        "print(*(found.submodule_search_locations or [])[:1] if found else [])"
+    )
+    try:
+        done = subprocess.run(  # noqa: S603
+            [python, "-I", "-c", code, module],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=MAX_LOAD,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip()
 
 
 def _free() -> int:
@@ -620,6 +652,7 @@ def run(
         begins = 0
         links = ""
         settling: Future[tuple[str, bytes]] | None = None
+        with_torch: set[int] = set()  # the forecasts of those that did not declare it
         hopeless: dict[str, str] = {}  # what a long build said, that nothing was found to do about
         lost: list[str] = []  # not built at the same time as the others: each has its turn alone
 
@@ -846,6 +879,40 @@ def run(
             programs = {name: p for one in left for name, p in one.programs.items()}
             return get(p for name, p in programs.items() if not shutil.which(name))
 
+        def torch_from(pins: str) -> str:
+            """The folder of PyTorch, installed if it is not here. It is in the user's environment,
+            where the command puts it too: the project needs it to run, and in this release."""
+            python = _python_of(command)
+            if not (here := _folder_of(python, "torch")) and install:
+                pip, chosen = command[: command.index("install")], _pinned(pins, "torch")
+                _say(progress, f"installing {chosen or 'torch'}, that a build here needs first")
+                some = [chosen, "-c", pins] if chosen else ["torch"]
+                if execute([*pip, "install", *some], log) == 0:
+                    here = _folder_of(python, "torch")
+            return here
+
+        def shown(pins: str, one: _Forecast) -> bool:
+            """Whether CMake now finds the PyTorch that this project did not declare."""
+            if os.environ.get(_TOOLCHAIN_FILE) or not (here := torch_from(pins)):
+                return False
+            toolchain = Path(tempfile.mkdtemp(prefix="pkgpls-cmake-"), "in-wheels.cmake")
+            toolchain.write_text(f"{IN_WHEELS}list(APPEND CMAKE_PREFIX_PATH [=[{here}]=])\n")
+            flags.setdefault(id(one), {})[_TOOLCHAIN_FILE] = [str(toolchain)]
+            return True
+
+        def lacks_torch(text: str, left: Iterable[_Forecast]) -> bool:
+            """Whether a project that is built alone was given the PyTorch that it did not find."""
+            mine = list(left)
+            if not install or len(mine) != 1 or not _NO_TORCH.search(text):
+                return False
+            if id(mine[0]) in with_torch:
+                return False
+            with_torch.add(id(mine[0]))
+            if settling:
+                return shown(settling.result()[0], mine[0])
+            with tempfile.TemporaryDirectory(prefix="pkgpls-pins-") as folder:
+                return shown(_settle(command, folder, execute)[0], mine[0])
+
         def built_with(
             name: str, whose: str, command: Sequence[str], left: Iterable[_Forecast]
         ) -> bool:
@@ -858,8 +925,10 @@ def run(
             if whose and named(whose) != at[0][0]:
                 project = whose  # one that this project depends on
             _say(progress, f"{project} does not declare that its build needs {name}")
+            if name == "torch" and not torch_from(settling.result()[0] if settling else ""):
+                return False
             with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
-                tools = [_TO_BUILD[name], "wheel", "numpy", "Cython"]
+                tools = [_TO_BUILD.get(name, "setuptools"), "wheel", "numpy", "Cython"]
                 if execute([*pip, "install", "--quiet", "--target", folder, *tools], log):
                     return False
                 wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
@@ -886,7 +955,7 @@ def run(
                     # Each on its own from here: together, all of them are built again for one
                     lacks(text)
                     break
-                if helps(text, left):
+                if helps(text, left) or lacks_torch(text, left):
                     continue
                 if not helped and (
                     undeclared := _UNDECLARED.search(end_of(text))
@@ -952,6 +1021,9 @@ def run(
                         if built:
                             so_far()
                     pins = settling.result()[0]
+                    for p in held:
+                        if id(forecasts[p]) in with_torch:
+                            shown(pins, forecasts[p])
                     for one in Path(pins).read_text().split() if pins else []:
                         for p in held:
                             if one.partition("==")[0].lower() in same[p]:
@@ -980,6 +1052,12 @@ def run(
                             continue
                         had = len(report.installed)
                         helped = helps(text, [forecasts[p]])
+                        if not helped and _NO_TORCH.search(text) and not same[p]:
+                            # Not declared: it waits as well, and is given what will be installed
+                            with_torch.add(id(forecasts[p]))
+                            same[p] = _SAME_RELEASE
+                            held.add(p)
+                            helped = True
                         if not helped and not _NO_MEMORY.search(text):  # no program is missing
                             helped = runs([forecasts[p]])
                         if len(report.installed) > had:

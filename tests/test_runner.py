@@ -1623,6 +1623,72 @@ def test_a_build_with_torch_has_the_release_that_will_be_installed(monkeypatch):
     assert not any("CMAKE_TOOLCHAIN" in line or "PIP_" in line for line in report.advice)
 
 
+@pytest.mark.parametrize("alone", [False, True])
+def test_a_build_that_did_not_declare_torch_gets_the_release_that_will_be_installed(
+    monkeypatch, alone
+):
+    """aihwkit: it has PyTorch among what it needs to run, and not among what its build needs."""
+    monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    here, seen, calls = [], [], []
+
+    def settle(command, folder, execute):
+        pins = Path(folder, "pins.txt")
+        pins.write_text("numpy==2.5\ntorch==2.10.0\n")
+        return str(pins), b""
+
+    machine = Wide({})
+    plain = machine.execute
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "torch==2.10.0" in argv:
+            here.append("/v/torch")
+            return 0
+        mine = argv[-1] == "one" and ("wheel" in argv or alone)
+        if mine:
+            given = [word.partition("=")[2] for word in argv if word.startswith("CMAKE_TOOL")]
+            seen.append(Path(given[0]).read_text() if given else "")
+            if "/v/torch" not in seen[-1]:
+                log.write(
+                    b"  Could not find T_DIR using the following files:\n torch/extension.h\n"
+                )
+                log.flush()
+                return 1
+        return plain(argv, log)
+
+    monkeypatch.setattr(runner, "_settle", settle)
+    monkeypatch.setattr(runner, "_folder_of", lambda python, name: "".join(here[:1]))
+    monkeypatch.setattr(machine, "execute", execute)
+    report = machine.run(["pip", "install", "--no-binary", "one", "one"] if alone else THREE)
+    assert report.code == 0 and seen[0] == ""
+    assert "list(APPEND CMAKE_PREFIX_PATH [=[/v/torch]=])" in seen[1]
+    assert len([argv for argv in calls if "torch==2.10.0" in argv]) == 1
+
+
+def test_a_build_says_no_more_than_once_that_it_lacks_torch(monkeypatch):
+    monkeypatch.setattr(runner, "_folder_of", lambda python, name: "")
+    monkeypatch.setattr(runner, "_settle", lambda command, folder, execute: ("", b""))
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        log.write(b"fatal error: torch/extension.h: No such file or directory\n")
+        log.flush()
+        return 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "one", "one"]).code == 1
+    assert len([argv for argv in calls if argv[-1] == "torch"]) == 1 and len(calls) < 8
+
+
+def test_the_folder_of_a_module_is_found_without_importing_it():
+    assert Path(runner._folder_of(sys.executable, "pytest")).name == "pytest"
+    assert runner._folder_of(sys.executable, "no_such_module") == ""
+    assert runner._folder_of("/no/python", "pytest") == ""
+
+
 @pytest.mark.skipif(not shutil.which("cmake"), reason="it asks CMake itself")
 def test_cmake_finds_what_pip_brought_for_the_build(tmp_path):
     env = tmp_path / "pip-build-env-x" / "overlay"
