@@ -222,6 +222,10 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"({_LIBRARY}) => not found", "{}"),  # ldd
         (rf"fatal error: ({_HEADER}): No such file", "{}"),  # GCC
         (rf"error: {_QUOTE}({_HEADER}){_QUOTE} file not found", "{}"),  # Clang, Swift, Zig
+        (  # Eigen/Core, QtWidgets/QWidget: those of C++ can have no extension
+            rf"fatal error: {_QUOTE}?([A-Z]\w*(?:/\w+)+)(?:: No such file|{_QUOTE} file not found)",
+            "{}",
+        ),
         (rf"Missing \(or bad\) header file: ({_HEADER})", "{}"),  # Cabal
         (rf"No file ({_HEADER}) in /", "{}"),  # LuaRocks
         (  # ls or cat, as an agent looks for a header before it compiles

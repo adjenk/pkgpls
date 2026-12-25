@@ -8,7 +8,7 @@ from mapbuilder import write_map
 
 from pkgpls import cli, survey
 from pkgpls.distro import Distro, find_distro
-from pkgpls.survey import names_in, provider
+from pkgpls.survey import errors_in, names_in, provider
 
 OLD = Distro("debian:12", {"libGL.so.1": "libgl1"}, {"GLIBC": "2.36", "GLIBCXX": "3.4.30"})
 NEW = Distro("debian:13", {"libGL.so.1": "libgl1"}, {"GLIBC": "2.41", "GLIBCXX": "3.4.33"})
@@ -981,3 +981,16 @@ def test_an_install_that_a_log_shows_is_not_an_advice():
 )
 def test_a_module_of_qt_is_in_its_own_package_and_not_in_pyside(name, release, package):
     assert provider(name, find_distro(release)) == package
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "a.hpp:114:10: fatal error: 'Eigen/Core' file not found",
+        "a.hpp:114:10: fatal error: Eigen/Core: No such file or directory",
+    ],
+)
+def test_a_header_of_cpp_can_have_no_extension(said):
+    assert errors_in(said, probes=False) == ["Eigen/Core"]
+    assert provider("Eigen/Core", find_distro("opensuse:16.0")) == "eigen3-devel"
+    assert not errors_in(said.replace("Eigen/Core", "src/main"), probes=False)
