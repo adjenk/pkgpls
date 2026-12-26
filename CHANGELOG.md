@@ -88,6 +88,11 @@ What a build gets for itself alone, and is told about in the report, now also co
 - Modules that were left out in silence: when what was built for this platform has nothing compiled
   in it, as torchopt with its optional extension, it is built again and what stopped it is solved.
 - The C++ that the headers of PyTorch ask for, where the project says an older one to CMake.
+- A source that newer releases of its own tools broke is built with what PyPI had some days after it
+  was released, by pip's `--uploaded-prior-to` (pip 26): mlinsights with the scikit-learn of its time.
+- A library that a `setup.py` links with and whose header has the same name, as scylla-driver's
+  libev, is there before the build: without it the module is left out and nothing says so.
+- The `cmake` that a `setup.py` runs with a list, and `[Errno 2] No such file or directory: 'cmake'`.
 - The kind of C++ string that the PyTorch here was built with, where a project asks for the other
   and its module does not load: `undefined symbol: _ZN3c10...Ss`.
 - `find_package(QT NAMES Qt6 Qt5)`: the names that CMake lists, and not the project's own for them.

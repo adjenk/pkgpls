@@ -17,6 +17,7 @@ import urllib.request
 import zipfile
 import zlib
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path, PurePosixPath
 
 PYPI = "https://pypi.org/pypi/"
@@ -90,6 +91,18 @@ def source_of(project: str, version: str = "") -> bytes:
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return b""
+
+
+def released(project: str, version: str = "") -> str:
+    """The day that PyPI got this source, as 2025-12-04, or nothing if it does not say."""
+    wanted = f"{project}/{version}" if version else project
+    try:
+        for file in json.loads(_get(f"{PYPI}{wanted}/json"))["urls"]:
+            if file["packagetype"] == "sdist":
+                return str(date.fromisoformat(file["upload_time"][:10]))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return ""
 
 
 def unpacked(archive: bytes, folder: Path) -> Path | None:

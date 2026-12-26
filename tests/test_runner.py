@@ -2327,3 +2327,62 @@ def test_a_library_and_its_header_of_the_same_name_are_needed_from_the_start():
     """scylla-driver goes on without libev and says nothing. Many packages have an ev.h."""
     assert runner._forecast({}, ["ev.h", "-lev", "compiled"], DEBIAN).now == {"libev-dev"}
     assert not runner._forecast({}, ["-lev", "compiled"], DEBIAN).now
+
+
+OF_ANOTHER_TIME = "Error compiling Cython file:\nCall with wrong number of arguments\n"
+
+
+@pytest.mark.parametrize(
+    ("day", "takes", "said", "works"),
+    [
+        ("2025-12-04", True, OF_ANOTHER_TIME, True),  # mlinsights, with scikit-learn 1.10
+        ("2025-12-04", True, "x.cpp:3:5: error: no member named 'y' in 'z'\n", True),
+        ("2025-12-04", True, "x.c:3:5: fatal error: zz9.h: No such file or directory\n", False),
+        ("2025-12-04", False, OF_ANOTHER_TIME, False),  # a pip from before 26
+        ("", True, OF_ANOTHER_TIME, False),  # an index that does not say it
+    ],
+)
+def test_a_source_that_newer_releases_broke_is_built_with_those_of_its_time(
+    monkeypatch, day, takes, said, works
+):
+    monkeypatch.setattr(runner, "released", lambda project, version: day)
+    monkeypatch.setattr(runner, "_takes_a_day", lambda python: takes)
+    monkeypatch.setattr(runner, "_version_of", lambda python: "313")
+    given = "PIP_UPLOADED_PRIOR_TO=2025-12-07"
+    ran = []
+
+    def execute(argv, log):
+        if "--no-binary" in argv:
+            ran.append(given in argv)
+            if given not in argv:
+                log.write(said.encode())
+                log.flush()
+                return 1
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old==1.0"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {"pypi:old": ["compiled"]},
+    )
+    assert (True in ran) is works
+    assert (report.code == 0) is works
+    assert any(given in line for line in report.advice) is works
+
+
+@pytest.mark.parametrize(
+    ("released", "day"),
+    [
+        ("", ""),
+        ("2025-12-04", "2025-12-07"),
+        ("2019-01-01", "2025-04-05"),  # and there was no Python 3.13, so no wheel for it
+        ("2999-01-01", ""),  # nothing is newer than it
+    ],
+)
+def test_the_day_of_a_source_is_not_before_its_python(monkeypatch, released, day):
+    monkeypatch.setattr(runner, "_version_of", lambda python: "313")
+    assert runner._day_for(released, "python3") == day

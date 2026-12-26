@@ -158,3 +158,16 @@ def test_what_a_build_declares_is_names_and_versions_only():
     ]
     assert sources.declared_by(_tar({"setup.py": ""})) == sources.declared_by(b"no archive") == []
     assert sources.declared_by(_tar({"pyproject.toml": "[tool]\n"})) == []
+
+
+def test_the_day_that_a_source_was_released(monkeypatch):
+    files = [{"packagetype": "bdist_wheel"}]
+    files.append({"packagetype": "sdist", "upload_time": "2025-12-04T09:49:58"})
+    replies = {
+        f"{sources.PYPI}old/1.0/json": json.dumps({"urls": files}).encode(),
+        f"{sources.PYPI}old/json": json.dumps({"urls": files[:1]}).encode(),
+    }
+    monkeypatch.setattr(sources, "_get", replies.__getitem__)
+    assert sources.released("old", "1.0") == "2025-12-04"
+    assert sources.released("old") == ""
+    assert sources.released("nobody-has-it") == ""

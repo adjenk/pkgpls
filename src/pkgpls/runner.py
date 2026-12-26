@@ -22,6 +22,7 @@ import zipfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from queue import Queue
 from threading import Condition
@@ -42,6 +43,7 @@ from .sources import (
     declared_by,
     names_of_source,
     release_without,
+    released,
     releases_of,
     source_of,
     unpacked,
@@ -119,6 +121,17 @@ _LIMITS = (
     (re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: static assertion failed"), "pybind11<3"),
     (re.compile(r"undeclared name not builtin: long\b"), "Cython<3.1"),
 )
+# And without a rule for each: pip can take what a build needs as PyPI had it some days after the
+# source was released. Not from before there were wheels for this Python, some months after it
+_AS_OF = "PIP_UPLOADED_PRIOR_TO"  # of pip 26
+_OF_ANOTHER_TIME = re.compile(
+    r"Error compiling Cython file|^\s*(?:AttributeError|ImportError|TypeError): "
+    r"|: (?:fatal )?error: (?!.*No such file)",
+    re.M,
+)
+_PYTHONS = {"310": "2021-10-04", "311": "2022-10-24", "312": "2023-10-02", "313": "2024-10-07"}
+_PYTHONS |= {"314": "2025-10-07", "315": "2026-10-01"}
+_SOME_DAYS, _SOME_MONTHS = timedelta(3), timedelta(180)
 # PyPI's gdal is only the bindings, and each release of it wants a library that is not older
 _OLD_GDAL = re.compile(r"bindings of GDAL [\d.]+ require at least libgdal [\d.]+, but ([\d.]+) was")
 # A Makefile that does not say what comes before what, and an environment that asks for more than
@@ -905,6 +918,24 @@ def run(
                 _say(progress, f"compiling with {said}")
             return new
 
+        def of_its_time(text: str, left: Iterable[_Forecast]) -> bool:
+            """Whether a source that newer releases broke is built with those of its own time."""
+            mine = [p for p, one in forecasts.items() if any(one is each for each in left)]
+            if not install or len(mine) != 1 or _AS_OF in os.environ or not asked.get(mine[0]):
+                return False
+            given = flags.setdefault(id(forecasts[mine[0]]), {})
+            if _AS_OF in given or not _OF_ANOTHER_TIME.search(text):
+                return False
+            position = dict(_projects_at(command)).get(mine[0], -1)
+            pinned = re.search(r"==([\w.!+-]+)$", command[position]) if position >= 0 else None
+            pip_of = _python_of(command)
+            day = _day_for(released(mine[0].partition(":")[2], pinned[1] if pinned else ""), pip_of)
+            if not day or not _takes_a_day(pip_of):
+                return False
+            given[_AS_OF] = [day]
+            _say(progress, f"building with what PyPI had on {day}, soon after its release")
+            return True
+
         def in_words(text: str) -> bool:
             """Whether a package was got for a name in what the project itself says that it lacks.
             Only to try: it is not an answer, and what it did not help with says so again."""
@@ -1133,7 +1164,7 @@ def run(
                         left,
                     ):
                         continue
-                if not runs(left):
+                if not runs(left) and not of_its_time(text, left):
                     break
             return code
 
@@ -1238,6 +1269,11 @@ def run(
                         again, said[p] = end_of(text) == said[p], end_of(text)
                         lacking = one_of_each(errors_in(text, probes=True), distro)
                         useful = helped or got & {provider(name, distro) for name in lacking}
+                        # What it forgot to declare comes first
+                        old = not useful and not _UNDECLARED.search(said[p])
+                        if old and of_its_time(text, [forecasts[p]]):
+                            helped = useful = True
+                            again = False
                         if seconds > LONG and not useful:
                             hopeless[p] = text
                         # Without memory it always says the same, and what helps is counted
@@ -1656,6 +1692,26 @@ def _flags_of(python: str) -> str:
     except (OSError, subprocess.TimeoutExpired):
         return "-O2"
     return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else "-O2"
+
+
+def _day_for(released_on: str, python: str) -> str:
+    """The day whose releases a source from this other day is built with, if it is long gone."""
+    if not released_on:
+        return ""
+    day = date.fromisoformat(released_on) + _SOME_DAYS
+    if since := _PYTHONS.get(_version_of(python)):
+        day = max(day, date.fromisoformat(since) + _SOME_MONTHS)
+    return str(day) if day + _SOME_DAYS < date.today() else ""
+
+
+def _takes_a_day(python: str) -> bool:
+    try:
+        done = subprocess.run(  # noqa: S603 the Python of the user's own command
+            [python, "-I", "-m", "pip", "install", "--help"], capture_output=True, timeout=60
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return b"--uploaded-prior-to" in done.stdout
 
 
 def _told(given: Mapping[str, list[str]]) -> str:
