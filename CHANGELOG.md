@@ -100,6 +100,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - What GCC 15 says of templates that nobody uses (`-Wtemplate-body`) does not end a build any more,
   the option that a project gives "to try regardless" is given, a build that ends for lack of memory
   gets no package that it only looked for, and a C++ header without a `return` stays an error.
+- A build that still lacks memory with all that can be asked of the compiler ends there, and is not
+  tried again with packages or releases that cannot give it any.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit
   (nanobind 3 for gemmi), a forgotten `<algorithm>` is given, and `klu.h` and the others of
   SuiteSparse are known by their own names.

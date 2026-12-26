@@ -2829,3 +2829,16 @@ def test_cpp_without_a_return_stays_an_error():
     error = "graph.h:20:77: error: no return statement in function [-Werror=return-type]\n"
     _, calls = _built_once(error, "never")
     assert not any("-Wno-error=return-type" in word for call in calls for word in call)
+
+
+def test_nothing_is_installed_or_dated_for_a_build_that_only_lacks_memory(monkeypatch):
+    """pyg4ometry took two more builds of ten minutes, that could not help."""
+    monkeypatch.setattr(runner, "released", lambda *_: pytest.fail("no other day has more memory"))
+    text = (
+        "-- Could NOT find ZLIB (missing: ZLIB_LIBRARY)\n"
+        "it.h:219:22: error: 'class X<G>' has no member named 'base' [-Wtemplate-body]\n"
+        "c++: fatal error: Killed signal terminated program cc1plus\n"
+    )
+    report, calls = _built_once(text, "never")
+    assert report.code and "zlib1g-dev" not in report.installed
+    assert not any("PIP_UPLOADED_PRIOR_TO" in word for call in calls for word in call)

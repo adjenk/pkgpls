@@ -1067,7 +1067,7 @@ def run(
             if not install or len(mine) != 1 or _AS_OF in os.environ or mine[0] not in asked:
                 return False
             given = flags.setdefault(id(forecasts[mine[0]]), {})
-            if _AS_OF in given or not _OF_ANOTHER_TIME.search(text):
+            if _AS_OF in given or not _OF_ANOTHER_TIME.search(text) or _NO_MEMORY.search(text):
                 return False
             position = dict(_projects_at(command)).get(mine[0], -1)
             pinned = re.search(r"==([\w.!+-]+)$", command[position]) if position >= 0 else None
@@ -1187,10 +1187,11 @@ def run(
             end = end_of(text).lower()
             hints = {word: p for one in left for word, p in one.later.items()}
             flags_help = flagged(text, left)  # besides the packages: each build takes minutes
-            if flags_help and _NO_MEMORY.search(text):
+            if _NO_MEMORY.search(text) and (flags_help or not _NO_FILE.search(text)):
                 # It was compiling: what it looked for and did not find, it can do without. With
-                # the system's Kokkos in the place of its own, pennylane-lightning does not build
-                return True
+                # the system's Kokkos in the place of its own, pennylane-lightning does not build.
+                # And when nothing is left to ask of the compiler, no package gives it memory
+                return flags_help
             helped = (
                 lacks(text)
                 or get(p for word, p in hints.items() if word in end)
@@ -1319,7 +1320,7 @@ def run(
                         left,
                     ):
                         continue
-                if not runs(left) and not of_its_time(text, left):
+                if _NO_MEMORY.search(text) or not (runs(left) or of_its_time(text, left)):
                     break
             return code
 
