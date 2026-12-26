@@ -3865,3 +3865,34 @@ def test_pip_takes_the_small_pytorch_where_there_is_no_card(monkeypatch, words, 
     pips = [call for call in machine.calls if "pip" in call]
     assert pips and all((f"PIP_EXTRA_INDEX_URL={index}" in call) is given for call in pips)
     assert not any("PIP_EXTRA_INDEX_URL" in w for call in machine.installs for w in call)
+
+
+def test_a_build_of_another_day_does_not_ask_pytorch_for_its_index(monkeypatch):
+    """That index says of no file when it came, and pip then stops with an error (coal)."""
+    monkeypatch.setattr(runner.processor, "small_index", lambda command: "https://cpu.example")
+    monkeypatch.setattr(runner, "released", lambda project, version: "2025-12-04")
+    monkeypatch.setattr(runner, "_takes_a_day", lambda python: True)
+    monkeypatch.setattr(runner, "_version_of", lambda python: "313")
+    dated, plain = [], []
+
+    def execute(argv, log):
+        if "--no-binary" in argv:
+            of_a_day = "PIP_UPLOADED_PRIOR_TO=2025-12-07" in argv
+            more = "PIP_EXTRA_INDEX_URL=https://cpu.example" in argv
+            (dated if of_a_day else plain).append(more)
+            if not of_a_day:
+                log.write(OF_ANOTHER_TIME.encode())
+                log.flush()
+                return 1
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old==1.0"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {"pypi:old": [runner.WITH_TORCH]},
+    )
+    assert report.code == 0 and dated and not any(dated) and plain and all(plain)

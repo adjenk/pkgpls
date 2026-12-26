@@ -875,7 +875,9 @@ def run(
     with os.fdopen(descriptor, "wb") as log, watch:
 
         def execute(argv: Sequence[str], log: IO[bytes]) -> int:
-            pips = index and any("pip" in word for word in argv)
+            # That index does not say when each file came, and pip refuses it if it is asked to look
+            dated = any(word.startswith(f"{_AS_OF}=") for word in argv)
+            pips = index and not dated and any("pip" in word for word in argv)
             return plainly(["env", f"{_INDEX_MORE}={index}", *argv] if pips else argv, log)
 
         def for_processors() -> None:
