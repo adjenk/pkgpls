@@ -192,9 +192,9 @@ def test_what_was_built_must_also_load():
     report = machine.run(["/usr/bin/python3", "-m", *PIP])
     assert "libzbar0t64" in report.installed and not report.not_loading
 
-    machine.loads = {"psycopg2": "ModuleNotFoundError: No module named 'numpy'"}
+    machine.loads = {"psycopg2": "ModuleNotFoundError: No module named 'sesame'"}
     report = machine.run(["/usr/bin/python3", "-m", *PIP])
-    assert "numpy" in report.not_loading["pypi:psycopg2"]
+    assert "sesame" in report.not_loading["pypi:psycopg2"]
 
 
 def test_a_missing_python_project_is_not_blamed_on_the_system():
@@ -3462,3 +3462,206 @@ def test_a_second_mpi_is_not_installed_for_a_library_that_is_here(tmp_path, monk
         installed[here] = [name for name in report.installed if "mpi" in name]
         assert any(str(tmp_path) in line for line in report.advice) is here
     assert installed[True] == [] and installed[False]
+
+
+OF_ANOTHER_PYTHON = (
+    "/tmp/pip-build-env-sw/overlay/lib/python3.13/site-packages/pybind11/include/pybind11/cast.h"
+    ":446:36: error: invalid use of incomplete type \u2018PyFrameObject\u2019 {aka"
+    " \u2018struct _frame\u2019}"
+)
+
+
+def _apart(monkeypatch, said, declared):
+    """A project that fails with this until it is built apart; and what it was given there."""
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: declared)
+    monkeypatch.setattr(runner, "released", lambda *project: "")
+    monkeypatch.setattr(runner, "_development_of", lambda *given: "")
+    calls, brought = [], []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        words = shlex.split(argv[-1]) if "sh" in argv else argv
+        if "--target" in words:
+            folder = Path(words[words.index("--target") + 1])
+            brought.append((words, (folder / "sitecustomize.py").read_text()))
+            return 0
+        if "apt-get" in argv or any("--no-build-isolation" in call for call in calls):
+            return 0
+        log.write(said.encode() + b"\n")
+        log.flush()
+        return 1
+
+    report = runner.run(
+        ["/v/bin/pip", "install", "--no-binary", "a", "a==1.2"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    return report, brought
+
+
+@pytest.mark.parametrize(
+    ("said", "declared", "there", "left_out"),
+    [
+        # eqcorrscan, that asks PyPI for parts of setuptools and of Python
+        (
+            "ERROR: No matching distribution found for pkg-resources",
+            ["obspy", "pkg-resources", "os", "glob", "distutils"],
+            {"setuptools<81", "obspy"},
+            {"pkg-resources", "os", "glob", "distutils"},
+        ),
+        # mmcv, whose setup.py reads its version as Python did it before 3.13
+        ("  KeyError: '__version__'", ["ninja"], {"setuptools", "ninja"}, set()),
+        # pp-sketchlib
+        (OF_ANOTHER_PYTHON, ["pybind11~=2.6.1", "ninja"], {"pybind11<3"}, {"pybind11~=2.6.1"}),
+    ],
+)
+def test_a_build_that_its_own_declaration_stops_is_made_apart(
+    monkeypatch, said, declared, there, left_out
+):
+    report, brought = _apart(monkeypatch, said, declared)
+    assert report.code == 0 and len(brought) == 1
+    words, site = brought[0]
+    assert there <= set(words) and not left_out & set(words) and site == runner.OLD_EXEC
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "ERROR: No matching distribution found for sesame",
+        "KeyError: 'sesame'",
+    ],
+)
+def test_what_an_error_only_resembles_is_not_built_apart(monkeypatch, said):
+    report, brought = _apart(monkeypatch, said, ["ninja"])
+    assert report.code == 1 and not brought
+
+
+@pytest.mark.parametrize(
+    ("two", "declared", "apart"),
+    [
+        (True, ["eigenpy[build] >= 3.13, < 4"], True),
+        (False, ["eigenpy[build] >= 3.13, < 4"], False),
+        (True, ["cmeel"], False),  # nor is it in the other folder
+    ],
+)
+def test_what_pip_left_in_two_folders_is_given_in_one(monkeypatch, two, declared, apart):
+    """coal asks for eigenpy, that is in lib64 on openSUSE, and looks for all of it in lib."""
+    monkeypatch.setattr(runner, "_in_two_folders", lambda python: two)
+    said = 'Could not find a package configuration file provided by "eigenpy"'
+    report, brought = _apart(monkeypatch, said, declared)
+    assert (report.code == 0) is apart and bool(brought) is apart
+
+
+def test_a_version_read_with_exec_in_a_function_is_there_again():
+    """In every Python: before 3.13 it changes nothing."""
+    code = runner.OLD_EXEC + (
+        "def version():\n    exec(\"__version__ = '2.2.0'\")\n    return locals()['__version__']\n"
+        "assert version() == '2.2.0'\n"
+        "exec('top = 1')\nassert top == 1\n"
+        "class Inside:\n    exec('own = 2')\nassert Inside.own == 2\n"
+        "space = {}\nexec('a = 3', space)\nassert space['a'] == 3\n"
+    )
+    done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, check=False)
+    assert done.returncode == 0, done.stderr.decode()
+
+
+@pytest.mark.parametrize(
+    ("said", "optional", "brought"),
+    [
+        (
+            "import sedona: ImportError: Apache Sedona requires PySpark. Please install PySpark"
+            " before using Sedona spark.",
+            "pyspark<4.2.0,>=3.4.0",
+            "pyspark<4.2.0,>=3.4.0",
+        ),
+        (
+            "import deodr: ModuleNotFoundError: No module named 'typing_extensions'",
+            "",
+            "typing_extensions",
+        ),
+        ("import odd: ModuleNotFoundError: No module named 'sesame'", "", ""),
+        ("import odd: ImportError: odd requires sesame. Please install sesame", "", ""),
+    ],
+)
+def test_a_name_in_an_error_is_only_brought_if_the_project_or_the_list_has_it(
+    monkeypatch, said, optional, brought
+):
+    monkeypatch.setattr(runner, "_optional_of", lambda python, project, module: optional)
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "" if any("--quiet" in call for call in calls) else said,
+        read=lambda command: {},
+    )
+    assert [call[-1] for call in calls if "--quiet" in call] == ([brought] if brought else [])
+    assert (report.loads == ["pypi:old"]) is bool(brought)
+
+
+def test_what_is_optional_is_read_from_the_project_itself(tmp_path):
+    info = tmp_path / "old-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: old\nVersion: 1.0\nRequires-Dist: attrs\n"
+        'Requires-Dist: pyspark<4.2.0,>=3.4.0; extra == "spark"\n'
+        'Requires-Dist: far @ https://example.org/far.zip ; extra == "far"\n'
+    )
+    python = tmp_path / "python"  # that has this project, and is called with -I -c CODE PROJECT
+    python.write_text(
+        f'#!/bin/sh\nPYTHONPATH={shlex.quote(str(tmp_path))} exec {sys.executable} -c "$3" "$4"\n'
+    )
+    python.chmod(0o755)
+    found = [runner._optional_of(str(python), "old", name) for name in ("PySpark", "attrs", "far")]
+    assert found == ["pyspark<4.2.0,>=3.4.0", "", ""]
+
+
+def test_what_talks_to_java_gets_a_jdk_when_its_failure_names_nothing(tmp_path, monkeypatch):
+    """python-javabridge only says that it expected str, not NoneType."""
+    javac = tmp_path / "jvm/java-25/bin/javac"
+    javac.parent.mkdir(parents=True)
+    javac.write_text("")
+    machine, which = Machine({}), shutil.which
+    installed, calls = [], []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if "zypper" in argv:
+            installed.extend(argv)
+        elif "java-25-openjdk-devel" not in installed:
+            log.write(b"TypeError: expected str, bytes or os.PathLike object, not NoneType\n")
+            log.flush()
+            return 1
+        return 0
+
+    def here(name, **more):
+        if name == "javac":
+            return str(javac) if "java-25-openjdk-devel" in installed else None
+        return which(name, **more)
+
+    monkeypatch.setattr(runner.shutil, "which", here)
+    monkeypatch.setattr(runner, "released", lambda *project: "")
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    report = runner.run(
+        ["pip", "install", "--no-binary", "python-javabridge", "python-javabridge"],
+        find_distro("opensuse:16.0"),
+        install=True,
+        execute=execute,
+        check=machine.check,
+        load=lambda python, project: "",
+        read=lambda command: {"pypi:python-javabridge": ["jni.h", runner.COMPILED]},
+    )
+    assert report.code == 0 and "java-25-openjdk-devel" in report.installed
+    assert any(f"JAVA_HOME={javac.parent.parent}" in call for call in calls)

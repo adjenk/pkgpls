@@ -415,6 +415,16 @@ of is built without that error (galsim); and numpy, pandas, polars or scipy is b
 says that it does not load without it (pyreadr). When a build puts a library of its own in
 `/usr/local` and the loader was not told, `ldconfig` is run (spt3g).
 
+More builds that no package helps are made in another way, each told on screen. A project that asks
+PyPI for a part of Python or of setuptools gets setuptools itself (eqcorrscan); one that reads its
+version with `exec()` in a function gets the `exec()` from before Python 3.13 for its build (mmcv);
+one that asks for a pybind11 older than this Python gets a later one (pp-sketchlib); and where pip
+leaves what a build needs in two folders, `lib` and `lib64`, it is brought to one (coal). CMake's
+request for a package is also read when its name is on the next line (Boost.Program_options). `jni.h`
+and `javac` have their JDK on openSUSE Leap, Fedora, RHEL, Amazon Linux and Arch, and a build that
+talks to Java gets `JAVA_HOME`. A project that does not load without something that it calls optional
+gets that, in the version that it asks for (Apache Sedona, PySpark).
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

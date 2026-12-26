@@ -41,6 +41,7 @@ from .sources import (
     NO_CONFIGURE,
     ONE_BY_ONE,
     QMAKE,
+    REQUIREMENT,
     RUNS,
     declared_by,
     names_of_source,
@@ -113,6 +114,36 @@ BOOST_PYTHON = (
 # error must not choose what is taken from PyPI. setuptools 81 took pkg_resources out
 _UNDECLARED = re.compile(r"No module named '(numpy|Cython|pkg_resources|torch)(?:\.[.\w]+)?'")
 _SAID_NEEDED = re.compile(r"\b(?:need|requires?|install) (Cython)\b", re.I)  # urh, in its own words
+# Or it declares what PyPI does not have, and pip stops there: eqcorrscan asks for pkg-resources,
+# os, sys and glob, that come with setuptools and with Python
+_NOT_ON_PYPI = re.compile(r"No matching distribution found for ([\w.-]+)")
+# Since Python 3.13 what exec() makes in a function is not in its locals(), where the setup.py of
+# mmcv, and of others that took it from there, looks for its version
+_LOST_IN_EXEC = re.compile(r"KeyError: '_*version_*'", re.I)
+OLD_EXEC = """\
+import sys
+if sys.version_info >= (3, 13):
+    import builtins
+    _exec = builtins.exec
+    def exec(code, *spaces, **more):
+        if spaces or more:
+            return _exec(code, *spaces, **more)
+        frame = sys._getframe(1)
+        names = frame.f_locals
+        in_function = frame.f_code.co_flags & 1
+        made = dict(names) if in_function else names
+        _exec(code, frame.f_globals, made)
+        if in_function:
+            names.update(made)
+    builtins.exec = exec
+"""
+# It asks for a pybind11 from before this Python, whose own headers do not compile (pp-sketchlib)
+_OLD_PYBIND11 = re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: .*Py(?:Frame|Code|Thread)[OS]")
+_WHY_APART = {
+    "exec": "was written for a Python before 3.13, whose exec() it gets for this build",
+    "pybind11": "asks for a pybind11 from before this Python, and gets a later one",
+    "lib64": "looks in one folder for what pip leaves in two, lib and lib64",
+}
 # sip looks for PyQt where the wheel will be installed, and not where it was put for the build
 _NO_BINDINGS = re.compile(r"'(Qt\w+)/\1mod\.sip' could not be found")
 # The rpm and selinux of PyPI are only a way to those of the system
@@ -293,13 +324,17 @@ _LOOK_FOR = "LD_RUN_PATH"  # what the linker writes in a library that is given n
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
-_TO_BUILD = {"pkg_resources": "setuptools<81"}
+_TO_BUILD = {"pkg_resources": "setuptools<81", "pybind11": "pybind11<3"}
 # And to run, when a project does not declare it. A fixed list again, and the first of those that
 # it takes: "pyreadr requires either pandas or polars to be installed"
-_TO_RUN = _TO_BUILD | {name: name for name in ("numpy", "pandas", "polars", "scipy")}
+_TO_RUN = {name: name for name in ("numpy", "pandas", "polars", "scipy", "typing_extensions")}
+_TO_RUN["pkg_resources"] = _TO_BUILD["pkg_resources"]
 _SAYS_IT_RUNS_WITH = re.compile(
     r"\brequires (?:either )?(numpy|pandas|polars|scipy)\b[^:\n]* install"
 )
+# Any other only if the project itself names it, as something optional: "Apache Sedona requires
+# PySpark. Please install PySpark", which is in its extra of that name
+_ASKS_FOR = re.compile(r"\brequires? ([\w-]{2,40})\b.{0,80}?\binstall \1\b", re.I)
 
 # pip puts what a build asks for in a folder of its own, that only PATH names, and CMake looks for a
 # package there if it is told to
@@ -325,6 +360,7 @@ _LIMITED = ("PIP_BUILD_CONSTRAINT", "PIP_CONSTRAINT")  # the second for a pip be
 
 # Debian's libfftw3-dev has both, and so have the others: a project that wants FFTW can want this
 _COMPANIONS = {"fftw3-devel": "fftw3-threads-devel"}
+JNI = "jni.h"  # what talks to Java includes it, and looks for a JDK in JAVA_HOME
 # Where distributions keep an MPI, so that several can be there: the loader looks in none of them
 _ASIDE = ("/usr/lib64/mpi/gcc/*/lib64", "/usr/lib64/openmpi/lib", "/usr/lib64/mpich/lib")
 _NO_LIBRARY = re.compile(r"(lib[\w+.-]+\.so[.\d]*): cannot open shared object file")
@@ -779,6 +815,8 @@ def _forecast(
     forecast.in_wheel = {word[len(IN_WHEEL) :] for word in asked if word.startswith(IN_WHEEL)}
     programs = {word[4:]: provider(word, distro) for word in asked if word.startswith("bin:")}
     forecast.programs = {name: package for name, package in programs.items() if package}
+    if JNI in asked and (jdk := provider("bin:javac", distro)):
+        forecast.programs["javac"] = jdk  # some only say that None is not a path (javabridge)
     if qt := next((word[len(QMAKE) :] for word in asked if word.startswith(QMAKE)), ""):
         forecast.qt = qt
         parts = [f"pc:Qt{qt}{part}" for part in ("Core", "Gui", "Widgets", "PrintSupport")]
@@ -1305,6 +1343,9 @@ def run(
                 for folder in [d for d in mpi[0].parent.glob("lib*") if [*d.glob("libmpi.so*")]]:
                     path = f"-Wl,-rpath,{folder}"
                     given["LDFLAGS"] = [*given.get("LDFLAGS", []), path]
+            javac = shutil.which("javac") if JNI in names and "JAVA_HOME" not in os.environ else ""
+            if install and javac:
+                given["JAVA_HOME"] = [str(Path(javac).resolve().parent.parent)]
             if many and keep and (at := _links_of(many[0])):
                 given[_AT] = [at]
             more = [
@@ -1398,13 +1439,37 @@ def run(
             with tempfile.TemporaryDirectory(prefix="pkgpls-pins-") as folder:
                 return shown(torch_from(_settle(command, folder, execute)[0]), mine[0])
 
+        def forgets(text: str, project: str) -> str:
+            """What this build lacks that no package of the system is: it is built apart then."""
+            end = end_of(text)
+            if found := _UNDECLARED.search(end) or _SAID_NEEDED.search(end):
+                return "Cython" if found[1] == "cython" else found[1]
+            if (absent := _NOT_ON_PYPI.search(text)) and _of_python(absent[1]):
+                return "pkg_resources"
+            if _LOST_IN_EXEC.search(end):
+                return "exec"
+            if _OLD_PYBIND11.search(text):
+                return "pybind11"
+            wanted = {n[6:].lower() for n in errors_in(text, probes=True) if n[:6] == "cmake:"}
+            if wanted and _in_two_folders(_python_of(command)):
+                own, _, version = project.partition("==")
+                if wanted & {_name_in(one) for one in declared_by(source_of(own, version))}:
+                    return "lib64"
+            return ""
+
         def apart(name: str, project: str, folder: str, left: Iterable[_Forecast]) -> _Apart:
             """How a project is built with what it forgot to declare: that is brought to a folder
             of its own first, with what it did declare, for pip brings nothing to such a build."""
             pip, mine = command[: command.index("install")], list(left)
             tools = [_TO_BUILD.get(name, "setuptools"), "wheel", "numpy", "Cython"]
+            tools += ["setuptools"] if name == "pybind11" else []
             own, _, version = project.partition("==")
-            declared = declared_by(source_of(own, version))
+            declared = [
+                one
+                for one in declared_by(source_of(own, version))
+                if not _of_python(_name_in(one)) and not (name == "pybind11" == _name_in(one))
+            ]
+            Path(folder, "sitecustomize.py").write_text(OLD_EXEC)
             # Nor does it take limits for one: they are for what is brought here
             limits = flags.get(id(mine[0]), {}).get(_LIMITED[0], []) if len(mine) == 1 else []
             tools += [word for file in limits for word in ("-c", file)]
@@ -1433,7 +1498,8 @@ def run(
             project = command[at[0][1]]
             if whose and named(whose) != at[0][0]:
                 project = whose  # one that this project depends on
-            _say(progress, f"{project} does not declare that its build needs {name}")
+            why = _WHY_APART.get(name) or f"does not declare that its build needs {name}"
+            _say(progress, f"{project} {why}")
             if name == "torch" and not torch_from(settling.result()[0] if settling else ""):
                 return False
             with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
@@ -1469,14 +1535,13 @@ def run(
                     break
                 if helps(text, left) or lacks_torch(text, left):
                     continue
-                if not helped and (
-                    undeclared := _UNDECLARED.search(end_of(text))
-                    or _SAID_NEEDED.search(end_of(text))
-                ):
+                at = _projects_at(command)
+                named_so = command[at[0][1]] if len(at) == 1 and at[0][1] >= 0 else ""
+                if not helped and (undeclared := forgets(text, named_so)):
                     helped = True
                     whose = _UNREADY.search(text)
                     if built_with(
-                        "Cython" if undeclared[1] == "cython" else undeclared[1],
+                        undeclared,
                         whose[1] if whose else "",
                         command,
                         left,
@@ -1588,8 +1653,10 @@ def run(
                         again, said[p] = end_of(text) == said[p], end_of(text)
                         lacking = one_of_each(errors_in(text, probes=True), distro)
                         useful = helped or got & {provider(name, distro) for name in lacking}
-                        # What it forgot to declare comes first
-                        old = not useful and not _UNDECLARED.search(said[p])
+                        # What it forgot to declare comes first, and no package brings it
+                        project = lines[p][-1] if p not in in_parts else p.partition(":")[2]
+                        forgot = "" if helped else forgets(text, project)
+                        old = not useful and (not forgot or p in in_parts)
                         if old and of_its_time(text, [forecasts[p]]):
                             helped = useful = True
                             again = False
@@ -1597,17 +1664,16 @@ def run(
                             hopeless[p] = text
                         # Without memory it always says the same, and what helps is counted
                         again = again and not (helped and _NO_MEMORY.search(text))
-                        # No package brings what it forgot to declare
-                        forgot = None if helped else _UNDECLARED.search(said[p])
                         if forgot and p not in in_parts and "--no-cache-dir" not in command:
                             in_parts.add(p)
-                            _say(progress, f"{lines[p][-1]} does not declare {forgot[1]}")
-                            if forgot[1] == "torch" and id(forecasts[p]) not in with_torch:
+                            why = _WHY_APART.get(forgot) or f"does not declare {forgot}"
+                            _say(progress, f"{lines[p][-1]} {why}")
+                            if forgot == "torch" and id(forecasts[p]) not in with_torch:
                                 with_torch.add(id(forecasts[p]))
                                 same[p] = _SAME_RELEASE
                                 held.add(p)
                             tools = tempfile.mkdtemp(prefix="tools-", dir=folder)
-                            parts = apart(forgot[1], lines[p][-1], tools, [forecasts[p]])
+                            parts = apart(forgot, lines[p][-1], tools, [forecasts[p]])
                             both = (  # what was brought stays there for another try
                                 f"[ -d {shlex.quote(tools)}/setuptools ] ||"
                                 f" {shlex.join(parts.bring)} || exit 1;"
@@ -1733,7 +1799,7 @@ def run(
                         code = attempt(build, left)
                         end = end_of(_read(report.log, begins))
                         # What it forgot to declare is given to the user's own command
-                        if code and not (_UNDECLARED.search(end) or _SAID_NEEDED.search(end)):
+                        if code and not forgets(end, project.partition(":")[2]):
                             return code
             return attempt(one, left)
 
@@ -1906,14 +1972,27 @@ def run(
                     error = trouble(project)
                 if error and project in singles and without_it(project, singles[project], error):
                     error = trouble(project)
-                module = report.wants.get(project, "").rpartition(" ")[2]
-                if says := _SAYS_IT_RUNS_WITH.search(error):
-                    module = says[1]
-                if install and module in _TO_RUN:  # as fastwsgi
-                    _say(progress, f"{project} does not declare that it needs {module} to run")
+                asked_for: set[str] = set()
+                for _ in range(MAX_ROUNDS if install else 0):  # as fastwsgi
+                    module = report.wants.get(project, "").rpartition(" ")[2]
+                    if says := (
+                        _SAYS_IT_RUNS_WITH.search(error)
+                        or _ASKS_FOR.search(error)
+                        or _PYTHON_ONLY.search(error)
+                    ):
+                        module = says[1].partition(".")[0]
+                    if not module or module in asked_for:
+                        break
+                    asked_for.add(module)
+                    optional = _optional_of(python, project.partition(":")[2], module)
+                    if not (wanted := _TO_RUN.get(module) or optional):
+                        break
+                    how = "says that it is optional" if optional else "does not declare it"
+                    _say(progress, f"{project} needs {module} to run, and {how}")
                     pip = command[: command.index("install")]
-                    if execute([*pip, "install", "--quiet", _TO_RUN[module]], log) == 0:
-                        error = trouble(project)
+                    if execute([*pip, "install", "--quiet", wanted], log):
+                        break
+                    error = trouble(project)
                 if error:
                     aside_of(error, project)
                     report.not_loading[project] = error
@@ -2014,6 +2093,51 @@ sys.exit(3 if here and one.files and not any(map(compiled, one.files)) else 0)
 
 def _has_lines(file: Path | None) -> bool:
     return bool(file and file.is_file() and file.stat().st_size)
+
+
+def _name_in(requirement: str) -> str:
+    """pybind11 for pybind11~=2.6.1, as PyPI compares names."""
+    found = re.match(r"\s*([\w.-]+)", requirement)
+    return re.sub(r"[-_.]+", "-", found[1]).lower() if found else ""
+
+
+def _of_python(name: str) -> bool:
+    """Whether this is a part of Python, or of setuptools, and no project of PyPI."""
+    plain = name.replace("-", "_").lower()
+    return plain in {"pkg_resources", "distutils", *getattr(sys, "stdlib_module_names", ())}
+
+
+_TWO = """
+import sys, sysconfig
+sys.exit(3 if sysconfig.get_path("purelib", vars={"base": "/x", "platbase": "/x"}) !=
+         sysconfig.get_path("platlib", vars={"base": "/x", "platbase": "/x"}) else 0)
+"""
+
+
+def _in_two_folders(python: str) -> bool:
+    """Whether pip puts what is compiled apart from what is not, as in openSUSE and Fedora."""
+    return bool(python) and _says_so(python, _TWO, "")
+
+
+_OPTIONAL = """
+import importlib.metadata, sys
+for line in importlib.metadata.requires(sys.argv[1]) or []:
+    if "extra ==" in line:
+        print(line.partition(";")[0].strip())
+"""
+
+
+def _optional_of(python: str, project: str, module: str) -> str:
+    """How the project itself writes this module among what is optional, or nothing."""
+    try:
+        done = subprocess.run(  # noqa: S603 as in _load
+            [python, "-I", "-c", _OPTIONAL, project], capture_output=True, text=True, check=False
+        )
+    except OSError:
+        return ""
+    lines = done.stdout.splitlines()
+    fits = (one for one in lines if _name_in(one) == _name_in(module))
+    return next((one for one in fits if REQUIREMENT.fullmatch(one)), "")
 
 
 def _is_pure(python: str, project: str) -> bool:

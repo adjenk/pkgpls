@@ -273,7 +273,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             "cmake:{}",
         ),  # CMake find modules
         (  # find_package(QT NAMES Qt6 Qt5): the first is only what the project calls it
-            r'package configuration file provided by (?:"[\w.+-]{1,60}"(?: \([^)\n]{0,80}\))?'
+            # CMake breaks its lines, and a long name is on the next: boost_program_options
+            r'package configuration file provided by\s+(?:"[\w.+-]{1,60}"(?: \([^)\n]{0,80}\))?'
             r"\s+with\s+any\s+of\s+the\s+following\s+names:\s+(\w{1,60}?)(?:Config|-config)\.cmake"
             rf"|{_QUOTE}?\"?({_MODULE}))",
             "cmake:{}",
@@ -1098,7 +1099,6 @@ _DEVELOPMENT = {
         f"bin:{program}": {"debian": package, "ubuntu": package}
         for program, package in (
             ("java", "default-jre-headless"),
-            ("javac", "default-jdk-headless"),
             ("gofmt", "golang-go"),  # not GCC's Go
             ("x86_64-w64-mingw32-gcc", "gcc-mingw-w64-x86-64"),  # its files end in -posix, -win32
             ("x86_64-w64-mingw32-g++", "g++-mingw-w64-x86-64"),
@@ -1116,6 +1116,17 @@ _DEVELOPMENT = {
         "alpine": "gfortran",
         "arch": "gcc-fortran",
         "void": "gcc-fortran",
+    },
+    # Chosen among alternatives when it is installed, in most: no list of files has it
+    "bin:javac": {
+        "debian": "default-jdk-headless",
+        "ubuntu": "default-jdk-headless",
+        "opensuse": "java-25-openjdk-devel",
+        "opensuse:15.6": "java-21-openjdk-devel",
+        "fedora": "java-25-openjdk-devel",
+        "rhel": "java-21-openjdk-devel",
+        "amazonlinux": "java-25-amazon-corretto-devel",
+        "arch": "jdk-openjdk",
     },
     # nodejs-common has only the wrapper that looks for them
     "bin:npm": {"opensuse": "npm-default", "tumbleweed": "npm-default"},
@@ -1294,6 +1305,7 @@ _IN_SUBDIRECTORY = {
 # Sundials' own sunlinsol_klu.h includes klu.h, and each distribution keeps them in a folder
 _OF_SUITESPARSE = ("amd", "btf", "camd", "ccolamd", "cholmod", "colamd", "klu", "ldl", "umfpack")
 _IN_SUBDIRECTORY |= {f"{name}.h": f"suitesparse/{name}.h" for name in _OF_SUITESPARSE}
+_IN_SUBDIRECTORY["jni.h"] = "bin:javac"  # in a folder of the JDK, that no list of headers has
 
 
 # Qt's modules have the same names in each version, and the index has them as pkg-config calls them.

@@ -1097,3 +1097,33 @@ def test_a_library_that_cmake_has_a_module_of_its_own_for(module, release, packa
 def test_a_library_that_meson_has_a_name_of_its_own_for(name, release, package):
     said = f'../meson.build:3:1: ERROR: Dependency "{name}" not found, tried pkgconfig\n'
     assert survey.provider(survey.errors_in(said, probes=True)[0], find_distro(release)) == package
+
+
+def test_a_long_name_that_cmake_puts_on_the_next_line_is_read():
+    """mesher's build, whose Boost.Program_options nobody was told of."""
+    text = """
+      CMake Error at /usr/lib64/cmake/Boost-1.86.0/BoostConfig.cmake:141 (find_package):
+        Could not find a package configuration file provided by
+        "boost_program_options" (requested version 1.86.0) with any of the
+        following names:
+
+          boost_program_optionsConfig.cmake
+          boost_program_options-config.cmake
+"""
+    assert survey.errors_in(text, probes=True) == ["cmake:boost_program_options"]
+
+
+@pytest.mark.parametrize(
+    ("release", "package"),
+    [
+        ("opensuse:15.6", "java-21-openjdk-devel"),
+        ("opensuse:16.0", "java-25-openjdk-devel"),
+        ("fedora:45", "java-25-openjdk-devel"),
+        ("rhel:8", "java-21-openjdk-devel"),
+        ("debian:13", "default-jdk-headless"),
+    ],
+)
+def test_the_header_and_the_compiler_of_java_are_in_the_jdk(release, package):
+    distro = find_distro(release)
+    names = ("jni.h", "bin:javac", "cmake:JNI", "jni.pc")
+    assert {survey.provider(name, distro) for name in names} == {package}
