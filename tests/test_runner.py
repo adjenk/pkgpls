@@ -2429,9 +2429,11 @@ def test_a_file_that_pypi_has_not_is_looked_for_in_the_repository(monkeypatch, s
     assert any(f"'old @ {tag}'" in line for line in report.advice) is bool(file)
 
 
-def test_a_project_given_by_its_address_is_still_known_by_its_name():
-    command = ["pip", "install", "--no-binary", "old", "old @ git+https://github.com/who/old@1.0"]
-    assert runner.projects_of(command) == ["pypi:old"]
+@pytest.mark.parametrize("at", [" @ ", "@", "[all] @ "])
+def test_a_project_given_by_its_address_is_still_known_by_its_name(at):
+    command = ["pip", "install", "--no-binary", "old"]
+    assert runner.projects_of([*command, f"old{at}git+https://github.com/w/o@1"]) == ["pypi:old"]
+    assert runner.projects_of([*command, "./here", "https://example.org/old.tar.gz"]) == []
 
 
 @pytest.mark.parametrize(

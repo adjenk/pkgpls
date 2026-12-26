@@ -341,8 +341,8 @@ def _projects_at(command: Sequence[str]) -> list[tuple[str, int]]:
                 projects += [(project, -1) for project in projects_in(path)]
         elif word in _PIP_VALUES:
             next(rest, None)
-        elif word[:1].isalnum() and "/" not in word.partition(" @ ")[0]:
-            projects.append((named(re.split(r"[\[<>=!~; ]", word)[0]), position))
+        elif word[:1].isalnum() and "/" not in word.partition("@")[0]:
+            projects.append((named(re.split(r"[\[<>=!~;@ ]", word)[0]), position))
     return projects
 
 

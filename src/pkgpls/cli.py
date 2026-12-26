@@ -675,7 +675,8 @@ def _parser() -> argparse.ArgumentParser:
 
     runner = commands.add_parser(
         "run",
-        help="run a command, and with --install get the packages it lacks until it works",
+        help="run a command, and with --install get the packages it lacks until it works: a pip"
+        " install of all your projects at once, for example",
         epilog=RUN_HELP,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
