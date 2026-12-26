@@ -2737,3 +2737,55 @@ def test_a_project_is_compiled_with_what_keeps_it(monkeypatch, compiled, release
     assert any("pkgpls-kept-" in word for word in given) is asks
     assert any(word.endswith("/pkgpls/at/old") for word in given) is asks
     assert not any("PKGPLS_AT" in line for line in report.advice)
+
+
+NOT_ACCEPTED = """\
+  Could not find a configuration file for package "nanobind" that is
+  compatible with requested version "{}".
+
+  The following configuration files were considered but not accepted:
+
+    {}/site-packages/nanobind/cmake/nanobind-config.cmake, version: {}
+"""
+IN_ENV = "/tmp/pip-build-env-x1/overlay/lib/python3.13"
+
+
+@pytest.mark.parametrize(
+    ("asked", "at", "here", "limit"),
+    [
+        ("2.4.0", IN_ENV, "3.1.0", "nanobind<3"),  # gemmi
+        ("3.0", IN_ENV, "2.9.0", ""),  # older: a limit would not bring a newer one
+        ("2.4.0", "/usr/lib/python3", "3.1.0", ""),  # not brought by pip
+    ],
+)
+def test_a_newer_major_than_cmake_accepts_is_not_brought(asked, at, here, limit):
+    limits = []
+
+    def execute(argv, log):
+        given = [word.partition("=")[2] for word in argv if word.startswith("PIP_BUILD_CONSTR")]
+        limits.extend(Path(file).read_text().split() for file in given)
+        if "old" in argv and not given:
+            log.write(NOT_ACCEPTED.format(asked, at, here).encode())
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert ([limit] in limits) is bool(limit)
+    assert bool(report.code) is not bool(limit)
+
+
+@pytest.mark.parametrize(("name", "given"), [("generate_n", True), ("quite_other", False)])
+def test_a_name_of_the_algorithm_header_that_was_forgotten(monkeypatch, name, given):
+    monkeypatch.delenv("CXXFLAGS", raising=False)
+    error = f"a.hh:167:14: error: \u2018{name}\u2019 is not a member of \u2018std\u2019 [-Wt]\n"
+    report, _ = _built_once(error, "CXXFLAGS=-O2 -include algorithm")
+    assert (report.code == 0) is given

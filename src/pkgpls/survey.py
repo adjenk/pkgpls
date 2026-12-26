@@ -1231,6 +1231,9 @@ _KERNEL_ONLY = re.compile(
 _IN_SUBDIRECTORY = {
     name: f"PCSC/{name}" for name in ("winscard.h", "wintypes.h", "pcsclite.h", "reader.h")
 }
+# Sundials' own sunlinsol_klu.h includes klu.h, and each distribution keeps them in a folder
+_OF_SUITESPARSE = ("amd", "btf", "camd", "ccolamd", "cholmod", "colamd", "klu", "ldl", "umfpack")
+_IN_SUBDIRECTORY |= {f"{name}.h": f"suitesparse/{name}.h" for name in _OF_SUITESPARSE}
 
 
 # Qt's modules have the same names in each version, and the index has them as pkg-config calls them.

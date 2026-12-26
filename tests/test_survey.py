@@ -1054,3 +1054,10 @@ def test_a_program_that_a_project_names_between_quotes(said, names):
     from pkgpls import hook
 
     assert not names or hook.might_be_missing(said)
+
+
+@pytest.mark.parametrize("release", ["opensuse:16.0", "debian:13", "fedora:44", "arch"])
+@pytest.mark.parametrize("header", ["klu.h", "amd.h", "cholmod.h"])
+def test_the_headers_of_suitesparse_by_their_own_name(release, header):
+    distro = find_distro(release)
+    assert "suitesparse" in (survey.provider(header, distro) or "")

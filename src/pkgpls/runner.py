@@ -122,6 +122,20 @@ _LIMITS = (
     (re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: static assertion failed"), "pybind11<3"),
     (re.compile(r"undeclared name not builtin: long\b"), "Cython<3.1"),
 )
+# CMake says it itself of what pip brought: nanobind 3 for a gemmi that asks for 2.4 or later of 2
+_OTHER_MAJOR = re.compile(
+    r"compatible with requested version \"(\d+)[\d.]*\"\.\s.{0,200}?"
+    r"/pip-build-env-[^/\s]+/\S*?/site-packages/([\w.-]+)/\S*[Cc]onfig\.cmake,\s+version:\s+(\d+)",
+    re.S,
+)
+# GCC names the header that was forgotten only for some names. These are only in <algorithm>
+_ALGORITHM = re.compile(
+    r"error: ['\N{LEFT SINGLE QUOTATION MARK}](?:all_of|any_of|copy_if|copy_n|count_if|fill_n"
+    r"|find_if|find_if_not|for_each|generate|generate_n|is_sorted|lower_bound|max_element"
+    r"|min_element|minmax_element|none_of|nth_element|partial_sort|remove_if|reverse|shuffle|sort"
+    r"|stable_sort|transform|unique|upper_bound)['\N{RIGHT SINGLE QUOTATION MARK}]"
+    r" is not a member of ['\N{LEFT SINGLE QUOTATION MARK}]std['\N{RIGHT SINGLE QUOTATION MARK}]"
+)
 # And without a rule for each: pip can take what a build needs as PyPI had it some days after the
 # source was released. Not from before there were wheels for this Python, some months after it
 _AS_OF = "PIP_UPLOADED_PRIOR_TO"  # of pip 26
@@ -926,7 +940,10 @@ def run(
                     last += [flag for flag in ours if flag not in last]
                     patient.add(id(mine[0]))
                     new = True
-            for header in dict.fromkeys(_FORGOTTEN.findall(text)):
+            forgotten = _FORGOTTEN.findall(text) + (
+                ["algorithm"] if _ALGORITHM.search(text) else []
+            )
+            for header in dict.fromkeys(forgotten):
                 # Those of C++ have no ending, and a C compiler would not find them
                 name = "CFLAGS" if header.endswith(".h") else "CXXFLAGS"
                 flag = f"-include {header}"
@@ -963,6 +980,11 @@ def run(
             if (old_gdal := _OLD_GDAL.search(text)) and limited(given, f"gdal<={old_gdal[1]}"):
                 report.advice.append(GDAL.format(old_gdal[1]))
                 new = True
+            for major, project, here in _OTHER_MAJOR.findall(text):
+                limit = f"{project}<{int(major) + 1}"
+                if int(here) > int(major) and limited(given, limit):
+                    _say(progress, f"building with {limit}, that its CMakeLists.txt asks for")
+                    return True
             for says, limit in _LIMITS:
                 if not says.search(text):
                     continue

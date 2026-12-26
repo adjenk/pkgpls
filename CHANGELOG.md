@@ -97,6 +97,9 @@ What a build gets for itself alone, and is told about in the report, now also co
 - `pkgpls run --install` installs ccache with the compiler, if the distribution has it, so that a
   build that has to begin again does not compile the same files twice. It keeps them in
   `~/.cache/pkgpls`, 2 GB at most, and the links that give pip's folders a name that stays.
+- A newer major release in pip's build environment than the one that CMake accepts gets a limit
+  (nanobind 3 for gemmi), a forgotten `<algorithm>` is given, and `klu.h` and the others of
+  SuiteSparse are known by their own names.
 - When a project hides why its own library does not load, the loader's reason is added.
 - The folder of a library's data in /usr/share, that a build says does not exist, is installed: the
   data of GDAL for pygplates.
