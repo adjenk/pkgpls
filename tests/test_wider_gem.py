@@ -90,3 +90,10 @@ def test_gssapi_stays_when_the_error_is_about_it() -> None:
         "CMake Error at CMakeLists.txt:9 (message):\n  GSSAPI is required\n"
     )
     assert "cmake:GSSAPI" in names_in(log)
+
+
+@pytest.mark.parametrize("release", ["debian:13", "fedora:45", "opensuse:16.0", "alpine:3.25"])
+def test_setuptools_rust_asks_for_a_compiler_in_words(release: str) -> None:
+    log = "running build_rust\nerror: can't find Rust compiler\n\nIf you are using an outdated pip"
+    assert names_in(log) == ["bin:cargo"]
+    assert "cargo" in str(packages(log, release)) or "rust" in str(packages(log, release))

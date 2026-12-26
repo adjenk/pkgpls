@@ -73,6 +73,10 @@ _MANY = 8
 _ONE_BY_ONE = (".c", ".cc", ".cpp", ".cxx", ".C", ".pyx")
 COMPILED = "compiled"  # its setup.py has modules to compile, and can go on without them
 _EXTENSION = re.compile(r"\bExtension\(")
+# Its setup.py calls another build system for each module, mostly in one folder for all of them: two
+# at the same time write over each other there (spt3g)
+ONE_BY_ONE = "one-by-one"
+_CALLS_BUILD = re.compile(r"\bCMake(?:Build|Extension)\b|['\"](?:cmake|ninja|make)['\"]")
 _REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings these as wheels
 # What CMake is asked for and pip brings for the build: the files are in the wheel, where CMake
 # does not look by itself. Seen with deepmd-gnn: it asks for torch and says find_package(Torch)
@@ -253,8 +257,11 @@ def names_of_source(archive: bytes) -> list[str]:
             brought += " ".join(_REQUIRES.findall(text))
             if path.suffix == ".py":
                 runs.update(_RUNS.findall(text))
-                if path.name == "setup.py" and len(path.parts) == 2 and _EXTENSION.search(text):
-                    names[COMPILED] = None
+                if path.name == "setup.py" and len(path.parts) == 2:
+                    if _EXTENSION.search(text):
+                        names[COMPILED] = None
+                    if "build_ext" in text and _CALLS_BUILD.search(text):
+                        names[ONE_BY_ONE] = None
             if path.name == "pyproject.toml" and _PYQT_BUILD.search(text):
                 names[f"{QMAKE}{6 if re.search('PyQt6', text, re.I) else 5}"] = None
             for words in _LIBRARIES.findall(text):

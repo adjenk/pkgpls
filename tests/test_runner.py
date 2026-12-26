@@ -3298,3 +3298,104 @@ def test_what_was_compiled_alone_is_told(monkeypatch):
         read=lambda command: {"pypi:old": ["many-files"]},
     )
     assert report.code == 0 and any("old has sources that" in line for line in report.advice)
+
+
+def test_two_builds_in_one_folder_are_not_asked_of_a_project(monkeypatch):
+    """pkgpls made setuptools run spt3g's CMake twice at the same time, in the same folder."""
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    machine = Wide({})
+    machine.sources = {"pypi:two": [runner.ONE_BY_ONE]}
+    report = runner.run(
+        THREE,
+        DEBIAN,
+        install=True,
+        execute=machine.execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: machine.sources,
+    )
+    builds = {call[-1]: call for call in machine.calls if "wheel" in call}
+    told = {p: any("DIST_EXTRA_CONFIG" in w for w in call) for p, call in builds.items()}
+    assert report.code == 0 and told == {"one": True, "two": False, "three": True}
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_a_compiler_that_a_project_tried_in_vain_is_tried_without_suse_s_error(monkeypatch, strict):
+    """The code galsim tries it with has no return, and SUSE's Python makes that an error."""
+    monkeypatch.delenv("CFLAGS", raising=False)
+    flags = "-O2 -Werror=return-type" if strict else "-O2"
+    monkeypatch.setattr(runner, "_flags_of", lambda python: flags)
+    error = (
+        "The compiler gcc with flags -O2 -std=c++14 did not successfully compile C++14 code\n"
+        "error: Compiler is not C++-14 compatible\n"
+    )
+    report, calls = _built_once(error, f"CFLAGS={flags} -Wno-error=return-type")
+    assert (report.code == 0) is strict
+    assert any("return-type" in w for call in calls for w in call) is strict
+
+
+@pytest.mark.parametrize(
+    ("said", "brought"),
+    [
+        ("pyreadr requires either pandas or polars to be installed. Please install", "pandas"),
+        ("wants: old needs the Python module numpy", "numpy"),
+        ("old requires either sesame or poppy to be installed", ""),  # not of the fixed list
+        ("wants: old needs the Python module sesame", ""),
+    ],
+)
+def test_what_a_project_says_it_runs_with_is_brought(said, brought):
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "" if any("--quiet" in call for call in calls) else said,
+        read=lambda command: {},
+    )
+    assert [call[-1] for call in calls if "--quiet" in call] == ([brought] if brought else [])
+    assert (report.loads == ["pypi:old"] and not report.wants) is bool(brought)
+
+
+@pytest.mark.parametrize(
+    ("release", "package"),
+    [("opensuse:16.0", "openmpi4-devel"), ("fedora:45", "openmpi-devel"), ("debian:13", "")],
+)
+def test_an_mpi_out_of_path_is_installed_and_given_to_the_build(
+    tmp_path, monkeypatch, release, package
+):
+    programs = tmp_path / "bin"
+    monkeypatch.setattr(runner, "_places", lambda patterns: [programs] if programs.exists() else [])
+    which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda name: None if name == "mpicc" else which(name))
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        if any(tool in argv for tool in ("zypper", "dnf")) and package in argv:
+            programs.mkdir(exist_ok=True)
+        if "old" in argv and not any(w.startswith(f"PATH={programs}") for w in argv):
+            log.write(b'../meson.build:19:10: ERROR: Dependency "mpi" not found (tried pkg-config)')
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["pip", "install", "--no-binary", "old", "old"],
+        find_distro(release),
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert (report.code == 0) is bool(package)
+    if package:
+        assert package in report.installed
+    assert provider("mpi", find_distro("opensuse:16.0")) is None  # told to nobody else

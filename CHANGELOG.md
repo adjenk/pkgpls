@@ -406,6 +406,14 @@ anywhere: `CL/cl.h` (OpenCL), `umfpack.h` and `cholmod.h` (SuiteSparse), `libqhu
 and found that `pg_config` is not in `postgresql-devel` there: psycopg2 now gets
 `postgresql-server-devel`, which has it and requires the headers.
 
+From the seventeenth trial, of projects that pip alone does not build on openSUSE: a project whose
+`setup.py` calls CMake for its modules is no longer asked to build two of them at the same time, for
+they share a folder (spt3g); the Rust compiler that setuptools-rust asks for in words is installed;
+Open MPI is installed on openSUSE and Fedora, and its compilers, that are in no folder of PATH there,
+are given to the build; a project that tries the compiler with code that SUSE's Python makes an error
+of is built without that error (galsim); and numpy, pandas, polars or scipy is brought when a project
+says that it does not load without it (pyreadr).
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

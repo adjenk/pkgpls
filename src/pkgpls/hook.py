@@ -159,6 +159,7 @@ SIGNS = (
     "could be found",
     "build program corresponding to",
     "Unknown compiler(s)",
+    "can't find Rust ",
     "Unknown command",
     "ENOENT",
     "failed to find tool",

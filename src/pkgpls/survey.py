@@ -373,6 +373,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Error: spawn ({_PROGRAM}) ENOENT", "bin:{}"),  # Node.js
         (rf"code ENOENT\n[^\n]{{0,20}}syscall spawn ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # npm
         (rf"linker `({_PROGRAM})` not found", "bin:{}"),  # rustc
+        (r"error: can't find Rust (compiler)", "bin:cargo"),  # setuptools-rust, which needs both
         (rf"failed to find tool \"({_PROGRAM})\"", "bin:{}"),  # Rust's cc crate
         (rf"is `({_PROGRAM})` not installed\?", "bin:{}"),  # Rust's cmake crate
         (rf"Could not find `({_PROGRAM})`\. If", "bin:{}"),  # prost

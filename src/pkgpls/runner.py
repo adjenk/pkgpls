@@ -39,6 +39,7 @@ from .sources import (
     IN_WHEEL,
     MANY_FILES,
     NO_CONFIGURE,
+    ONE_BY_ONE,
     QMAKE,
     RUNS,
     declared_by,
@@ -293,6 +294,12 @@ _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"pkg_resources": "setuptools<81"}
+# And to run, when a project does not declare it. A fixed list again, and the first of those that
+# it takes: "pyreadr requires either pandas or polars to be installed"
+_TO_RUN = _TO_BUILD | {name: name for name in ("numpy", "pandas", "polars", "scipy")}
+_SAYS_IT_RUNS_WITH = re.compile(
+    r"\brequires (?:either )?(numpy|pandas|polars|scipy)\b[^:\n]* install"
+)
 
 # pip puts what a build asks for in a folder of its own, that only PATH names, and CMake looks for a
 # package there if it is told to
@@ -321,6 +328,16 @@ _COMPANIONS = {"fftw3-devel": "fftw3-threads-devel"}
 # Where distributions keep an MPI, so that several can be there: the loader looks in none of them
 _ASIDE = ("/usr/lib64/mpi/gcc/*/lib64", "/usr/lib64/openmpi/lib", "/usr/lib64/mpich/lib")
 _NO_LIBRARY = re.compile(r"(lib[\w+.-]+\.so[.\d]*): cannot open shared object file")
+# And its compilers are in no folder of PATH. So nobody is told of the package as an answer, for a
+# build would still not find it; here it does, for the build gets that folder too
+_MPI_PROGRAMS = ("/usr/lib64/mpi/gcc/*/bin", "/usr/lib64/openmpi/bin", "/usr/lib64/mpich/bin")
+_MPI = {"opensuse": "openmpi4-devel", "tumbleweed": "openmpi4-devel"}
+_MPI |= {"fedora": "openmpi-devel", "rhel": "openmpi-devel"}
+_OF_MPI = re.compile(
+    r"(?:bin:)?mpi(?:cc|cxx|c\+\+|f90|fort|run|exec)?|mpi\.(?:h|pc)|cmake:mpi(?:_\w+)?|ompi(?:-\w+)?\.pc"
+    r"|-lmpi|libmpi\.so[.\d]*",
+    re.I,
+)
 ASIDE = (
     "{0} is here in {1}, where the loader does not look. {2} loads with"
     " `export LD_LIBRARY_PATH={1}` before the program."
@@ -336,6 +353,12 @@ _STRICTER = re.compile(r"error: .*\[-W(?:error=)?(incompatible-pointer-types)\]"
 # only wrong if its value is used (gevent's libev); in C++ the program can go anywhere from there
 # (a .h can be of either: medpy's is C++, and what it returns would be of chance)
 _NO_RETURN = re.compile(r"\.c:\d+:\d+: error: .*\[-Werror=(return-type)\]")
+# But a project can try the compiler with a source of its own that has the same mistake, and take it
+# for one that does not know C++14 (galsim): nothing of the project itself was compiled yet
+_TRIED_IN_VAIN = re.compile(
+    r"did not successfully compile C\+\+\d\d code|[Cc]ompiler is not C\+\+-?\d\d compatible"
+)
+_AN_ERROR_HERE = "-Werror=return-type"
 # GCC 15 reads the templates that nobody uses, and CGAL has some with a mistake. One that is used
 # is still an error
 _TEMPLATES = re.compile(r"error: .*\[-Wtemplate-body\]")
@@ -879,7 +902,9 @@ def run(
                 packages |= _for_bindgen(distro)
             if install:
                 for n in [n for n, package in packages.items() if not package]:
-                    packages[n] = _development_of(n, distro, check)
+                    packages[n] = (_OF_MPI.fullmatch(n) and _MPI.get(distro.name)) or (
+                        _development_of(n, distro, check)
+                    )
                 for folder, name in _NO_DATA.findall(text):
                     if not Path(folder).exists():
                         packages[folder] = _data_of(name, check)
@@ -1057,7 +1082,10 @@ def run(
                     if flag not in last and flag not in given.setdefault(name, []):
                         given[name].append(flag)
                         new = True
-            for warning in dict.fromkeys(_STRICTER.findall(text) + _NO_RETURN.findall(text)):
+            warnings = _STRICTER.findall(text) + _NO_RETURN.findall(text)
+            if _TRIED_IN_VAIN.search(text) and _AN_ERROR_HERE in _flags_of(_python_of(command)):
+                warnings.append("return-type")
+            for warning in dict.fromkeys(warnings):
                 flag = f"-Wno-error={warning}"
                 if flag not in last and flag not in given.setdefault("CFLAGS", []):
                     given["CFLAGS"].append(flag)
@@ -1257,6 +1285,8 @@ def run(
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
             programs = [*plain, qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
+            if install and not shutil.which("mpicc"):
+                programs += [str(place) for place in _places(_MPI_PROGRAMS)][-1:]
             if len(left) == 1 and id(left[0]) in small:
                 programs.append(small_compilers(small[id(left[0])]))
             elif (len(left) == 1 and id(left[0]) in patient) or (many and keeping()):
@@ -1514,7 +1544,8 @@ def run(
                         own = searching([forecasts[p]]) or ["env"]
                         if p in in_parts:
                             own = [w for w in own if w.partition("=")[0] not in _LIMITED]
-                        pool.start(p, [*own, *quick, *lines[p]])
+                        alone = ONE_BY_ONE in asked.get(p, ())
+                        pool.start(p, [*own, *([] if alone else quick), *lines[p]])
                     # What runs takes its time
                     due = [one for one in (settling, bringing) if held and one and not one.done()]
                     ended = pool.ended(PATIENCE if built else None, due)
@@ -1851,10 +1882,12 @@ def run(
                 if error and project in singles and without_it(project, singles[project], error):
                     error = trouble(project)
                 module = report.wants.get(project, "").rpartition(" ")[2]
-                if install and module in _TO_BUILD:  # and to run, as fastwsgi
+                if says := _SAYS_IT_RUNS_WITH.search(error):
+                    module = says[1]
+                if install and module in _TO_RUN:  # as fastwsgi
                     _say(progress, f"{project} does not declare that it needs {module} to run")
                     pip = command[: command.index("install")]
-                    if execute([*pip, "install", "--quiet", _TO_BUILD[module]], log) == 0:
+                    if execute([*pip, "install", "--quiet", _TO_RUN[module]], log) == 0:
                         error = trouble(project)
                 if error:
                     aside_of(error, project)
@@ -2107,6 +2140,11 @@ def _searching(libraries: str, programs: str, headers: str = "") -> list[str]:
 
 
 _HEADERS = Path("/usr/include")
+
+
+def _places(patterns: Iterable[str]) -> list[Path]:
+    """The folders that are here, of these."""
+    return [place for one in patterns for place in sorted(Path("/").glob(one[1:]))]
 
 
 def _folder_with(header: str) -> str:

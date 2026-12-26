@@ -124,6 +124,21 @@ def test_a_program_that_setup_calls_is_known_before_it_fails(files, runs):
     assert [n for n in names if n.startswith(sources.RUNS)] == runs
 
 
+@pytest.mark.parametrize(
+    ("setup", "alone"),
+    [
+        ("class B(build_ext):\n  def f(self): run(['cmake', '..'])", True),  # spt3g
+        ("class B(build_ext):\n  def f(self): self.spawn(['make'])", True),
+        ("from cmake_build import CMakeExtension, build_ext", True),
+        ("ext = Extension('a', ['a.c']); cmdclass = {'build_ext': build_ext}", False),
+        ("# cmake makes the library first\ncmdclass = {'build_ext': build_ext}", False),
+    ],
+)
+def test_modules_that_another_build_system_makes_are_built_one_by_one(setup, alone):
+    names = sources.names_of_source(_tar({"setup.py": setup}))
+    assert (sources.ONE_BY_ONE in names) is alone
+
+
 def test_the_release_from_before_a_name_is_the_newest_that_does_not_use_it(monkeypatch):
     new = _tar({"src/api.h": "SEXP R_ClosureEnv(SEXP env);\n"})
     old = _tar({"src/api.h": "SEXP CLOENV(SEXP env);\n"})
