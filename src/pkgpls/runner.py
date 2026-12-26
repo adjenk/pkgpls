@@ -274,7 +274,7 @@ _OWN_FILE = re.compile(
 )
 IN_ITS_TAG = (
     "the source of {0} {1} on PyPI came without its own {2}, and the project's repository has it at"
-    " that release: ask pip for '{0} @ {3}' in the place of {0}, with the same options"
+    " that release: ask pip for '{0}@{3}' in the place of {0}, with the same options"
 )
 FITS = (
     "{0}=={1} was installed, and not the last one, that uses {2}: the library that is here does not"
@@ -934,7 +934,7 @@ def run(
         def of_its_time(text: str, left: Iterable[_Forecast]) -> bool:
             """Whether a source that newer releases broke is built with those of its own time."""
             mine = [p for p, one in forecasts.items() if any(one is each for each in left)]
-            if not install or len(mine) != 1 or _AS_OF in os.environ or not asked.get(mine[0]):
+            if not install or len(mine) != 1 or _AS_OF in os.environ or mine[0] not in asked:
                 return False
             given = flags.setdefault(id(forecasts[mine[0]]), {})
             if _AS_OF in given or not _OF_ANOTHER_TIME.search(text):

@@ -2367,7 +2367,7 @@ def test_a_source_that_newer_releases_broke_is_built_with_those_of_its_time(
         execute=execute,
         check=lambda names: [Check(name, OFFICIAL) for name in names],
         load=lambda python, project: "",
-        read=lambda command: {"pypi:old": ["compiled"]},
+        read=lambda command: {"pypi:old": []},  # it was read, and asks the system for nothing
     )
     assert (True in ran) is works
     assert (report.code == 0) is works
@@ -2426,7 +2426,7 @@ def test_a_file_that_pypi_has_not_is_looked_for_in_the_repository(monkeypatch, s
         read=lambda command: {},
     )
     assert looked == ([file] if file else [])
-    assert any(f"'old @ {tag}'" in line for line in report.advice) is bool(file)
+    assert any(f"'old@{tag}'" in line for line in report.advice) is bool(file)
 
 
 @pytest.mark.parametrize("at", [" @ ", "@", "[all] @ "])
