@@ -94,6 +94,9 @@ What a build gets for itself alone, and is told about in the report, now also co
   declare is told, as graiax-silkcoder's audioop, that Python 3.13 took away.
 - A function that was Python's own, and that the compiler says is now there without its `_`, is given
   to an older source by that name: psycopg2-yugabytedb on Python 3.13.
+- `pkgpls run --install` installs ccache with the compiler, if the distribution has it, so that a
+  build that has to begin again does not compile the same files twice. It keeps them in
+  `~/.cache/pkgpls`, 2 GB at most, and the links that give pip's folders a name that stays.
 - When a project hides why its own library does not load, the loader's reason is added.
 - The folder of a library's data in /usr/share, that a build says does not exist, is installed: the
   data of GDAL for pygplates.

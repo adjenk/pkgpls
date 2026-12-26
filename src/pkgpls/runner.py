@@ -173,6 +173,40 @@ cat "$said" >&2
 [ $code != 137 ] || echo "error: unable to execute command: Killed" >&2
 exit $code
 """
+# A build that fails after half an hour is not begun again from nothing: ccache has what it did.
+# pip builds in folders with a name of chance, that ccache takes for another compilation, so the
+# compiler gets them by a link whose name stays. Two builds that are alive never share a link: the
+# second goes on without one. What the compiler writes keeps its name, for ninja compares it
+_KEPT = """#!/bin/sh
+export CCACHE_DIR={cache} CCACHE_NOHASHDIR=1 CCACHE_MAXSIZE={size}
+case "${{{at}:+$*}}" in *{tmp}/*) ;; *) exec {ccache} {program} "$@" ;; esac
+before=
+for word; do
+    shift
+    case $before in -o | -M[FTQ]) before= ; set -- "$@" "$word"; continue ;; esac
+    before=$word
+    found=$(printf '%s\\n' "$word" | sed -n 's#.*\\({tmp}/pip-[wi][a-z]*-[^/]*/[^/]*\\).*#src \\1#p
+        t
+        s#.*\\({tmp}/pip-req-build-[^/]*\\).*#src \\1#p
+        t
+        s#.*\\({tmp}/pip-build-env-[^/]*\\).*#env \\1#p
+        t
+        s#.*\\({tmp}/tmp[^/]*\\).*#tmp \\1#p')
+    if [ -n "$found" ]; then
+        link=${at}/${{found%% *}} folder=${{found#* }}
+        now=$(readlink "$link")
+        if [ "$now" != "$folder" ] && [ ! -d "$now" ] && [ -d "$folder" ]; then
+            mkdir -p "${at}" && ln -s "$folder" "$link.$$" && mv -Tf "$link.$$" "$link"
+            now=$(readlink "$link")
+        fi
+        [ "$now" != "$folder" ] || word=${{word%%"$folder"*}}$link${{word#*"$folder"}}
+    fi
+    set -- "$@" "$word"
+done
+exec {ccache} {program} "$@"
+"""
+_AT = "PKGPLS_AT"  # the folder with the links of a project
+_KEPT_SIZE = "2G"
 # Of the templates of C++, clang keeps much less: a file of diode takes GCC over 3.5 GB even with
 # no optimization, and clang 2.2
 _CLANG = "clang++"
@@ -730,6 +764,9 @@ def run(
         before = {package for one in forecasts.values() for package in one.now}
         if projects:
             before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
+            if any(COMPILED in words for words in asked.values()):
+                ccache = provider("bin:ccache", distro)
+                before |= {ccache} if ccache and "@" not in ccache else set()
         get(before)
 
         too_old: list[str] = []  # what was said of libraries that are here in another version
@@ -796,6 +833,24 @@ def run(
         # Those in which only a source that had no memory is compiled again, and not all of them
         patient: set[int] = set()
         compilers: dict[bool | None, str] = {}
+        keep: list[str] = []  # the folder with the compilers that keep what they did, and ccache
+
+        def kept(name: str) -> str | None:
+            """This compiler, by a program that does not compile the same source twice."""
+            program = shutil.which(name)
+            if not program or not keeping():
+                return program
+            wrapper = Path(keep[0], name)
+            if not wrapper.exists():
+                wrapper.write_text(_keeper(program, keep[1], _cache()))
+                wrapper.chmod(0o755)
+            return str(wrapper)
+
+        def keeping() -> bool:
+            """Whether ccache is here. One that the user has in the place of the compiler stays."""
+            if not keep and install and projects and (ccache := _ccache()):
+                keep.extend([tempfile.mkdtemp(prefix="pkgpls-kept-"), ccache])
+            return bool(keep)
 
         def small_compilers(clang: bool | None) -> str:
             """A folder with compilers that take less: at once, or (None) when it is needed."""
@@ -803,7 +858,7 @@ def run(
                 compilers[clang] = tempfile.mkdtemp(prefix="pkgpls-cc-")
                 lock = Path(tempfile.gettempdir(), f"pkgpls-cc-{os.getpid()}.lock")
                 for name in _COMPILERS:
-                    if program := shutil.which(_CLANG if clang and "+" in name else name):
+                    if program := kept(_CLANG if clang and "+" in name else name):
                         wrapper = Path(compilers[clang], name)
                         less = " ".join((*_SMALLER, "-fno-lto"))
                         wrapper.write_text(
@@ -1067,8 +1122,14 @@ def run(
                 programs.append(small_compilers(small[id(left[0])]))
             elif len(left) == 1 and id(left[0]) in patient:
                 programs.append(small_compilers(None))
+            elif len(left) == 1 and [kept(name) for name in _COMPILERS] and keep:
+                programs.append(keep[0])
             paths = _searching(links, ":".join(filter(None, programs)), str(found))
-            given = flags.get(id(left[0]), {}) if len(left) == 1 else {}
+            given = dict(flags.get(id(left[0]), {})) if len(left) == 1 else {}
+            if len(left) == 1 and keep:
+                own = next((p for p, one in forecasts.items() if one is left[0]), "")
+                if at := _links_of(own):
+                    given[_AT] = [at]
             more = [
                 f"{name}={' '.join(filter(None, (usual(name), *some)))}"
                 for name, some in given.items()
@@ -1615,7 +1676,9 @@ def run(
                     f" and {_CLANG}" if small.get(id(forecasts[project])) else ""
                 )
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
-        for folder in filter(None, (links, headers, *compilers.values(), *qmakes.values())):
+        for folder in filter(
+            None, (links, headers, *compilers.values(), *qmakes.values(), *keep[:1])
+        ):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in report.loads]
@@ -1794,6 +1857,37 @@ def _told(given: Mapping[str, list[str]]) -> str:
     shown = {name: some for name, some in given.items() if name not in files}
     flags = [flag if name in names else f"{name}={flag}" for name in shown for flag in shown[name]]
     return " ".join(dict.fromkeys(flags))
+
+
+def _ccache() -> str:
+    """Where ccache is, unless the user has it in the place of the compiler already."""
+    ccache, compiler = shutil.which("ccache"), shutil.which("gcc")
+    if not ccache or not compiler or Path(compiler).resolve().name == "ccache":
+        return ""
+    # What the shell and sed would take for more than a name
+    return ccache if re.fullmatch(r"[\w./-]+", tempfile.gettempdir()) else ""
+
+
+def _cache() -> Path:
+    base = os.environ.get("XDG_CACHE_HOME", "")
+    return (Path(base) if base.startswith("/") else Path.home() / ".cache") / "pkgpls"
+
+
+def _links_of(project: str) -> str:
+    """The folder with the links of a project: the user's own, for others can write in /tmp."""
+    name = re.sub(r"[^\w.-]", "_", project.partition(":")[2])
+    return str(_cache() / "at" / name) if name.strip(".") else ""
+
+
+def _keeper(program: str, ccache: str, cache: Path) -> str:
+    return _KEPT.format(
+        cache=shlex.quote(str(cache / "ccache")),
+        size=_KEPT_SIZE,
+        at=_AT,
+        tmp=tempfile.gettempdir(),
+        ccache=shlex.quote(ccache),
+        program=shlex.quote(program),
+    )
 
 
 def _searching(libraries: str, programs: str, headers: str = "") -> list[str]:

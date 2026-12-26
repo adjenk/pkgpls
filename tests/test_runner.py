@@ -76,6 +76,7 @@ def _root(monkeypatch):
     monkeypatch.setattr(runner, "is_root", lambda: True)
     monkeypatch.setattr(runner, "source_of", lambda name, version: b"")
     monkeypatch.setattr(runner, "_width", lambda: 1)  # and two or more where a test is about it
+    monkeypatch.setattr(runner, "_ccache", lambda: "")
 
 
 def test_it_installs_what_each_failure_lacks_until_the_command_works():
@@ -2649,3 +2650,90 @@ def test_the_loader_is_asked_what_a_project_hides(tmp_path, says, added):
     done = subprocess.run(argv, capture_output=True, text=True, check=False)
     assert done.returncode and says.partition("'")[2][:9] in done.stderr
     assert ("libown.so: " in done.stderr) is added
+
+
+def _keeper(tmp_path, monkeypatch):
+    """The compiler that a build is given, with a ccache that only writes what it was asked."""
+    monkeypatch.setattr(runner.tempfile, "gettempdir", lambda: str(tmp_path))
+    ccache = tmp_path / "ccache"
+    ccache.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {tmp_path}/asked\n')
+    ccache.chmod(0o755)
+    wrapper = tmp_path / "g++"
+    wrapper.write_text(runner._keeper("/usr/bin/g++", str(ccache), tmp_path / "cache"))
+    wrapper.chmod(0o755)
+
+    def asked(*argv, at=tmp_path / "at" / "old"):
+        env = {**os.environ, "PKGPLS_AT": str(at) if at else ""}
+        subprocess.run([str(wrapper), *map(str, argv)], env=env, check=True)
+        return (tmp_path / "asked").read_text().splitlines()
+
+    return asked
+
+
+def test_a_build_begun_again_is_the_same_for_the_compiler(tmp_path, monkeypatch):
+    asked, seen = _keeper(tmp_path, monkeypatch), []
+    for chance in ("x1", "y2"):
+        env, tmp = tmp_path / f"pip-build-env-{chance}", tmp_path / f"tmp{chance}"
+        src = tmp_path / f"pip-wheel-{chance}" / f"old_{chance}"
+        for folder in (env / "overlay", src, tmp):
+            folder.mkdir(parents=True)
+        (src / "a b.cpp").write_text("")
+        argv = [f"-I{env}/overlay", "-isystem", tmp / "i", '-DX="a b"', "-c"]
+        seen.append(asked(*argv, src / "a b.cpp"))
+        assert Path(seen[-1][-1]).is_file()  # by the link
+        for folder in (env, src.parent, tmp):
+            shutil.rmtree(folder)
+    assert seen[0] == seen[1]
+    assert seen[0][0] == "/usr/bin/g++" and '-DX="a b"' in seen[0]
+    assert "x1" not in "".join(seen[0]).replace(str(tmp_path), "")
+
+
+def test_two_builds_that_are_alive_never_share_a_link(tmp_path, monkeypatch):
+    asked = _keeper(tmp_path, monkeypatch)
+    one, other = tmp_path / "pip-build-env-x1", tmp_path / "pip-build-env-y2"
+    one.mkdir()
+    other.mkdir()
+    assert asked(f"-I{one}/i")[1] == f"-I{tmp_path}/at/old/env/i"
+    assert asked(f"-I{other}/i")[1] == f"-I{other}/i"
+    assert asked(f"-I{one}/i")[1] == f"-I{tmp_path}/at/old/env/i"
+
+
+def test_what_the_compiler_writes_keeps_its_name(tmp_path, monkeypatch):
+    asked = _keeper(tmp_path, monkeypatch)
+    here = tmp_path / "tmpx1"
+    here.mkdir()
+    argv = ["-MT", f"{here}/a.o", "-MF", f"{here}/a.d", "-o", f"{here}/a.o"]
+    assert asked(*argv, f"-I{here}")[1:] == [*argv, f"-I{tmp_path}/at/old/tmp"]
+    assert asked(f"-I{here}", at=None)[1] == f"-I{here}"
+
+
+@pytest.mark.parametrize(
+    ("compiled", "release", "asks"),
+    [(True, "debian:13", True), (False, "debian:13", False), (True, "rhel:9", False)],
+)
+def test_a_project_is_compiled_with_what_keeps_it(monkeypatch, compiled, release, asks):
+    """RHEL has ccache only in EPEL, and nobody asked for another repository."""
+    got, builds = set(), []
+    monkeypatch.setattr(runner, "_ccache", lambda: "/usr/bin/ccache" if "ccache" in got else "")
+    monkeypatch.setattr(runner.shutil, "which", lambda name: f"/usr/bin/{name}")
+
+    def execute(argv, log):
+        got.update(argv if "wheel" not in argv else ())
+        if "old" in argv:
+            builds.append(argv)
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+        find_distro(release),
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {"pypi:old": ["compiled"] if compiled else ["x"]},
+    )
+    assert report.code == 0
+    given = [word for word in builds[0] if word.startswith(("PATH=", "PKGPLS_AT="))]
+    assert any("pkgpls-kept-" in word for word in given) is asks
+    assert any(word.endswith("/pkgpls/at/old") for word in given) is asks
+    assert not any("PKGPLS_AT" in line for line in report.advice)
