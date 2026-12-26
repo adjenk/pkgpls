@@ -200,18 +200,26 @@ flock -s 9 2>/dev/null
 {program} "$@" {first} {last} 2>"$said" 9>&-
 code=$?
 ended='Killed\\|memory exhausted\\|memory allocating\\|signal 9'
+by_clang() {{
+    clang++ "$@" {less} {last} -Qunused-arguments -Wno-unknown-warning-option \\
+        >/dev/null 2>&1 9>&- && code=0 && : >"$said"
+}}
 if killed; then
     flock -x 9 2>/dev/null
-    {program} "$@" {less} {last} 2>"$said" 9>&-
-    code=$?
+    alone=${{{alone}:-/dev/null}}
     # Not one that uses OpenMP: clang's is another, and a program must not have both
     case "{cpp}  $* " in
-    "+ "*" -fopenmp "*) ;;
-    "+ "*" -c "*) if killed && command -v clang++ >/dev/null; then
-        clang++ "$@" {less} {last} -Qunused-arguments -Wno-unknown-warning-option \\
-            >/dev/null 2>&1 9>&- && code=0 && : >"$said"
-    fi ;;
+    "+ "*" -fopenmp "*) other= ;;
+    "+ "*" -c "*) other=$(command -v clang++) ;;
+    *) other= ;;
     esac
+    # What GCC had no memory for even alone tells of the next one: it is not asked again
+    if ! {{ [ "$other" ] && grep -q clang "$alone" && by_clang "$@"; }}; then
+        echo less >>"$alone"
+        {program} "$@" {less} {last} 2>"$said" 9>&-
+        code=$?
+        if [ "$other" ] && killed && by_clang "$@"; then echo clang >>"$alone"; fi
+    fi
 fi
 cat "$said" >&2
 case $code in 137 | 255) echo "error: unable to execute command: Killed" >&2 ;; esac
@@ -255,6 +263,7 @@ exec {ccache} {program} "$@"
 # The C in a source was made by the Cython of its day, and its setup.py names that and not the .pyx
 # beside it: nothing asks Cython for it again but who compiles it (cosmic-profiles)
 _CYTHON = "PKGPLS_CYTHON"
+_ALONE = "PKGPLS_ALONE"  # the file that says how a project's largest sources were compiled
 _AT = "PKGPLS_AT"  # the folder with the links of a project
 _KEPT_SIZE = "2G"
 # Of the templates of C++, clang keeps much less: a file of diode takes GCC over 3.5 GB even with
@@ -921,7 +930,7 @@ def run(
         small: dict[int, bool] = {}
         # Those in which only a source that had no memory is compiled again, and not all of them
         patient: set[int] = set()
-        alone_for: set[int] = set()  # for lack of memory, and no flag says it
+        alone_for: dict[int, Path] = {}  # what they had no memory for, and no flag says it
         compilers: dict[bool | None, str] = {}
         keep: list[str] = []  # the folder with the compilers that keep what they did, and ccache
         plain: list[str] = []  # the folder with a `python`, where there is only python3
@@ -956,6 +965,7 @@ def run(
                             _PATIENT.format(
                                 cython=_CYTHON,
                                 cpp="+" if "+" in name else "",
+                                alone=_ALONE,
                                 lock=shlex.quote(str(lock)),
                                 program=shlex.quote(program),
                                 first="" if clang is None else less,
@@ -1123,7 +1133,6 @@ def run(
                     # The flags of all stay, for with others all is compiled again: 11 minutes of
                     # eigenpy, for three of its sources
                     _say(progress, "compiling alone, and with less, only what had no memory")
-                    alone_for.add(this)
                     return True
                 last += smaller
                 if smaller:  # and then one compiler at a time
@@ -1263,6 +1272,10 @@ def run(
                 for name, some in given.items()
                 if some
             ]
+            if len(left) == 1 and id(left[0]) in patient:
+                if id(left[0]) not in alone_for:
+                    alone_for[id(left[0])] = Path(tempfile.mkdtemp(prefix="pkgpls-alone-"), "how")
+                more.append(f"{_ALONE}={alone_for[id(left[0])]}")
             return [*(paths or ["env"]), *more] if more else paths
 
         def helps(text: str, left: Iterable[_Forecast]) -> bool:
@@ -1859,10 +1872,12 @@ def run(
                     f" and {_CLANG}" if small.get(id(forecasts[project])) else ""
                 )
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
-            elif project not in report.failed and id(forecasts[project]) in alone_for:
+            elif project not in report.failed and _has_lines(alone_for.get(id(forecasts[project]))):
                 report.advice.append(MEMORY.format(project.partition(":")[2]))
+        others = [str(file.parent) for file in alone_for.values()]
         for folder in filter(
-            None, (links, headers, *compilers.values(), *qmakes.values(), *keep[:1], *plain)
+            None,
+            (links, headers, *compilers.values(), *qmakes.values(), *keep[:1], *plain, *others),
         ):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
@@ -1937,6 +1952,10 @@ def compiled(file):
 here = "Root-Is-Purelib: false" in (one.read_text("WHEEL") or "")
 sys.exit(3 if here and one.files and not any(map(compiled, one.files)) else 0)
 """
+
+
+def _has_lines(file: Path | None) -> bool:
+    return bool(file and file.is_file() and file.stat().st_size)
 
 
 def _is_pure(python: str, project: str) -> bool:
