@@ -3372,6 +3372,9 @@ def test_an_mpi_out_of_path_is_installed_and_given_to_the_build(
 ):
     programs = tmp_path / "bin"
     monkeypatch.setattr(runner, "_places", lambda patterns: [programs] if programs.exists() else [])
+    monkeypatch.delenv("LDFLAGS", raising=False)
+    (tmp_path / "lib64").mkdir()
+    (tmp_path / "lib64" / "libmpi.so.40").write_text("")
     which = shutil.which
     monkeypatch.setattr(shutil, "which", lambda name: None if name == "mpicc" else which(name))
     calls = []
@@ -3401,6 +3404,10 @@ def test_an_mpi_out_of_path_is_installed_and_given_to_the_build(
     assert (report.code == 0) is bool(package)
     if package:
         assert package in report.installed
+        built = [call for call in calls if "old" in call]
+        # And it finds that MPI when it is loaded, for the loader looks in no folder of an MPI
+        assert f"LDFLAGS=-Wl,-rpath,{tmp_path}/lib64" in built[-1]
+        assert not any("LDFLAGS" in word for word in built[0])
     assert provider("mpi", find_distro("opensuse:16.0")) is None  # told to nobody else
 
 
@@ -3434,3 +3441,24 @@ def test_the_loader_is_told_of_a_library_that_a_build_put_where_it_looks(
     )
     assert (report.loads == ["pypi:old"]) is (there and install)
     assert any(call[-1].endswith("ldconfig") for call in calls) is (there and install)
+
+
+def test_a_second_mpi_is_not_installed_for_a_library_that_is_here(tmp_path, monkeypatch):
+    """The first was of openmpi4-devel, and pkgpls got openmpi5-libs for the same libmpi.so.40."""
+    (tmp_path / "libmpi.so.40").write_text("")
+    lost = "ImportError: libmpi.so.40: cannot open shared object file: No such file or directory"
+    installed = {}
+    for here in (True, False):
+        monkeypatch.setattr(runner, "_ASIDE", (str(tmp_path),) if here else ())
+        report = runner.run(
+            ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+            find_distro("opensuse:16.0"),
+            install=True,
+            execute=lambda argv, log: 0,
+            check=lambda names: [Check(name, OFFICIAL) for name in names],
+            load=lambda python, project: "" if os.environ.get("LD_LIBRARY_PATH") else lost,
+            read=lambda command: {},
+        )
+        installed[here] = [name for name in report.installed if "mpi" in name]
+        assert any(str(tmp_path) in line for line in report.advice) is here
+    assert installed[True] == [] and installed[False]

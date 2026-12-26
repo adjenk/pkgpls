@@ -958,6 +958,7 @@ def run(
         small: dict[int, bool] = {}
         # Those in which only a source that had no memory is compiled again, and not all of them
         patient: set[int] = set()
+        of_mpi: set[int] = set()  # those that said that they lack an MPI
         alone_for: dict[int, Path] = {}  # what they had no memory for, and no flag says it
         compilers: dict[bool | None, str] = {}
         keep: list[str] = []  # the folder with the compilers that keep what they did, and ccache
@@ -1288,8 +1289,8 @@ def run(
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
             programs = [*plain, qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
-            if install and not shutil.which("mpicc"):
-                programs += [str(place) for place in _places(_MPI_PROGRAMS)][-1:]
+            mpi = _places(_MPI_PROGRAMS)[-1:] if install and not shutil.which("mpicc") else []
+            programs += map(str, mpi)
             if len(left) == 1 and id(left[0]) in small:
                 programs.append(small_compilers(small[id(left[0])]))
             elif (len(left) == 1 and id(left[0]) in patient) or (many and keeping()):
@@ -1298,6 +1299,12 @@ def run(
                 programs.append(small_compilers(None))
             paths = _searching(links, ":".join(filter(None, programs)), str(found))
             given = dict(flags.get(id(left[0]), {})) if len(left) == 1 else {}
+            names = [name for project in mine for name in asked.get(project, ())]
+            if mpi and mine and (id(left[0]) in of_mpi or any(map(_OF_MPI.fullmatch, names))):
+                # Or it is built with an MPI that it does not find when it is loaded
+                for folder in [d for d in mpi[0].parent.glob("lib*") if [*d.glob("libmpi.so*")]]:
+                    path = f"-Wl,-rpath,{folder}"
+                    given["LDFLAGS"] = [*given.get("LDFLAGS", []), path]
             if many and keep and (at := _links_of(many[0])):
                 given[_AT] = [at]
             more = [
@@ -1330,6 +1337,9 @@ def run(
                 or numpy_for(text)
                 or pyqt_for(text, left)
                 or flags_help
+            )
+            of_mpi.update(
+                id(one) for one in left if any(map(_OF_MPI.fullmatch, errors_in(text, probes=True)))
             )
             # Last, for the package of a header can be here only since a moment ago
             return in_a_folder(text, left) or helped or in_words(text)
@@ -1626,7 +1636,7 @@ def run(
         def aside_of(error: str, project: str) -> bool:
             """Whether it loads with a library that is here, in a folder of its own."""
             for name in dict.fromkeys(_NO_LIBRARY.findall(error)):
-                there = [f for place in _ASIDE for f in Path("/").glob(f"{place[1:]}/{name}")]
+                there = _aside(name)
                 # Or beside the module itself: simgrid's is not told to look there
                 venv = Path(python).parent.parent
                 there += venv.glob(f"lib/python3*/site-packages/{name}")
@@ -1888,7 +1898,11 @@ def run(
                     error = trouble(project)
                     if error:
                         flags[id(forecasts[project])].pop(_LOOK_FOR, None)
-                if error and (listed(error) or system_module(error) or lacks(error)):
+                absent = _NO_LIBRARY.findall(error)
+                is_here = bool(absent) and all(map(_aside, absent))
+                if error and (
+                    listed(error) or system_module(error) or (not is_here and lacks(error))
+                ):
                     error = trouble(project)
                 if error and project in singles and without_it(project, singles[project], error):
                     error = trouble(project)
@@ -2156,6 +2170,11 @@ _HEADERS = Path("/usr/include")
 def _places(patterns: Iterable[str]) -> list[Path]:
     """The folders that are here, of these."""
     return [place for one in patterns for place in sorted(Path("/").glob(one[1:]))]
+
+
+def _aside(library: str) -> list[Path]:
+    """Where it is, of the folders that the loader does not look in: first in the MPI of a build."""
+    return _places(f"{place}/{library}" for place in _ASIDE)[::-1]
 
 
 def _folder_with(header: str) -> str:
