@@ -90,6 +90,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - The C++ that the headers of PyTorch ask for, where the project says an older one to CMake.
 - A source that newer releases of its own tools broke is built with what PyPI had some days after it
   was released, by pip's `--uploaded-prior-to` (pip 26): mlinsights with the scikit-learn of its time.
+- A compiled module that cannot be imported for lack of a Python module that its project does not
+  declare is told, as graiax-silkcoder's audioop, that Python 3.13 took away.
 - On openSUSE, OpenSSL is installed with what would bring LibreSSL in its place, as postgresql-devel:
   after that zypper refused every package that needs OpenSSL itself.
 - `pkgpls run --install` says at the end which projects were imported, with their compiled modules,

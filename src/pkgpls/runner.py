@@ -313,6 +313,7 @@ class Report:
     advice: list[str] = field(default_factory=list)
     stopped: str = ""
     worked: list[str] = field(default_factory=list)  # when projects were tried one by one
+    wants: dict[str, str] = field(default_factory=dict)  # a Python module it does not declare
     loads: list[str] = field(default_factory=list)  # imported after the install, without an error
     failed: dict[str, list[str]] = field(default_factory=dict)  # with the end of its output
     not_loading: dict[str, str] = field(default_factory=dict)  # installed, and its import fails
@@ -670,7 +671,8 @@ def run(
                 return False
             log.flush()
             start = log.tell()
-            _install(distro.install_command(names, unattended=True) + " --dry-run", execute, log)
+            line = distro.install_command(names, unattended=True)
+            _install(line.replace(" install ", " install --dry-run ", 1), execute, log)
             said = _read(report.log, start)
             if _LIBRESSL not in said or "Problem:" in said:
                 return False
@@ -1348,7 +1350,7 @@ def run(
                     before = os.environ.get("LD_LIBRARY_PATH")
                     os.environ["LD_LIBRARY_PATH"] = f"{file.parent}{':' + before if before else ''}"
                     try:
-                        ready = not load(python, project.partition(":")[2])
+                        ready = not trouble(project)
                     finally:
                         os.environ.pop("LD_LIBRARY_PATH")
                         if before:
@@ -1543,6 +1545,14 @@ def run(
                 if file:
                     report.advice.append(IN_ITS_TAG.format(name, version, file, tag))
 
+        def trouble(project: str) -> str:
+            """Why it cannot be imported. What only a part of it wants is told apart from that."""
+            error = load(python, project.partition(":")[2])
+            report.wants.pop(project, None)
+            if error.startswith(WANTS):
+                report.wants[project], error = error[len(WANTS) :], ""
+            return error
+
         singles = _one_by_one(command) or (
             {projects[0]: list(command)} if len(projects) == 1 else {}
         )
@@ -1565,17 +1575,17 @@ def run(
                         report.partial.pop(project)
                         if _is_pure(python, project.partition(":")[2]):
                             whole(project, fits)
-                error = load(python, project.partition(":")[2])
+                error = trouble(project)
                 if install and NOTHING in error and project in singles:  # libnvme without swig
                     whole(project, singles[project])
-                    error = load(python, project.partition(":")[2])
+                    error = trouble(project)
                 if install and project in singles and other_strings(project, error):
                     whole(project, singles[project], "built for the strings of another PyTorch")
-                    error = load(python, project.partition(":")[2])
+                    error = trouble(project)
                 if error and (system_module(error) or lacks(error)):
-                    error = load(python, project.partition(":")[2])
+                    error = trouble(project)
                 if error and project in singles and without_it(project, singles[project], error):
-                    error = load(python, project.partition(":")[2])
+                    error = trouble(project)
                 if error:
                     aside_of(error, project)
                     report.not_loading[project] = error
@@ -1852,7 +1862,7 @@ for file in files:
     if file.suffix == ".so" and not (len(parts) > 1 and parts[0] in single):
         names[".".join(parts)] = 1
         plain[".".join(parts)] = file
-loaded, missing = 0, ""
+loaded, missing, wants = 0, "", ""
 for name, file in plain.items():
     # Only a library to load in another way: capstone's, and to import scalene's kills Python
     try:
@@ -1881,13 +1891,21 @@ for name in sorted(names, key=names.get)[:30]:
             # or an example that is installed beside what the project is
             if isinstance(error, ModuleNotFoundError):
                 missing = missing or ("" if "." in name else text)
+                root = (error.name or "").split(".")[0]
+                own = {"", *getattr(sys, "stdlib_module_names", ())}
+                own.update(name.split(".")[0] for name in names)
+                if names[name] and root not in own:
+                    wants = wants or f"{name} needs the Python module {root}"
                 continue
             sys.exit(text)
 if missing and not loaded:
     sys.exit(missing)
 if not names and any(".so" in file.name for file in files):
     sys.exit("nothing that Python can import was installed, only libraries")
+if wants:
+    sys.exit("wants: " + wants)
 """
+WANTS = "wants: "  # as said above
 NOTHING = "nothing that Python can import"  # as said above
 MAX_NAMES = 3  # missing from a library, that are looked for in the releases of a project
 MAX_LOAD = 120  # seconds

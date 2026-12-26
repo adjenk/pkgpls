@@ -249,7 +249,8 @@ def test_how_to_make_it_load_is_told_only_if_it_does_not():
     ("top", "inner", "error"),
     [
         ("", "", ""),
-        ("", "import tkinter_absent", ""),  # Pillow's module for Tk windows
+        ("", "import tkinter", ""),  # Pillow's module for Tk windows, if it is not there
+        ("", "import other_absent", "wants: proj._native needs the Python module other_absent"),
         ("import numpy_absent", "", "No module named 'numpy_absent'"),
         ("", "raise ImportError('libz.so.9: cannot open')", "libz.so.9"),
     ],
@@ -2496,3 +2497,56 @@ def test_libressl_does_not_take_the_place_of_openssl(release, said, added):
     )
     assert ("libopenssl-devel" in report.installed) is added
     assert any("libopenssl-devel" in call for call in calls) is added
+    # zypper takes what comes after the names for one more name
+    tried = [call for call in calls if "--dry-run" in call]
+    assert all(call.index("--dry-run") == call.index("install") + 1 for call in tried)
+
+
+@pytest.mark.parametrize(
+    ("module", "said"),
+    [
+        ("nowhere", "wants: silk._silk needs the Python module nowhere"),  # audioop, as graiax's
+        ("tkinter.nowhere", ""),  # of Python itself: a part that a distribution keeps apart
+        ("silk.nowhere", ""),
+    ],
+)
+def test_what_a_compiled_module_wants_and_is_not_declared(tmp_path, module, said):
+    (tmp_path / "silk").mkdir()
+    (tmp_path / "silk" / "__init__.py").write_text("")
+    (tmp_path / "silk" / "_silk.so").write_bytes(b"\x7fELF PyInit__silk")
+    code = runner._IMPORTS.replace("importlib.metadata.files(sys.argv[1])", "FILES")
+    code = code.replace("importlib.import_module(name)", "imported(name)")
+    start = f"""
+import importlib, sys
+from pathlib import Path
+sys.path.insert(0, {str(tmp_path)!r})
+class At(type(Path())):
+    def locate(self): return Path({str(tmp_path)!r}, self)
+FILES = [At("silk/__init__.py"), At("silk/_silk.so")]
+def imported(name):
+    if name.endswith("._silk"):
+        raise ModuleNotFoundError("No module named", name={module!r})
+"""
+    done = subprocess.run([sys.executable, "-c", start + code], capture_output=True, text=True)
+    assert done.stderr.strip() == said
+
+
+def test_a_module_that_wants_another_is_told_and_not_called_ready(capsys, monkeypatch):
+    from pkgpls import cli
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "silk", "silk"],
+        DEBIAN,
+        install=True,
+        execute=lambda argv, log: 0,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "wants: silk._silk needs the Python module audioop",
+        read=lambda command: {},
+    )
+    assert report.code == 0 and not report.not_loading and report.wants
+    monkeypatch.setattr(cli, "host_distro_id", lambda: "debian:13")
+    monkeypatch.setattr(runner, "run", lambda *_, **__: report)
+    cli.main(["run", "--install", "--", "pip", "install", "x"])
+    out = capsys.readouterr().out
+    assert "silk._silk needs the Python module audioop, which pypi:silk does not declare" in out
+    assert "with their compiled modules" not in out

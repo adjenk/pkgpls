@@ -791,7 +791,7 @@ def _run_and_report(args: argparse.Namespace) -> int:
         print(f"to install: {distro.install_command(report.wanted, unattended=True)}")
     if report.worked:
         print(f"one by one, worked: {_safe(' '.join(report.worked))}")
-    if loads := [project for project in report.loads if project not in report.partial]:
+    if loads := [p for p in report.loads if p not in report.partial and p not in report.wants]:
         print(f"imported, with their compiled modules: {_safe(' '.join(loads))}")
     for project, lines in report.failed.items():
         print(f"one by one, failed: {_safe(project)}")
@@ -799,6 +799,8 @@ def _run_and_report(args: argparse.Namespace) -> int:
             print("\n".join(f"  {_safe(line)}" for line in lines))
     for project, error in report.not_loading.items():
         print(f"installed, but does not load: {_safe(project)}: {_safe(error.splitlines()[0])}")
+    for project, module in report.wants.items():
+        print(f"imported, but {_safe(module)}, which {_safe(project)} does not declare")
     for project, error in report.partial.items():
         print(f"installed, but without its compiled modules: {_safe(project)}: {_safe(error)}")
     for project, names in report.not_packaged.items():
