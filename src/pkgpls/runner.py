@@ -243,6 +243,12 @@ _OTHER_STRINGS = re.compile(r"undefined symbol: (_ZNK?(?:3c10|2at|5torch)\w*)")
 _STRINGS = "-D_GLIBCXX_USE_CXX11_ABI="
 _NO_PIC = re.compile(r"recompile with -fPIC")
 _LAST_WORD = "PKGPLS_LAST"  # what the compiler is given after all that the build gives it
+# A script of the build that asks for `python`, where the system has only python3 and pip was called
+# by its whole path: Meson only says 127 (pfapack)
+_NO_PYTHON = re.compile(
+    r"env: \W?python\W?: No such file|\bpython: (?:command not found|not found|No such file)"
+    r"|\.py\W? failed with status 127"
+)
 _LOOK_FOR = "LD_RUN_PATH"  # what the linker writes in a library that is given no -rpath
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
@@ -882,6 +888,7 @@ def run(
         patient: set[int] = set()
         compilers: dict[bool | None, str] = {}
         keep: list[str] = []  # the folder with the compilers that keep what they did, and ccache
+        plain: list[str] = []  # the folder with a `python`, where there is only python3
 
         def kept(name: str) -> str | None:
             """This compiler, by a program that does not compile the same source twice."""
@@ -1188,7 +1195,7 @@ def run(
                 wrapper.chmod(0o755)
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
-            programs = [qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
+            programs = [*plain, qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
             if len(left) == 1 and id(left[0]) in small:
                 programs.append(small_compilers(small[id(left[0])]))
             elif len(left) == 1 and id(left[0]) in patient:
@@ -1220,7 +1227,8 @@ def run(
                 # And when nothing is left to ask of the compiler, no package gives it memory
                 return flags_help
             helped = (
-                lacks(text)
+                as_python(text)
+                or lacks(text)
                 or get(p for word, p in hints.items() if word in end)
                 or linked(text)
                 or numpy_for(text)
@@ -1229,6 +1237,21 @@ def run(
             )
             # Last, for the package of a header can be here only since a moment ago
             return in_a_folder(text, left) or helped or in_words(text)
+
+        def as_python(text: str) -> bool:
+            """Whether the builds have the user's own Python from now on as `python` too."""
+            python = _python_of(command)
+            if plain or not install or not _NO_PYTHON.search(text) or shutil.which("python"):
+                return False
+            if not (python := shutil.which(python) or ""):
+                return False
+            plain.append(tempfile.mkdtemp(prefix="pkgpls-python-"))
+            # Not a link: Python looks for its environment from where it was called
+            wrapper = Path(plain[0], "python")
+            wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(python)} "$@"\n')
+            wrapper.chmod(0o755)
+            _say(progress, "python is given to these builds, that have only python3 here")
+            return True
 
         def runs(left: Iterable[_Forecast]) -> bool:
             """The failure names nothing that a package has: what its build runs and is not here."""
@@ -1775,7 +1798,7 @@ def run(
                 )
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
         for folder in filter(
-            None, (links, headers, *compilers.values(), *qmakes.values(), *keep[:1])
+            None, (links, headers, *compilers.values(), *qmakes.values(), *keep[:1], *plain)
         ):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading

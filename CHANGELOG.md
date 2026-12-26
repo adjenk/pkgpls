@@ -112,6 +112,8 @@ What a build gets for itself alone, and is told about in the report, now also co
   Curses, GIF, ICU, BISON, FLEX, Gettext, BLAS, LAPACK, XercesC, ImageMagick and some twenty more. So have
   those that Meson names in its own way: curses, pcap, mpi, qt5, qt6, wxwidgets.
 - A build that forgot to declare numpy, Cython or pkg_resources is given what it did declare too.
+- A build that runs `python`, where there is only `python3` and pip was called by its whole path, is
+  given the Python of that pip under this name (pfapack on openSUSE).
 - A build that still lacks memory with all that can be asked of the compiler ends there, and is not
   tried again with packages or releases that cannot give it any.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit

@@ -2967,3 +2967,56 @@ def test_a_build_that_forgot_one_thing_is_given_what_it_did_declare(monkeypatch)
     all_of_it, _, without = shells[0].partition(" || ")
     assert all_of_it.endswith("extension-helpers numpy==1.2")
     assert "extension-helpers" not in without and without.endswith("Cython")
+
+
+@pytest.mark.parametrize(
+    ("said", "there", "given"),
+    [
+        ("../meson.build:9:11: ERROR: Command `/tmp/a/_version.py` failed with status 127.", 0, 1),
+        ("/usr/bin/env: \u2018python\u2019: No such file or directory", 0, 1),
+        ("/bin/sh: line 1: python: command not found", 0, 1),
+        (
+            "/usr/bin/env: \u2018python\u2019: No such file or directory",
+            1,
+            0,
+        ),  # the user's own stays
+        ("/bin/sh: line 1: python: command not found", 0, 0),
+    ],
+)
+def test_a_build_that_asks_for_python_gets_the_one_of_its_pip(
+    monkeypatch, tmp_path, said, there, given
+):
+    """pfapack runs a script with it, and openSUSE has only python3."""
+    (tmp_path / "bin").mkdir()
+    own = tmp_path / "bin/python"
+    own.write_text('#!/bin/sh\necho "own $1"\n')
+    own.chmod(0o755)
+    which = shutil.which
+
+    def found(name, *rest, **more):
+        if name == "python":
+            return "/usr/bin/python" if there else None
+        return which(name, *rest, **more)
+
+    monkeypatch.setattr(runner.shutil, "which", found)
+    answers = []
+
+    def execute(argv, log):
+        if "pip" not in argv or argv[-1] != "a":
+            return 0
+        paths = [word for word in argv if word.startswith("PATH=")]
+        first = Path(paths[0][5:].partition(":")[0], "python") if paths else Path("/none")
+        if first.is_file():
+            answers.append(subprocess.run([first, "x"], capture_output=True, text=True).stdout)
+            return 0
+        log.write(said.encode() + b"\n")
+        log.flush()
+        return 1
+
+    install = bool(given or there)
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    command = [str(own), "-m", "pip", "install", "--no-binary", "a", "a"]
+    report = machine.run(command, install)
+    assert answers == (["own x\n"] if given else [])
+    assert bool(report.code) is not bool(given)
