@@ -307,6 +307,23 @@ INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2}
 _Q = "[`'\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
 # What was Python's own and is now for all, with the same name but for the _ before it
 _NOW_PUBLIC = re.compile(rf"error: [^\n]*{_Q}_(Py\w+){_Q}[^\n]*; did you mean {_Q}\1{_Q}")
+# What Python 3.13 took away and has the same arguments under another name (rtmidi)
+_RENAMED = {
+    "PyEval_CallFunction": "PyObject_CallFunction",
+    "PyEval_CallMethod": "PyObject_CallMethod",
+    "PyEval_CallObject": "PyObject_CallObject",
+}
+_GONE = re.compile(rf"error: [^\n]*{_Q}({'|'.join(_RENAMED)}){_Q}")
+# The compiler names the header only for what is of the language, and not for what is of the system
+_OF_SYSTEM = {
+    **dict.fromkeys(("gettimeofday", "TIMEVAL_TO_TIMESPEC", "timersub"), "sys/time.h"),
+    **dict.fromkeys(("usleep", "getpid", "isatty", "sysconf", "unlink"), "unistd.h"),
+}
+_NO_SYSTEM = re.compile(
+    rf"error: (?:implicit declaration of function )?{_Q}({'|'.join(_OF_SYSTEM)}){_Q}"
+    r"(?: was not declared| undeclared|[;,]? (?:did you mean|\[-W)|$)",
+    re.M,
+)
 _TOO_NEW = re.compile(
     rf"(?:undefined symbol: |undefined reference to {_Q}"
     rf"|error: implicit declaration of function {_Q}"
@@ -954,6 +971,7 @@ def run(
             forgotten = _FORGOTTEN.findall(text) + (
                 ["algorithm"] if _ALGORITHM.search(text) else []
             )
+            forgotten += [_OF_SYSTEM[name] for name in _NO_SYSTEM.findall(text)]
             for header in dict.fromkeys(forgotten):
                 # Those of C++ have no ending, and a C compiler would not find them
                 name = "CFLAGS" if header.endswith(".h") else "CXXFLAGS"
@@ -961,9 +979,11 @@ def run(
                 if flag not in last and flag not in given.setdefault(name, []):
                     given[name].append(flag)
                     new = True
-            for public in dict.fromkeys(_NOW_PUBLIC.findall(text)):
+            renamed = {f"_{public}": public for public in _NOW_PUBLIC.findall(text)}
+            renamed |= {old: _RENAMED[old] for old in _GONE.findall(text)}
+            for gone, now in renamed.items():
                 for name in ("CFLAGS", "CXXFLAGS"):
-                    flag = f"-D_{public}={public}"
+                    flag = f"-D{gone}={now}"
                     if flag not in last and flag not in given.setdefault(name, []):
                         given[name].append(flag)
                         new = True

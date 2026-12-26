@@ -2842,3 +2842,31 @@ def test_nothing_is_installed_or_dated_for_a_build_that_only_lacks_memory(monkey
     report, calls = _built_once(text, "never")
     assert report.code and "zlib1g-dev" not in report.installed
     assert not any("PIP_UPLOADED_PRIOR_TO" in word for call in calls for word in call)
+
+
+@pytest.mark.parametrize(
+    ("said", "wanted"),
+    [
+        ("'PyEval_CallObject' was not declared in this scope; did you mean 'PyObject_CallObject'?",
+         "-DPyEval_CallObject=PyObject_CallObject"),
+        ("implicit declaration of function 'PyEval_CallMethod' [-Wimplicit-function-declaration]",
+         "-DPyEval_CallMethod=PyObject_CallMethod"),
+        ("'gettimeofday' was not declared in this scope", "-include sys/time.h"),
+        ("implicit declaration of function 'usleep'; did you mean 'sleep'? [-Wimplicit-function-"
+         "declaration]", "-include unistd.h"),
+        ("implicit declaration of function 'getpid' [-Wimplicit-function-declaration]",
+         "-include unistd.h"),
+    ],
+)  # fmt: skip
+def test_what_python_renamed_and_what_the_system_declares(monkeypatch, said, wanted):
+    """rtmidi was written for a Python with the first, and for headers that brought the others."""
+    for name in ("CFLAGS", "CXXFLAGS"):
+        monkeypatch.delenv(name, raising=False)
+    report, _ = _built_once(f"m.cpp:97:14: error: {said}\n", f"CFLAGS=-O2 {wanted}")
+    assert report.code == 0
+
+
+def test_a_function_of_the_project_with_the_name_of_one_of_the_system(monkeypatch):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    _, calls = _built_once("m.c:9:1: error: conflicting types for 'usleep'\n", "never")
+    assert not any("unistd.h" in word for call in calls for word in call)

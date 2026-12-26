@@ -100,6 +100,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - What GCC 15 says of templates that nobody uses (`-Wtemplate-body`) does not end a build any more,
   the option that a project gives "to try regardless" is given, a build that ends for lack of memory
   gets no package that it only looked for, and a C++ header without a `return` stays an error.
+- What Python 3.13 took away and has under another name (`PyEval_CallObject`) is given it, and the
+  header of `gettimeofday`, `usleep` and the like is included for a source that forgot it.
 - A build that still lacks memory with all that can be asked of the compiler ends there, and is not
   tried again with packages or releases that cannot give it any.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit
