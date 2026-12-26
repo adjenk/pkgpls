@@ -1253,6 +1253,18 @@ _CMAKE_MODULES = {
     "cmake:xalanc": "-lxalan-c",
     "cmake:xercesc": "xerces-c.pc",
 }
+# Meson too has names of its own, that it writes as those of pkg-config
+_MESON_MODULES = {
+    "curses.pc": "curses.h",
+    "jdk.pc": "bin:javac",
+    "jni.pc": "bin:javac",
+    "llvm.pc": "cmake:LLVM",
+    "mpi.pc": "mpi.h",
+    "pcap.pc": "pcap.h",
+    "qt5.pc": "Qt5Core.pc",
+    "qt6.pc": "Qt6Core.pc",
+    "wxwidgets.pc": "wx-config",
+}
 # The headers of the C library in net/. The kernel has others of its own there (net/gso.h), which
 # no package brings to a program.
 _LIBC_NET = re.compile(
@@ -1377,6 +1389,8 @@ def _known(name: str, distro: Distro) -> str | None:
         if module and own.startswith(f"{module}-") and f"pc:{own}" in distro.packages:
             module = own
     package = distro.packages.get(f"pc:{module}")
+    if not package and name.lower() in _MESON_MODULES:
+        return provider(_MESON_MODULES[name.lower()], distro)
     if not package and name.endswith(".pc") and not name.islower():  # Meson's OpenBLAS
         return provider(name.lower(), distro)
     if not package and name.startswith("-l"):  # -lhdf5, whose module is hdf5; -lpcre, libpcre

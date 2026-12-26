@@ -1082,3 +1082,18 @@ def test_a_library_that_cmake_has_a_module_of_its_own_for(module, release, packa
     names = survey.errors_in(said, probes=True)
     assert names == [f"cmake:{module}"]
     assert survey.provider(names[0], find_distro(release)) == package
+
+
+@pytest.mark.parametrize(
+    ("name", "release", "package"),
+    [
+        ("curses", "opensuse:16.0", "ncurses-devel"),
+        ("pcap", "debian:13", "libpcap0.8-dev"),
+        ("qt6", "fedora:45", "qt6-qtbase-devel"),
+        ("mpi", "debian:13", "mpi-default-dev"),
+        ("dl", "debian:13", None),  # of the C library
+    ],
+)
+def test_a_library_that_meson_has_a_name_of_its_own_for(name, release, package):
+    said = f'../meson.build:3:1: ERROR: Dependency "{name}" not found, tried pkgconfig\n'
+    assert survey.provider(survey.errors_in(said, probes=True)[0], find_distro(release)) == package
