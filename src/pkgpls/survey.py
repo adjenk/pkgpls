@@ -249,7 +249,11 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Unable to load shared library '({_DOTTED})' or one of", _library_file),  # .NET
         (r"Couldn't find a valid ICU (package)", "libicuuc.so"),  # .NET
         (r"(cursor0) is needed to load the Qt xcb platform", "libxcb-cursor.so.0"),
-        (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found(?:, | \()tried pkg", "{}.pc"),  # Meson
+        (  # Meson
+            rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found(?:, | \()"
+            r"tried (?:config-tool and )?pkg",
+            "{}.pc",
+        ),
         (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} is required but not found", "{}.pc"),
         (rf"No package {_QUOTE}({_MODULE}){_QUOTE} found", "{}.pc"),
         (rf"Package {_QUOTE}?({_MODULE}){_QUOTE}? was not found in the pkg-config", "{}.pc"),

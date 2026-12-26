@@ -328,6 +328,9 @@ _COMPANIONS = {"fftw3-devel": "fftw3-threads-devel"}
 # Where distributions keep an MPI, so that several can be there: the loader looks in none of them
 _ASIDE = ("/usr/lib64/mpi/gcc/*/lib64", "/usr/lib64/openmpi/lib", "/usr/lib64/mpich/lib")
 _NO_LIBRARY = re.compile(r"(lib[\w+.-]+\.so[.\d]*): cannot open shared object file")
+# Where a build puts a library of its own with `make install`: the loader looks there, but in a list
+# that is made again only when it is asked for, as a package manager does (spt3g)
+_LISTED = ("/usr/local/lib", "/usr/local/lib64")
 # And its compilers are in no folder of PATH. So nobody is told of the package as an answer, for a
 # build would still not find it; here it does, for the build gets that folder too
 _MPI_PROGRAMS = ("/usr/lib64/mpi/gcc/*/bin", "/usr/lib64/openmpi/bin", "/usr/lib64/mpich/bin")
@@ -1612,6 +1615,14 @@ def run(
             lost.extend(parked)
             return not lost
 
+        def listed(error: str) -> bool:
+            """Whether the loader was told of a library that the build put where it looks."""
+            names = _NO_LIBRARY.findall(error)
+            if not install or not any(Path(d, name).is_file() for d in _LISTED for name in names):
+                return False
+            _say(progress, f"{names[0]} is where the loader looks, but not in its list: ldconfig")
+            return execute(_as_root([shutil.which("ldconfig") or "/sbin/ldconfig"]), log) == 0
+
         def aside_of(error: str, project: str) -> bool:
             """Whether it loads with a library that is here, in a folder of its own."""
             for name in dict.fromkeys(_NO_LIBRARY.findall(error)):
@@ -1877,7 +1888,7 @@ def run(
                     error = trouble(project)
                     if error:
                         flags[id(forecasts[project])].pop(_LOOK_FOR, None)
-                if error and (system_module(error) or lacks(error)):
+                if error and (listed(error) or system_module(error) or lacks(error)):
                     error = trouble(project)
                 if error and project in singles and without_it(project, singles[project], error):
                     error = trouble(project)

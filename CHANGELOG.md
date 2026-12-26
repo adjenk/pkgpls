@@ -412,7 +412,8 @@ they share a folder (spt3g); the Rust compiler that setuptools-rust asks for in 
 Open MPI is installed on openSUSE and Fedora, and its compilers, that are in no folder of PATH there,
 are given to the build; a project that tries the compiler with code that SUSE's Python makes an error
 of is built without that error (galsim); and numpy, pandas, polars or scipy is brought when a project
-says that it does not load without it (pyreadr).
+says that it does not load without it (pyreadr). When a build puts a library of its own in
+`/usr/local` and the loader was not told, `ldconfig` is run (spt3g).
 
 ## 0.5.7 (2026-12-21)
 

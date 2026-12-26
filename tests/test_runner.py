@@ -3381,7 +3381,10 @@ def test_an_mpi_out_of_path_is_installed_and_given_to_the_build(
         if any(tool in argv for tool in ("zypper", "dnf")) and package in argv:
             programs.mkdir(exist_ok=True)
         if "old" in argv and not any(w.startswith(f"PATH={programs}") for w in argv):
-            log.write(b'../meson.build:19:10: ERROR: Dependency "mpi" not found (tried pkg-config)')
+            log.write(
+                b'../meson.build:19:10: ERROR: Dependency "mpi" not found'
+                b" (tried config-tool and pkg-config)"
+            )
             log.flush()
             return 1
         return 0
@@ -3399,3 +3402,35 @@ def test_an_mpi_out_of_path_is_installed_and_given_to_the_build(
     if package:
         assert package in report.installed
     assert provider("mpi", find_distro("opensuse:16.0")) is None  # told to nobody else
+
+
+@pytest.mark.parametrize(("there", "install"), [(True, True), (True, False), (False, True)])
+def test_the_loader_is_told_of_a_library_that_a_build_put_where_it_looks(
+    tmp_path, monkeypatch, there, install
+):
+    """spt3g runs make install for its own libraries, and nothing runs ldconfig after it."""
+    monkeypatch.setattr(runner, "_LISTED", (str(tmp_path),))
+    if there:
+        (tmp_path / "libold-core.so").write_text("")
+    calls = []
+
+    def execute(argv, log):
+        calls.append(list(argv))
+        return 0
+
+    def load(python, project):
+        told = any(call[-1].endswith("ldconfig") for call in calls)
+        lost = "libold-core.so: cannot open shared object file: No such file or directory"
+        return "" if told else f"import old._core: ImportError: {lost}"
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=install,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=load,
+        read=lambda command: {},
+    )
+    assert (report.loads == ["pypi:old"]) is (there and install)
+    assert any(call[-1].endswith("ldconfig") for call in calls) is (there and install)
