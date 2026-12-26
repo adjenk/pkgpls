@@ -3482,8 +3482,10 @@ def _apart(monkeypatch, said, declared):
     def execute(argv, log):
         calls.append(list(argv))
         words = shlex.split(argv[-1]) if "sh" in argv else argv
-        if "--target" in words:
-            folder = Path(words[words.index("--target") + 1])
+        if "--target" in words or "--prefix" in argv[-1]:
+            at = "--target" if "--target" in words else "--prefix"
+            words = words if at in words else shlex.split(words[words.index("-c") + 1])
+            folder = Path(words[words.index(at) + 1].removesuffix("/both"))
             brought.append((words, (folder / "sitecustomize.py").read_text()))
             return 0
         if "apt-get" in argv or any("--no-build-isolation" in call for call in calls):
@@ -3616,7 +3618,9 @@ def test_what_is_optional_is_read_from_the_project_itself(tmp_path):
     info.mkdir()
     (info / "METADATA").write_text(
         "Metadata-Version: 2.1\nName: old\nVersion: 1.0\nRequires-Dist: attrs\n"
-        'Requires-Dist: pyspark<4.2.0,>=3.4.0; extra == "spark"\n'
+        "Provides-Extra: spark\nProvides-Extra: far\n"
+        'Requires-Dist: pyspark<3; python_version < "3" and extra == "spark"\n'
+        'Requires-Dist: pyspark<4.2.0,>=3.4.0; python_version >= "3" and extra == "spark"\n'
         'Requires-Dist: far @ https://example.org/far.zip ; extra == "far"\n'
     )
     python = tmp_path / "python"  # that has this project, and is called with -I -c CODE PROJECT
@@ -3633,6 +3637,8 @@ def test_what_talks_to_java_gets_a_jdk_when_its_failure_names_nothing(tmp_path, 
     javac = tmp_path / "jvm/java-25/bin/javac"
     javac.parent.mkdir(parents=True)
     javac.write_text("")
+    (tmp_path / "jvm/java-25/include").mkdir()
+    (tmp_path / "jvm/java-25/include/jni.h").write_text("")
     machine, which = Machine({}), shutil.which
     installed, calls = [], []
 
@@ -3665,3 +3671,161 @@ def test_what_talks_to_java_gets_a_jdk_when_its_failure_names_nothing(tmp_path, 
     )
     assert report.code == 0 and "java-25-openjdk-devel" in report.installed
     assert any(f"JAVA_HOME={javac.parent.parent}" in call for call in calls)
+
+
+def test_a_jdk_is_found_behind_the_program_that_chooses_one(tmp_path, monkeypatch):
+    """openSUSE's /usr/bin/javac is a link to /usr/bin/alts, and JAVA_HOME was /usr."""
+    programs, home = tmp_path / "usr/bin", tmp_path / "jvm/java-25-openjdk-25"
+    programs.mkdir(parents=True)
+    (programs / "alts").touch()
+    (programs / "javac").symlink_to("alts")
+    monkeypatch.setattr(runner.shutil, "which", lambda name: str(programs / name))
+    monkeypatch.setattr(runner, "_places", lambda patterns: [home])
+    assert runner._java_home() == ""
+    (home / "include").mkdir(parents=True)
+    (home / "include/jni.h").touch()
+    assert runner._java_home() == str(home)
+
+
+PIP_OF_TWO_FOLDERS = """#!/bin/sh
+while [ "$1" != --prefix ]; do shift; done
+for lib in lib lib64; do mkdir -p "$2/$lib/python3.13/site-packages/cmeel.prefix"; done
+touch "$2/lib/python3.13/site-packages/cmeel.prefix/one"
+touch "$2/lib64/python3.13/site-packages/cmeel.prefix/two"
+mkdir "$2/bin" && touch "$2/bin/cmake"
+"""
+
+
+def test_both_halves_of_a_folder_are_there_for_the_build(tmp_path, monkeypatch):
+    """pip install --target takes only the first cmeel.prefix, and says that it was there."""
+    pip = tmp_path / "pip"
+    pip.write_text(PIP_OF_TWO_FOLDERS)
+    pip.chmod(0o755)
+    monkeypatch.setattr(runner, "_in_two_folders", lambda python: True)
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: ["eigenpy>=3"])
+    monkeypatch.setattr(runner, "released", lambda *project: "")
+    monkeypatch.setattr(runner, "_development_of", lambda *given: "")
+    there = []
+
+    def execute(argv, log):
+        if "--prefix" in argv[-1]:
+            return subprocess.run(argv, check=False).returncode
+        if "--no-build-isolation" in argv:
+            folder = Path(argv[argv.index("--wheel-dir") + 1])
+            there.extend(sorted(p.name for p in (folder / "cmeel.prefix").iterdir()))
+            there.append((folder / "bin/cmake").exists())
+        if there or "apt-get" in argv:
+            return 0
+        log.write(b'Could not find a package configuration file provided by "eigenpy"\n')
+        log.flush()
+        return 1
+
+    report = runner.run(
+        [str(pip), "install", "--no-binary", "coal", "coal"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == 0 and there == ["one", "two", True]
+
+
+def test_libraries_that_are_said_one_at_a_time_are_all_brought():
+    """OpenCV's module wants libGL.so.1, and only then says that it wants libgthread too."""
+    machine = Machine({})
+    lost = [
+        "ImportError: libzbar.so.0: cannot open shared object file",
+        "ImportError: libgthread-2.0.so.0: cannot open shared object file",
+    ]
+
+    def load(python, project):
+        brought = [
+            call for call in machine.installs if set(call) & {"libzbar0t64", "libglib2.0-0t64"}
+        ]
+        return lost[len(brought)] if len(brought) < 2 else ""
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", *PIP],
+        DEBIAN,
+        install=True,
+        execute=machine.execute,
+        check=machine.check,
+        load=load,
+        read=lambda command: {},
+    )
+    assert not report.not_loading and {"libzbar0t64", "libglib2.0-0t64"} <= set(report.installed)
+
+
+@pytest.mark.parametrize("environment", [True, False])
+def test_an_mpi_out_of_the_loaders_folders_is_linked_in_the_environment(
+    tmp_path, monkeypatch, environment
+):
+    """mpi4py looks there first; and the system's own Python is not touched."""
+    mpi, venv = tmp_path / "mpich/lib64", tmp_path / "venv"
+    mpi.mkdir(parents=True)
+    (mpi / "libmpi.so.12").touch()
+    (venv / "bin").mkdir(parents=True)
+    (venv / "lib").mkdir()
+    (venv / "bin/python").symlink_to(sys.executable)
+    if environment:
+        (venv / "pyvenv.cfg").touch()
+    monkeypatch.setattr(runner, "_ASIDE", (str(mpi),))
+    monkeypatch.setattr(runner, "_python_of", lambda command: str(venv / "bin/python"))
+    monkeypatch.delenv("LD_LIBRARY_PATH", raising=False)
+    link = venv / "lib/libmpi.so.12"
+
+    def load(python, project):
+        told = str(mpi) in os.environ.get("LD_LIBRARY_PATH", "")
+        return "" if told or link.exists() else "libmpi.so.12: cannot open shared object file"
+
+    report = runner.run(
+        [str(venv / "bin/pip"), "install", "--no-binary", "mesher", "mesher"],
+        DEBIAN,
+        install=True,
+        execute=lambda argv, log: 0,
+        check=lambda names: [Check(name, OFFICIAL, installed="1") for name in names],
+        load=load,
+        read=lambda command: {},
+    )
+    assert link.is_symlink() is environment
+    assert (report.loads == ["pypi:mesher"]) is environment
+
+
+def test_modules_left_out_for_want_of_pytorch_are_built_with_it(monkeypatch):
+    """mmcv is installed without them, after it was given the pkg_resources that it imports."""
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: [])
+    monkeypatch.setattr(runner, "released", lambda *project: "")
+    monkeypatch.setattr(runner, "_folder_of", lambda python, name: "/v/torch")
+    built, brought = [], []
+    monkeypatch.setattr(runner, "_is_pure", lambda python, project: not built)
+    monkeypatch.setattr(runner, "_has_modules", lambda wheel: len(brought) == 2)
+
+    def execute(argv, log):
+        if "--target" in argv:
+            brought.append([word for word in argv if word.startswith("setuptools")])
+        elif "--no-build-isolation" in argv:
+            Path(argv[argv.index("--wheel-dir") + 1], "mmcv-2-cp313-cp313-any.whl").touch()
+            log.write(b"Skip building ext ops due to the absence of torch.\n")
+        elif "--force-reinstall" in argv:
+            built.append(argv)
+        elif "-v" in argv:
+            log.write(b"ModuleNotFoundError: No module named 'pkg_resources'\n")
+            log.flush()
+            return 1
+        log.flush()
+        return 0
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "mmcv", "mmcv"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {"pypi:mmcv": [runner.COMPILED]},
+    )
+    assert built and not report.partial and brought == [["setuptools<81"], ["setuptools<81"]]

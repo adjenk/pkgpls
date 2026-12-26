@@ -139,6 +139,7 @@ if sys.version_info >= (3, 13):
 """
 # It asks for a pybind11 from before this Python, whose own headers do not compile (pp-sketchlib)
 _OLD_PYBIND11 = re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: .*Py(?:Frame|Code|Thread)[OS]")
+NEEDS = "does not declare that its build needs {0}"
 _WHY_APART = {
     "exec": "was written for a Python before 3.13, whose exec() it gets for this build",
     "pybind11": "asks for a pybind11 from before this Python, and gets a later one",
@@ -356,6 +357,8 @@ _SAME_RELEASE = {"torch"}
 _NO_TORCH = re.compile(
     r"\btorch/(?:extension|torch)\.h\b|package configuration file provided by \"Torch\""
 )
+# And what one says that then goes on without its compiled modules: mmcv, and those that follow it
+_WITHOUT_TORCH = re.compile(r"\bskip\w* .{0,60}\b(?:absence of|without|no) (?:py)?torch\b", re.I)
 _LIMITED = ("PIP_BUILD_CONSTRAINT", "PIP_CONSTRAINT")  # the second for a pip before 25.3
 
 # Debian's libfftw3-dev has both, and so have the others: a project that wants FFTW can want this
@@ -963,6 +966,7 @@ def run(
         settling: Future[tuple[str, bytes]] | None = None
         tools_at: dict[int, str] = {}  # the programs that pip brought for the build of each
         with_torch: set[int] = set()  # the forecasts of those that did not declare it
+        lacked: dict[int, list[str]] = {}  # all that was brought for the build of each, apart
         hopeless: dict[str, str] = {}  # what a long build said, that nothing was found to do about
         lost: list[str] = []  # not built at the same time as the others: each has its turn alone
 
@@ -1343,9 +1347,9 @@ def run(
                 for folder in [d for d in mpi[0].parent.glob("lib*") if [*d.glob("libmpi.so*")]]:
                     path = f"-Wl,-rpath,{folder}"
                     given["LDFLAGS"] = [*given.get("LDFLAGS", []), path]
-            javac = shutil.which("javac") if JNI in names and "JAVA_HOME" not in os.environ else ""
-            if install and javac:
-                given["JAVA_HOME"] = [str(Path(javac).resolve().parent.parent)]
+            java = install and JNI in names and "JAVA_HOME" not in os.environ
+            if java and (home := _java_home()):
+                given["JAVA_HOME"] = [home]
             if many and keep and (at := _links_of(many[0])):
                 given[_AT] = [at]
             more = [
@@ -1461,13 +1465,17 @@ def run(
             """How a project is built with what it forgot to declare: that is brought to a folder
             of its own first, with what it did declare, for pip brings nothing to such a build."""
             pip, mine = command[: command.index("install")], list(left)
-            tools = [_TO_BUILD.get(name, "setuptools"), "wheel", "numpy", "Cython"]
-            tools += ["setuptools"] if name == "pybind11" else []
+            names = lacked.setdefault(id(mine[0]), []) if len(mine) == 1 else []
+            names += [name] if name not in names else []
+            chosen = [_TO_BUILD[one] for one in names if one in _TO_BUILD]
+            if not any(one.startswith("setuptools") for one in chosen):
+                chosen.append("setuptools")
+            tools = [*chosen, "wheel", "numpy", "Cython"]
             own, _, version = project.partition("==")
             declared = [
                 one
                 for one in declared_by(source_of(own, version))
-                if not _of_python(_name_in(one)) and not (name == "pybind11" == _name_in(one))
+                if not _of_python(_name_in(one)) and _name_in(one) not in _TO_BUILD.keys() & names
             ]
             Path(folder, "sitecustomize.py").write_text(OLD_EXEC)
             # Nor does it take limits for one: they are for what is brought here
@@ -1476,12 +1484,25 @@ def run(
             if len(mine) == 1:
                 tools_at[id(mine[0])] = str(Path(folder, "bin"))
             wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
-            bring = [*pip, "install", "--quiet", "--target", folder, *tools]
-            if declared and name == "torch":
+            both = _in_two_folders(_python_of(command))
+            # With --target, pip leaves out the half of a folder that is in both, as cmeel.prefix
+            at = Path(folder, "both")
+            where = ["--prefix", str(at), "--ignore-installed"] if both else ["--target", folder]
+            bring = [*pip, "install", "--quiet", *where, *tools]
+            if declared and "torch" in names:
                 bring += declared
             elif declared:
                 # One of them for an older Python, as numpy==1.21, must not take the rest away
                 bring = ["sh", "-c", f"{shlex.join([*bring, *declared])} || {shlex.join(bring)}"]
+            if both:
+                at.mkdir(exist_ok=True)
+                (at / "lib").mkdir(exist_ok=True)
+                if not (at / "lib64").is_symlink():
+                    (at / "lib64").symlink_to("lib")
+                moved = f"{shlex.quote(str(at))}/lib/python3*/site-packages/*"
+                to = shlex.quote(folder)
+                script = f"{shlex.join(bring)} && mv {moved} {to}/ && mv {to}/both/bin {to}/bin"
+                bring = ["sh", "-c", script]
             return _Apart(
                 bring,
                 ["env", f"PYTHONPATH={folder}", *wheel, "--no-binary", ":all:", project],
@@ -1498,7 +1519,7 @@ def run(
             project = command[at[0][1]]
             if whose and named(whose) != at[0][0]:
                 project = whose  # one that this project depends on
-            why = _WHY_APART.get(name) or f"does not declare that its build needs {name}"
+            why = _WHY_APART.get(name) or NEEDS.format(name)
             _say(progress, f"{project} {why}")
             if name == "torch" and not torch_from(settling.result()[0] if settling else ""):
                 return False
@@ -1716,6 +1737,18 @@ def run(
                         if before:
                             os.environ["LD_LIBRARY_PATH"] = before
                     if ready:
+                        if (
+                            name.startswith("libmpi.")
+                            and install
+                            and (venv / "pyvenv.cfg").exists()
+                        ):
+                            # Where mpi4py looks first. Only in the environment of this command
+                            to = venv / "lib" / name
+                            with contextlib.suppress(OSError):
+                                to.symlink_to(file)
+                                _say(progress, f"{to} is a link to {file}, for mpi4py to find it")
+                                if not trouble(project):
+                                    return True
                         advice = ASIDE.format(name, file.parent, project.partition(":")[2])
                         if name.startswith("libmpi."):
                             advice += MPI4PY.format(file.parent, name, Path(python).parent.parent)
@@ -1775,16 +1808,33 @@ def run(
                 _say(progress, f"{name} was {why}, building again")
                 with tempfile.TemporaryDirectory(prefix="pkgpls-whole-") as folder:
                     build = [*_wheel(one, folder), "-v", "--no-cache-dir", word]
+                    given = searching([forecasts[project]]) or ["env"]
+                    if names := lacked.get(id(forecasts[project]), []):
+                        parts = apart(names[-1], word, folder, [forecasts[project]])
+                        if execute(parts.bring, log):
+                            break
+                        build = [*parts.build, "-v", "--no-cache-dir"]
+                        given = [w for w in given if w.partition("=")[0] not in _LIMITED]
                     log.flush()
                     start = log.tell()
-                    code = execute([*(searching([forecasts[project]]) or ["env"]), *build], log)
+                    code = execute([*given, *build], log)
                     said = _read(report.log, start)
                     built = [file for file in Path(folder).glob("*.whl") if _has_modules(file)]
                     if not code and built:
                         again = ["install", "--force-reinstall", "--no-deps", str(built[0])]
                         if execute([*pip, *again], log) == 0:
                             return
-                if not (helps(said, [forecasts[project]]) or skipped(said)):
+                left = [forecasts[project]]
+                forgot = "torch" if _WITHOUT_TORCH.search(said) else forgets(said, word)
+                if forgot in lacked.get(id(left[0]), []):
+                    forgot = ""
+                if forgot == "torch" and not torch_from(settling.result()[0] if settling else ""):
+                    forgot = ""
+                if forgot:
+                    _say(progress, f"{name} {_WHY_APART.get(forgot) or NEEDS.format(forgot)}")
+                    lacked.setdefault(id(left[0]), []).append(forgot)
+                    continue
+                if not (helps(said, left) or skipped(said)):
                     break
             errors = [line.strip() for line in said.splitlines() if _COMPILER.search(line)]
             report.partial[project] = (errors or ["the log does not say why"])[0][:MAX_WIDTH]
@@ -1964,12 +2014,16 @@ def run(
                     error = trouble(project)
                     if error:
                         flags[id(forecasts[project])].pop(_LOOK_FOR, None)
-                absent = _NO_LIBRARY.findall(error)
-                is_here = bool(absent) and all(map(_aside, absent))
-                if error and (
-                    listed(error) or system_module(error) or (not is_here and lacks(error))
-                ):
-                    error = trouble(project)
+                for _ in range(MAX_ROUNDS):  # OpenCV says one library at a time
+                    absent = _NO_LIBRARY.findall(error)
+                    is_here = bool(absent) and all(map(_aside, absent))
+                    if not error or not (
+                        listed(error) or system_module(error) or (not is_here and lacks(error))
+                    ):
+                        break
+                    same_as, error = error, trouble(project)
+                    if error == same_as:
+                        break
                 if error and project in singles and without_it(project, singles[project], error):
                     error = trouble(project)
                 asked_for: set[str] = set()
@@ -1993,8 +2047,9 @@ def run(
                     if execute([*pip, "install", "--quiet", wanted], log):
                         break
                     error = trouble(project)
+                if error and aside_of(error, project):
+                    error = trouble(project)
                 if error:
-                    aside_of(error, project)
                     report.not_loading[project] = error
                 else:
                     report.loads.append(project)
@@ -2114,6 +2169,15 @@ sys.exit(3 if sysconfig.get_path("purelib", vars={"base": "/x", "platbase": "/x"
 """
 
 
+def _java_home() -> str:
+    """The folder of a JDK. /usr/bin/javac can be a link to it, or to what chooses among them."""
+    javac = shutil.which("javac")
+    homes = [Path(javac).resolve().parent.parent] if javac else []
+    homes += _places(("/usr/lib/jvm/*", "/usr/lib64/jvm/*"))[::-1]
+    fits = (home for home in homes if _is_file(home / "include" / JNI))
+    return str(next((home.resolve() for home in fits), ""))
+
+
 def _in_two_folders(python: str) -> bool:
     """Whether pip puts what is compiled apart from what is not, as in openSUSE and Fedora."""
     return bool(python) and _says_so(python, _TWO, "")
@@ -2121,9 +2185,14 @@ def _in_two_folders(python: str) -> bool:
 
 _OPTIONAL = """
 import importlib.metadata, sys
+from pip._vendor.packaging.requirements import Requirement
+own = importlib.metadata.metadata(sys.argv[1])
 for line in importlib.metadata.requires(sys.argv[1]) or []:
-    if "extra ==" in line:
-        print(line.partition(";")[0].strip())
+    one = Requirement(line)
+    extras = own.get_all("Provides-Extra") or []
+    if one.marker and not one.url and not one.marker.evaluate({"extra": ""}):
+        if any(one.marker.evaluate({"extra": extra}) for extra in extras):
+            print(f"{one.name}{one.specifier}")
 """
 
 

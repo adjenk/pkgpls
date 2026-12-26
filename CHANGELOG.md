@@ -423,7 +423,10 @@ leaves what a build needs in two folders, `lib` and `lib64`, it is brought to on
 request for a package is also read when its name is on the next line (Boost.Program_options). `jni.h`
 and `javac` have their JDK on openSUSE Leap, Fedora, RHEL, Amazon Linux and Arch, and a build that
 talks to Java gets `JAVA_HOME`. A project that does not load without something that it calls optional
-gets that, in the version that it asks for (Apache Sedona, PySpark).
+gets that, in the version that it asks for (Apache Sedona, PySpark). Libraries
+that a module names one at a time are all installed (OpenCV), an MPI out of the loader's folders is
+linked in the virtual environment, where mpi4py looks first, and modules that a project left out for
+want of PyTorch are built with it.
 
 ## 0.5.7 (2026-12-21)
 
