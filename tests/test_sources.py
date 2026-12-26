@@ -227,3 +227,12 @@ def test_a_release_whose_source_lacks_its_own_files_is_in_its_repository(
 )
 def test_the_folder_of_a_repository_that_pip_can_build(files, folder):
     assert sources._project_in(set(files)) == folder
+
+
+@pytest.mark.parametrize(
+    ("folder", "files", "many"), [("src", 8, True), ("src", 7, False), ("tests", 8, False)]
+)
+def test_a_source_with_many_files_to_compile(folder, files, many):
+    """pygplates has CMake and no setup.py, and a build of it that begins again takes 25 minutes."""
+    archive = packed(*(f"old-1/{folder}/{n}.cpp" for n in range(files)), "old-1/CMakeLists.txt")
+    assert ("many-files" in sources.names_of_source(archive)) is many

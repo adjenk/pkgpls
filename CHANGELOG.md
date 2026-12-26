@@ -95,7 +95,7 @@ What a build gets for itself alone, and is told about in the report, now also co
 - A function that was Python's own, and that the compiler says is now there without its `_`, is given
   to an older source by that name: psycopg2-yugabytedb on Python 3.13.
 - `pkgpls run --install` installs ccache with the compiler, if the distribution has it, so that a
-  build that has to begin again does not compile the same files twice. It keeps them in
+  build of many files that has to begin again does not compile the same files twice. It keeps them in
   `~/.cache/pkgpls`, 2 GB at most, and the links that give pip's folders a name that stays.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit
   (nanobind 3 for gemmi), a forgotten `<algorithm>` is given, and `klu.h` and the others of

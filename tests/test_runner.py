@@ -2708,10 +2708,10 @@ def test_what_the_compiler_writes_keeps_its_name(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("compiled", "release", "asks"),
+    ("many", "release", "asks"),
     [(True, "debian:13", True), (False, "debian:13", False), (True, "rhel:9", False)],
 )
-def test_a_project_is_compiled_with_what_keeps_it(monkeypatch, compiled, release, asks):
+def test_a_project_is_compiled_with_what_keeps_it(monkeypatch, many, release, asks):
     """RHEL has ccache only in EPEL, and nobody asked for another repository."""
     got, builds = set(), []
     monkeypatch.setattr(runner, "_ccache", lambda: "/usr/bin/ccache" if "ccache" in got else "")
@@ -2730,7 +2730,7 @@ def test_a_project_is_compiled_with_what_keeps_it(monkeypatch, compiled, release
         execute=execute,
         check=lambda names: [Check(name, OFFICIAL) for name in names],
         load=lambda python, project: "",
-        read=lambda command: {"pypi:old": ["compiled"] if compiled else ["x"]},
+        read=lambda command: {"pypi:old": ["many-files"] if many else ["compiled"]},
     )
     assert report.code == 0
     given = [word for word in builds[0] if word.startswith(("PATH=", "PKGPLS_AT="))]

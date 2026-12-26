@@ -67,6 +67,10 @@ RUNS = "runs:"
 _CALL = r"(?:\bwhich|\b(?:run|call|check_call|check_output|Popen|system))\(\s*[\[(]?\s*f?['\"]"
 _FIRST = r"\[\s*['\"](?=\w+['\"],\s*(?:['\"]-|[a-z_]))"  # and options, or a variable
 _RUNS = re.compile(rf"(?:{_CALL}|{_FIRST})(cmake|msgfmt)(?=['\" ])")
+# With as many files to compile, to begin a build again takes minutes, whatever builds it
+MANY_FILES = "many-files"
+_MANY = 8
+_ONE_BY_ONE = (".c", ".cc", ".cpp", ".cxx", ".C", ".pyx")
 COMPILED = "compiled"  # its setup.py has modules to compile, and can go on without them
 _EXTENSION = re.compile(r"\bExtension\(")
 _REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings these as wheels
@@ -260,6 +264,10 @@ def names_of_source(archive: bytes) -> list[str]:
             for header in _INCLUDE.findall(text) + _EXTERN.findall(text):
                 if header.lstrip("./") not in ends:
                     names[header] = None
+    code = [p for p in there if p.suffix in _ONE_BY_ONE]
+    code = [p for p in code if not _ASIDE.search("/".join(p.parts[1:]))]
+    if len(code) >= _MANY:
+        names[MANY_FILES] = None
     names |= {f"{RUNS}{name}": None for name in sorted(runs) if name not in brought}
     wheels = {name.lower() for name in _REQUIRED.findall(brought)}
     asked = [name.partition(":")[2].lower() for name in names if name.startswith("cmake:")]

@@ -37,6 +37,7 @@ from .needs import BESIDE, RECIPES, is_manifest, named, needs_of, projects_in
 from .sources import (
     COMPILED,
     IN_WHEEL,
+    MANY_FILES,
     NO_CONFIGURE,
     QMAKE,
     RUNS,
@@ -635,7 +636,7 @@ def _forecast(
     if asked is None:
         return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
-    others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL)
+    others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL, MANY_FILES)
     words = [word for word in asked if not word.startswith(others)]
     proofs: dict[str, set[bool]] = {}
     for word in words:
@@ -778,7 +779,7 @@ def run(
         before = {package for one in forecasts.values() for package in one.now}
         if projects:
             before |= {tool for name in _TOOLCHAIN if (tool := provider(name, distro))}
-            if any(COMPILED in words for words in asked.values()):
+            if any(MANY_FILES in words for words in asked.values()):
                 ccache = provider("bin:ccache", distro)
                 before |= {ccache} if ccache and "@" not in ccache else set()
         get(before)
@@ -1129,6 +1130,8 @@ def run(
         def searching(left: Iterable[_Forecast]) -> list[str]:
             """What the environment of these builds needs besides the packages."""
             left = list(left)
+            mine = [p for p, one in forecasts.items() if len(left) == 1 and one is left[0]]
+            many = [project for project in mine if MANY_FILES in asked.get(project, ())]
             versions = {one.qt for one in left} - {""}
             qt = versions.pop() if len(versions) == 1 else ""
             if install and qt and not qmakes.get(qt) and (program := _qmake_of(qt)):
@@ -1144,14 +1147,14 @@ def run(
                 programs.append(small_compilers(small[id(left[0])]))
             elif len(left) == 1 and id(left[0]) in patient:
                 programs.append(small_compilers(None))
-            elif len(left) == 1 and [kept(name) for name in _COMPILERS] and keep:
+            elif many and keeping():
+                for name in _COMPILERS:
+                    kept(name)
                 programs.append(keep[0])
             paths = _searching(links, ":".join(filter(None, programs)), str(found))
             given = dict(flags.get(id(left[0]), {})) if len(left) == 1 else {}
-            if len(left) == 1 and keep:
-                own = next((p for p, one in forecasts.items() if one is left[0]), "")
-                if at := _links_of(own):
-                    given[_AT] = [at]
+            if many and keep and (at := _links_of(many[0])):
+                given[_AT] = [at]
             more = [
                 f"{name}={' '.join(filter(None, (usual(name), *some)))}"
                 for name, some in given.items()
