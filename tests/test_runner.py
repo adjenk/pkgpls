@@ -2398,6 +2398,7 @@ def test_the_day_of_a_source_is_not_before_its_python(monkeypatch, released, day
         ),
         ("error: [Errno 2] No such file or directory: 'requirements.txt'", "requirements.txt"),
         ("cc1plus: fatal error: src/old.cpp: No such file or directory", "src/old.cpp"),
+        ("include could not find requested file:\n\n    cmake/own.cmake\n", "cmake/own.cmake"),
         ("x.c:1:10: fatal error: zz9.h: No such file or directory", ""),
     ],
 )
@@ -2459,3 +2460,39 @@ def test_the_end_says_what_was_imported(
     said = f"imported, with their compiled modules: {imported}\n"
     assert (said in out) if imported else ("imported" not in out)
     assert (cli.ALL_AT_ONCE in out) is hint
+
+
+@pytest.mark.parametrize(
+    ("release", "said", "added"),
+    [
+        ("opensuse:16.0", "  krb5 libpq5 libressl-devel postgresql-devel\n", True),
+        ("tumbleweed", "  libressl-devel postgresql-devel\n", True),
+        ("opensuse:16.0", "  libpq5 postgresql-devel\n", False),
+        ("opensuse:16.0", "Problem: the installed libressl-devel conflicts with it\n", False),
+        ("fedora:44", "  libressl-devel\n", False),
+    ],
+)
+def test_libressl_does_not_take_the_place_of_openssl(release, said, added):
+    """psycopg2-yugabytedb: after libressl-devel, zypper refuses all that needs OpenSSL itself."""
+    calls = []
+
+    def execute(argv, log):
+        calls.append(argv)
+        if "--dry-run" in argv:
+            log.write(said.encode())
+            log.flush()
+        elif argv == ["make"] and len(calls) == 1:
+            log.write(b"fatal error: libpq-fe.h: No such file or directory\n")
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["make"],
+        find_distro(release),
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+    )
+    assert ("libopenssl-devel" in report.installed) is added
+    assert any("libopenssl-devel" in call for call in calls) is added

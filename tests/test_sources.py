@@ -186,6 +186,7 @@ def packed(*names):
     [
         ("https://github.com/who/old", "_cmake", True),  # mlinsights
         ("https://github.com/who/old/", "_cmake", True),
+        ("https://github.com/who/old", "cmake/own.cmake", True),  # cryptoauthlib, from its lib
         ("https://github.com/who/old", "setup.py", False),  # PyPI has it
         ("https://github.com/who/old", "made.c", False),  # neither has: a step was to write it
         ("https://example.org/who/old", "_cmake", False),
@@ -199,7 +200,7 @@ def test_a_release_whose_source_lacks_its_own_files_is_in_its_repository(
     replies = {
         f"{sources.PYPI}old/json": json.dumps({"info": info}).encode(),
         sources.TAGS.format("who", "old", "v1.0"): packed(
-            "old-1.0/_cmake/x.txt", "old-1.0/setup.py"
+            "old-1.0/_cmake/x.txt", "old-1/lib/cmake/own.cmake", "old-1.0/setup.py"
         ),
     }
 

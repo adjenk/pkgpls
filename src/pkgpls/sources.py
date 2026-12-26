@@ -138,7 +138,8 @@ def _paths(archive: bytes) -> set[str]:
 
 
 def _has(paths: set[str], file: str) -> bool:
-    return any(path == file or path.startswith(f"{file}/") for path in paths)
+    """Whether this file or folder is there. A build names it from the folder it is in."""
+    return any(f"/{file}/" in f"/{path}/" for path in paths)
 
 
 def unpacked(archive: bytes, folder: Path) -> Path | None:

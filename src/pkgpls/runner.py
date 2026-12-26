@@ -271,6 +271,7 @@ _OWN_FILE = re.compile(
     r"/pip-\w+-\w+/[\w.-]+_[0-9a-f]{32}/([\w./+-]+)[^\n]{0,3}(?: does not exist|: No such file)"
     r"|No such file or directory: ['\"]([\w+-][\w./+-]*\.\w+)['\"]"
     r"|fatal error: ([\w+-][\w./+-]*\.(?:c|cc|cpp|cxx)): No such file"
+    r"|include could not find requested file:\s+([\w./+-]+)"  # cryptoauthlib
 )
 IN_ITS_TAG = (
     "the source of {0} {1} on PyPI came without its own {2}, and the project's repository has it at"
@@ -562,6 +563,7 @@ def _stem(name: str) -> str:
 
 _OPENSSL = [f"perl:{name}" for name in ("FindBin", "IPC::Cmd", "File::Compare", "File::Copy")]
 _OPENSSL += ["bin:perl", "perl:Time::Piece"]
+_LIBRESSL, _OPENSSL_OF_SUSE = "libressl-devel", "libopenssl-devel"
 MAX_OF_CRATES = 6
 
 
@@ -661,6 +663,19 @@ def run(
     watch = watched(functools.partial(_say, progress)) if install else contextlib.nullcontext()
     with os.fdopen(descriptor, "wb") as log, watch:
 
+        def swaps_openssl(names: Sequence[str]) -> bool:
+            """Whether zypper is about to bring LibreSSL for a package that takes either, as
+            postgresql-devel. From then on it refuses all that needs OpenSSL itself."""
+            if not distro.id.startswith(("opensuse", "tumbleweed")) or _LIBRESSL in names:
+                return False
+            log.flush()
+            start = log.tell()
+            _install(distro.install_command(names, unattended=True) + " --dry-run", execute, log)
+            said = _read(report.log, start)
+            if _LIBRESSL not in said or "Problem:" in said:
+                return False
+            return all(c.verdict == OFFICIAL and not c.installed for c in check([_OPENSSL_OF_SUSE]))
+
         def get(packages: Iterable[str]) -> bool:
             """Whether any of them was installed."""
             packages = set(packages)
@@ -677,8 +692,11 @@ def run(
                 return False
             if not good:
                 return False
-            _say(progress, f"installing {' '.join(good)}")
             repositories = {package.partition("@")[0]: package for package in new}
+            if swaps_openssl(good):
+                good.append(_OPENSSL_OF_SUSE)
+                repositories[_OPENSSL_OF_SUSE] = _OPENSSL_OF_SUSE
+            _say(progress, f"installing {' '.join(good)}")
 
             def fails(names: Sequence[str]) -> bool:
                 line = distro.install_command([repositories[n] for n in names], unattended=True)
