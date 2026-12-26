@@ -432,7 +432,9 @@ place of 3, and no build asks for CUDA for having found it. It says so, and `PIP
 index in the command keeps the choice. Doxygen, Sphinx and LaTeX are no longer
 installed because CMake said that it went on without them, when it is another thing that failed. A build that lacks scipy or says in
 its own words that it requires torch gets it, one that writes a version as `>=3.6.*`, which no tool
-takes now, is read without the asterisk, and CMake's GD has its package.
+takes now, is read without the asterisk, and CMake's GD has its package. A module that
+does not load is built again with the path to the MPI that it is linked with, and with the CBLAS
+that openSUSE's GSL leaves out.
 
 ## 0.5.7 (2026-12-21)
 

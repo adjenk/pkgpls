@@ -323,6 +323,8 @@ _LAST_CPP = "PKGPLS_LAST_CPP"  # the same, of those that compile C++
 # A name of PyTorch with a string in it. C++ has two kinds of them since 2015, Ss and __cxx11, and
 # a project can ask for the one that the PyTorch of its time was built with
 _OTHER_STRINGS = re.compile(r"undefined symbol: (_ZNK?(?:3c10|2at|5torch)\w*)")
+_NO_CBLAS = re.compile(r"libgsl\.so[.\d]*: undefined symbol: cblas_")
+GSL_CBLAS = "-Wl,--push-state,--no-as-needed -lgslcblas -Wl,--pop-state"
 _STRINGS = "-D_GLIBCXX_USE_CXX11_ABI="
 _NO_PIC = re.compile(r"recompile with -fPIC")
 _LAST_WORD = "PKGPLS_LAST"  # what the compiler is given after all that the build gives it
@@ -1811,18 +1813,35 @@ def run(
             patient.add(id(forecasts[project]))
             return True
 
+        def without_cblas(project: str, error: str) -> bool:
+            """Whether the system's GSL leaves it to who uses it to bring a CBLAS, and none came:
+            openSUSE's does, and `-lgsl` alone then builds a module that does not load."""
+            given = flags.setdefault(id(forecasts[project]), {}).setdefault("LDFLAGS", [])
+            if not _NO_CBLAS.search(error) or GSL_CBLAS in given:
+                return False
+            given.append(GSL_CBLAS)
+            return True
+
         def beside_it(project: str, error: str) -> bool:
             """Whether it lacks its own library, that was put beside its module: simgrid's."""
             given = flags.setdefault(id(forecasts[project]), {})
             sites = list(Path(python).parent.parent.glob("lib/python3*/site-packages"))
+            missing = _NO_LIBRARY.findall(error)
+            where = "$ORIGIN"
             if " does not look beside it for " not in error and not any(
-                (site / name).is_file() for name in _NO_LIBRARY.findall(error) for site in sites
+                (site / name).is_file() for name in missing for site in sites
             ):
-                return False
+                # Or one in a folder that the loader does not look in, that its own modules ask for:
+                # what fails can also be another project that it imports, as mpi4py
+                own = project.partition(":")[2]
+                there = [file for name in missing for file in _aside(name)[:1]]
+                if not there or not _asks_for(python, own, there[0].name):
+                    return False
+                where = str(there[0].parent)
             # Meson takes a path like this out when it installs, but not one that the user gave
             tools = declared_by(source_of(project.partition(":")[2], ""))
             meson = any(tool.startswith("meson") for tool in tools)
-            name, path = ("LDFLAGS", "-Wl,-rpath,$ORIGIN") if meson else (_LOOK_FOR, "$ORIGIN")
+            name, path = ("LDFLAGS", f"-Wl,-rpath,{where}") if meson else (_LOOK_FOR, where)
             if path in given.get(name, []):
                 return False
             given.setdefault(name, []).append(path)
@@ -2045,6 +2064,9 @@ def run(
                 if install and project in singles and other_strings(project, error):
                     whole(project, singles[project], "built for the strings of another PyTorch")
                     error = trouble(project)
+                if install and project in singles and without_cblas(project, error):
+                    whole(project, singles[project], "built without the CBLAS that GSL needs here")
+                    error = trouble(project)
                 if install and project in singles and beside_it(project, error):
                     whole(project, singles[project], "built without a path to its own library")
                     error = trouble(project)
@@ -2184,6 +2206,17 @@ sys.exit(3 if here and one.files and not any(map(compiled, one.files)) else 0)
 """
 
 
+# The names of the libraries that it is linked with are whole words in a module
+_LINKED = """
+import sys
+from importlib import metadata
+for file in metadata.files(sys.argv[1]) or []:
+    if ".so" in file.name and file.locate().is_file():
+        if b"\\0" + sys.argv[2].encode() + b"\\0" in file.locate().read_bytes():
+            sys.exit(3)
+"""
+
+
 def _has_lines(file: Path | None) -> bool:
     return bool(file and file.is_file() and file.stat().st_size)
 
@@ -2252,10 +2285,10 @@ def _is_pure(python: str, project: str) -> bool:
     return _says_so(python, _PURE, project)
 
 
-def _says_so(python: str, asks: str, project: str) -> bool:
+def _says_so(python: str, asks: str, *words: str) -> bool:
     try:
         done = subprocess.run(  # noqa: S603 as in _load
-            [python, "-I", "-c", asks, project], capture_output=True, timeout=MAX_LOAD, check=False
+            [python, "-I", "-c", asks, *words], capture_output=True, timeout=MAX_LOAD, check=False
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -2265,6 +2298,11 @@ def _says_so(python: str, asks: str, project: str) -> bool:
 def _lost_its_modules(python: str, project: str) -> bool:
     """Whether what was built for this platform has nothing compiled."""
     return _says_so(python, _LOST, project)
+
+
+def _asks_for(python: str, project: str, library: str) -> bool:
+    """Whether a compiled module of this project itself is linked with this library."""
+    return _says_so(python, _LINKED, project, library)
 
 
 def _has_modules(wheel: Path) -> bool:

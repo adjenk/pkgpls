@@ -2980,6 +2980,69 @@ def test_a_module_is_told_to_look_beside_itself_for_its_own_library(
     assert bool(report.not_loading) is not beside
 
 
+def _loads_once_built_again(monkeypatch, tmp_path, error):
+    """The flags of each build of a project that does not load, with this error, the first time."""
+    monkeypatch.setattr(runner, "_has_modules", lambda wheel: True)
+    monkeypatch.setattr(runner, "_lost_its_modules", lambda python, project: False)
+    monkeypatch.setattr(runner, "source_of", lambda *_: b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: ["meson-python"])
+    monkeypatch.delenv("LDFLAGS", raising=False)
+    builds = []
+
+    def execute(argv, log):
+        if "wheel" in argv:
+            builds.extend(word for word in argv if word.startswith("LDFLAGS="))
+            Path(argv[argv.index("--wheel-dir") + 1], "own.whl").touch()
+        return 0
+
+    report = runner.run(
+        [f"{tmp_path}/bin/python", "-m", "pip", "install", "--no-binary", "own", "own"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "" if builds else error,
+        read=lambda command: {},
+    )
+    return report, builds
+
+
+@pytest.mark.parametrize("own", [True, False])
+def test_a_module_linked_with_a_library_kept_aside_gets_the_path_to_it(monkeypatch, tmp_path, own):
+    """fluidfft-fftwmpi: a link in the environment is for mpi4py, and not for its own module."""
+    aside = tmp_path / "openmpi5/libmpi.so.40"
+    aside.parent.mkdir()
+    aside.touch()
+    monkeypatch.setattr(runner, "_aside", lambda library: [aside])
+    monkeypatch.setattr(runner, "_asks_for", lambda python, project, library: own)
+    error = (
+        "import fluidfft_fftwmpi.fft2d.mpi_with_fftwmpi2d: ImportError: libmpi.so.40: cannot open"
+        " shared object file: No such file or directory"
+    )
+    report, builds = _loads_once_built_again(monkeypatch, tmp_path, error)
+    assert builds == ([f"LDFLAGS=-Wl,-rpath,{aside.parent}"] if own else [])
+    assert bool(report.not_loading) is not own
+
+
+def test_a_module_gets_the_cblas_that_the_gsl_of_the_system_does_not_bring(monkeypatch, tmp_path):
+    """lintegrate and pygsl-lite, on openSUSE."""
+    error = "import lintegrate: ImportError: /lib64/libgsl.so.28: undefined symbol: cblas_ctrmv"
+    report, builds = _loads_once_built_again(monkeypatch, tmp_path, error)
+    assert builds == [f"LDFLAGS={runner.GSL_CBLAS}"] and not report.not_loading
+
+
+def test_a_library_is_asked_for_by_the_modules_of_the_project_itself(tmp_path):
+    site = tmp_path / "site"
+    (site / "own-1.0.dist-info").mkdir(parents=True)
+    (site / "own-1.0.dist-info/METADATA").write_text("Metadata-Version: 2.1\nName: own\n")
+    (site / "own-1.0.dist-info/RECORD").write_text("own.so,,\n")
+    (site / "own.so").write_bytes(b"ELF\0libmpi.so.40\0libc.so.6\0")
+    given = f"import sys; sys.path.insert(0, {str(site)!r})\n" + runner._LINKED
+    for library, code in (("libmpi.so.40", 3), ("libmpi.so.4", 0)):
+        done = subprocess.run([sys.executable, "-I", "-c", given, "own", library], check=False)
+        assert done.returncode == code
+
+
 def test_what_stays_in_memory_of_a_package_that_did_not_load_is_not_loaded(tmp_path):
     """ffcv without Pillow: its _libffcv was imported before the error, and Python gives it."""
     (tmp_path / "ff").mkdir()
