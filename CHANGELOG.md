@@ -116,7 +116,8 @@ What a build gets for itself alone, and is told about in the report, now also co
   project did not: now it says what that lacks. `pkg_resources`, that setuptools 82 took away, is
   installed for a project that needs it to run (fastwsgi).
 - C that an older Cython made is made again from the .pyx file beside it when it is compiled, also
-  when setup.py names only the C (cosmic-profiles).
+  when setup.py names only the C (cosmic-profiles). A `.pxi` that the source came without is told,
+  with the release of the project's repository that has it.
 - A clang without memory was not seen as such through ccache, and its source was not compiled again
   alone (eigenpy).
 - A build that runs `python`, where there is only `python3` and pip was called by its whole path, is

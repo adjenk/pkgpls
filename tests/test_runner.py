@@ -3129,3 +3129,30 @@ def test_what_a_project_needs_to_run_and_setuptools_took_away_is_brought(module,
     )
     bring = ["/usr/bin/python3", "-m", "pip", "install", "--quiet", "setuptools<81"]
     assert (bring in calls) is brought and bool(report.wants) is not brought
+
+
+def test_a_pxi_that_a_source_came_without_is_a_file_of_its_own():
+    said = "a/helper.pyx:11:0: 'array_defs.pxi' not found\n"
+    assert [next(filter(None, found)) for found in runner._OWN_FILE.findall(said)] == [
+        "array_defs.pxi"
+    ]
+
+
+def test_old_c_that_cython_cannot_make_again_is_not_mended_with_flags(monkeypatch):
+    monkeypatch.setattr(runner, "_settle", lambda *_: ("", b""))
+    old = "a.c:9:2: error: too few arguments to function \u2018_PyLong_AsByteArray\u2019\n"
+    more = "a.c:1:2: error: implicit declaration of function \u2018_PyList_Extend\u2019; did you"
+    calls = []
+
+    def execute(argv, log):
+        calls.append(" ".join(argv))
+        again = "Error compiling Cython file:\n" if "CYTHON_FORCE_REGEN=1" in calls[-1] else ""
+        log.write(f"{again}{old}{more} mean \u2018PyList_Extend\u2019?\n".encode())
+        log.flush()
+        return 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code
+    assert any("CYTHON_FORCE_REGEN=1" in call for call in calls)
+    assert not any("-D_PyList_Extend" in call for call in calls)

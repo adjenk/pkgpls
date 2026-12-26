@@ -381,6 +381,7 @@ _OWN_FILE = re.compile(
     r"|No such file or directory: ['\"]([\w+-][\w./+-]*\.\w+)['\"]"
     r"|fatal error: ([\w+-][\w./+-]*\.(?:c|cc|cpp|cxx)): No such file"
     r"|include could not find requested file:\s+([\w./+-]+)"  # cryptoauthlib
+    r"|\.p(?:yx|xd|xi):\d+:\d+: '([\w./+-]+\.pxi)' not found"  # Cython, cosmic-profiles
 )
 IN_ITS_TAG = (
     "the source of {0} {1} on PyPI came without its own {2}, and the project's repository has it at"
@@ -999,6 +1000,8 @@ def run(
                 patient.add(id(mine[0]))
                 _say(progress, "its C is of an older Cython: made again from its .pyx files")
                 return True
+            if _CYTHON in given and "Error compiling Cython file" in text:
+                return False  # what the old C still says is not to be mended with flags
             new = False
             last = given.setdefault(_LAST_WORD, [])
             for name in ("CFLAGS", "CXXFLAGS"):
