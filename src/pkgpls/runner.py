@@ -745,6 +745,9 @@ def run(
             if install:
                 for n in [n for n, package in packages.items() if not package]:
                     packages[n] = _development_of(n, distro, check)
+                for folder, name in _NO_DATA.findall(text):
+                    if not Path(folder).exists():
+                        packages[folder] = _data_of(name, check)
             report.unknown += [n for n, p in packages.items() if not p and n not in report.unknown]
             if not report.stopped and get(filter(None, packages.values())):
                 return True
@@ -911,8 +914,10 @@ def run(
                 if limited(given, limit):
                     _say(progress, f"building with {limit}, that its source was written for")
                     return True
-            if (old_cpp := _OLD_CPP.search(text)) and not given.get(_LAST_CPP):
-                given[_LAST_CPP] = [f"-std=c++{old_cpp[1]}"]
+            last_cpp = given.get(_LAST_CPP, [])
+            old_cpp = _OLD_CPP.search(text)
+            if old_cpp and not any(flag.startswith("-std=") for flag in last_cpp):
+                given[_LAST_CPP] = [*last_cpp, f"-std=c++{old_cpp[1]}"]
                 patient.add(id(mine[0]))
                 new = True
             old_c = _OLD_C.search(text) and "-std=gnu17" not in last
@@ -1642,6 +1647,17 @@ def _development_of(
     if not re.fullmatch(r"[A-Za-z][\w+.-]+", stem) or not distro.library_named(stem):
         return None
     names = [f"{own}-{kind}" for kind in ("dev", "devel") for own in (f"lib{stem}", stem)]
+    return next((one.package for one in check(names) if one.verdict == OFFICIAL), None)
+
+
+# pygplates copies the data of GDAL into its wheel, once all is compiled
+_NO_DATA = re.compile(r"[\"'](/usr/share/([a-z][\w+-]+))/?[\"']\s+does not exist")
+
+
+def _data_of(name: str, check: Callable[[Sequence[str]], list[Check]]) -> str | None:
+    """The package with the folder of a library in /usr/share, which no index of names has: by its
+    usual names, if the distribution's own repository has one."""
+    names = [f"{name}-data", f"{name}-common", name]
     return next((one.package for one in check(names) if one.verdict == OFFICIAL), None)
 
 

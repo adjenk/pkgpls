@@ -2567,3 +2567,63 @@ def test_a_name_that_python_made_public_is_given_to_an_older_source(monkeypatch,
     assert _built_once(error, given)[0].code == 0
     other = error.replace("mean 'PyInterpreterState_Get'", "mean 'PyInterpreterState_Head'")
     assert not any("-D_Py" in word for call in _built_once(other, given)[1] for word in call)
+
+
+def test_a_newer_cpp_is_added_to_the_flags_of_a_rebuild(monkeypatch):
+    """torchopt needs both, and was built before with only one of them in pip's own cache."""
+    monkeypatch.setattr(runner, "_has_modules", lambda wheel: True)
+    monkeypatch.setattr(runner, "_lost_its_modules", lambda python, project: False)
+    builds = []
+
+    def execute(argv, log):
+        if "wheel" in argv:
+            builds.append([word for word in argv if word.startswith("PKGPLS_LAST_CPP=")])
+            if len(builds) == 1:
+                log.write(
+                    b"all.h:9:2: error: #error C++20 or later compatible compiler is required"
+                )
+                log.flush()
+                return 1
+            Path(argv[argv.index("--wheel-dir") + 1], "old.whl").touch()
+        return 0
+
+    symbol = "_ZN3c1019NotImplementedErrorC1ENS_14SourceLocationESs"
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: f"undefined symbol: {symbol}" if len(builds) < 2 else "",
+        read=lambda command: {},
+    )
+    assert builds[-1] == ["PKGPLS_LAST_CPP=-D_GLIBCXX_USE_CXX11_ABI=1 -std=c++20"]
+    assert not report.not_loading and not report.partial
+
+
+@pytest.mark.parametrize(
+    ("official", "installed"),
+    [({"zzgeo"}, "zzgeo"), ({"zzgeo-data", "zzgeo"}, "zzgeo-data"), (set(), None)],
+)
+def test_the_data_of_a_library_is_found_by_its_usual_names(official, installed):
+    said = b'Cannot bundle it: the data directory\n        "/usr/share/zzgeo" does not exist.\n'
+    got = []
+
+    def execute(argv, log):
+        if "apt-get" in argv:
+            got.extend(argv)
+        elif not got:
+            log.write(said)
+            log.flush()
+            return 1
+        return 0
+
+    report = runner.run(
+        ["make"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(n, OFFICIAL if n in official else NOT_FOUND) for n in names],
+    )
+    assert report.installed == ([installed] if installed else [])
+    assert bool(report.code) is not bool(installed)

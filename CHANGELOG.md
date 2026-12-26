@@ -94,6 +94,8 @@ What a build gets for itself alone, and is told about in the report, now also co
   declare is told, as graiax-silkcoder's audioop, that Python 3.13 took away.
 - A function that was Python's own, and that the compiler says is now there without its `_`, is given
   to an older source by that name: psycopg2-yugabytedb on Python 3.13.
+- The folder of a library's data in /usr/share, that a build says does not exist, is installed: the
+  data of GDAL for pygplates.
 - On openSUSE, OpenSSL is installed with what would bring LibreSSL in its place, as postgresql-devel:
   after that zypper refused every package that needs OpenSSL itself.
 - `pkgpls run --install` says at the end which projects were imported, with their compiled modules,
