@@ -3542,6 +3542,16 @@ def _apart(monkeypatch, said, declared):
         ),
         # mmcv, whose setup.py reads its version as Python did it before 3.13
         ("  KeyError: '__version__'", ["ninja"], {"setuptools", "ninja"}, set()),
+        # tkwant, that declares nothing
+        ("  ModuleNotFoundError: No module named 'scipy'", [], {"setuptools", "scipy"}, set()),
+        # ylearn
+        (
+            "error in ylearn setup command: 'python_requires' must be a string containing valid"
+            " version specifiers; Invalid specifier: '>=3.6.*'",
+            ["oldest-supported-numpy", "urllib3"],
+            {"setuptools", "urllib3"},
+            set(),
+        ),
         # pp-sketchlib
         (OF_ANOTHER_PYTHON, ["pybind11~=2.6.1", "ninja"], {"pybind11<3"}, {"pybind11~=2.6.1"}),
     ],
@@ -3560,6 +3570,8 @@ def test_a_build_that_its_own_declaration_stops_is_made_apart(
     [
         "ERROR: No matching distribution found for sesame",
         "KeyError: 'sesame'",
+        "a 1.2 requires torch<2.1, which is not installed.",
+        "Invalid specifier: '>=three'",
     ],
 )
 def test_what_an_error_only_resembles_is_not_built_apart(monkeypatch, said):
@@ -3591,6 +3603,8 @@ def test_a_version_read_with_exec_in_a_function_is_there_again():
         "exec('top = 1')\nassert top == 1\n"
         "class Inside:\n    exec('own = 2')\nassert Inside.own == 2\n"
         "space = {}\nexec('a = 3', space)\nassert space['a'] == 3\n"
+        "exec(\"setup = '>=3.6.*, !=3.7.*, ==3.*'\", space)\n"
+        "assert space['setup'] == '>=3.6, !=3.7.*, ==3.*'\n"
     )
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, check=False)
     assert done.returncode == 0, done.stderr.decode()
@@ -3919,3 +3933,12 @@ def test_a_build_of_another_day_does_not_ask_pytorch_for_its_index(monkeypatch):
         read=lambda command: {"pypi:old": [runner.WITH_TORCH]},
     )
     assert report.code == 0 and dated and not any(dated) and plain and all(plain)
+
+
+def test_a_project_that_says_in_its_own_words_that_it_requires_torch_gets_it(monkeypatch):
+    """theseus-ai prints this and ends: no import error names it."""
+    monkeypatch.setattr(runner, "_folder_of", lambda python, name: "")
+    calls = []
+    monkeypatch.setattr(runner, "_say", lambda progress, text: calls.append(text))
+    _apart(monkeypatch, "      Theseus installation requires torch.", [])
+    assert any("installing torch" in text for text in calls)

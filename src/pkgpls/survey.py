@@ -1264,6 +1264,7 @@ _CMAKE_MODULES = {
     "cmake:devil": "IL/il.h",
     "cmake:flex": "bin:flex",
     "cmake:gettext": "bin:msgfmt",
+    "cmake:gd": "gd.h",
     "cmake:gif": "-lgif",
     "cmake:git": "bin:git",
     "cmake:gnuplot": "bin:gnuplot",

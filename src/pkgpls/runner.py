@@ -114,8 +114,11 @@ BOOST_PYTHON = (
 
 # What an old setup.py imports, and its project does not declare. A fixed list: a name read in an
 # error must not choose what is taken from PyPI. setuptools 81 took pkg_resources out
-_UNDECLARED = re.compile(r"No module named '(numpy|Cython|pkg_resources|torch)(?:\.[.\w]+)?'")
-_SAID_NEEDED = re.compile(r"\b(?:need|requires?|install) (Cython)\b", re.I)  # urh, in its own words
+_UNDECLARED = re.compile(r"No module named '(numpy|scipy|Cython|pkg_resources|torch)(?:\.[.\w]+)?'")
+# Or in the project's own words: urh, and theseus-ai
+_SAID_NEEDED = re.compile(
+    r"\b(?:need|requires?|install) (Cython)\b|\brequires (?:Py)?(torch)\.?[ \t]*$", re.I | re.M
+)
 # Or it declares what PyPI does not have, and pip stops there: eqcorrscan asks for pkg-resources,
 # os, sys and glob, that come with setuptools and with Python
 _NOT_ON_PYPI = re.compile(r"No matching distribution found for ([\w.-]+)")
@@ -123,31 +126,34 @@ _NOT_ON_PYPI = re.compile(r"No matching distribution found for ([\w.-]+)")
 # mmcv, and of others that took it from there, looks for its version
 _LOST_IN_EXEC = re.compile(r"KeyError: '_*version_*'", re.I)
 FOR_A_BUILD = """\
-import os, site, sys
+import builtins, os, re, site, sys
 # A folder of PYTHONPATH is not one of packages: its .pth files are not read, and cmeel's says where
 # the rest of its packages is (coal)
 site.addsitedir(os.path.dirname(os.path.abspath(__file__)))
-if sys.version_info >= (3, 13):
-    import builtins
-    _exec = builtins.exec
-    def exec(code, *spaces, **more):
-        if spaces or more:
-            return _exec(code, *spaces, **more)
-        frame = sys._getframe(1)
-        names = frame.f_locals
-        in_function = frame.f_code.co_flags & 1
-        made = dict(names) if in_function else names
-        _exec(code, frame.f_globals, made)
-        if in_function:
-            names.update(made)
-    builtins.exec = exec
+_exec = builtins.exec
+def exec(code, *spaces, **more):
+    if isinstance(code, str) and "setup" in code:
+        code = re.sub(r"([<>]=?\\s*\\d+(?:\\.\\d+)*)\\.\\*", r"\\1", code)
+    if spaces or more:
+        return _exec(code, *spaces, **more)
+    frame = sys._getframe(1)
+    names = frame.f_locals
+    in_function = sys.version_info >= (3, 13) and frame.f_code.co_flags & 1
+    made = dict(names) if in_function else names
+    _exec(code, frame.f_globals, made)
+    if in_function:
+        names.update(made)
+builtins.exec = exec
 """
 # It asks for a pybind11 from before this Python, whose own headers do not compile (pp-sketchlib)
 _OLD_PYBIND11 = re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: .*Py(?:Frame|Code|Thread)[OS]")
+# An asterisk after >= was let through, and no release of packaging since 22 takes it: ylearn
+_OLD_SPECIFIER = re.compile(r"Invalid specifier: '\s*[<>]=?\s*[\d.]+\.\*")
 NEEDS = "does not declare that its build needs {0}"
 _WHY_APART = {
     "exec": "was written for a Python before 3.13, whose exec() it gets for this build",
     "pybind11": "asks for a pybind11 from before this Python, and gets a later one",
+    "specifier": "writes a version as no tool takes it now (>=3.6.*), read without the asterisk",
     "lib64": "looks in one folder for what pip leaves in two, lib and lib64",
 }
 # sip looks for PyQt where the wheel will be installed, and not where it was put for the build
@@ -330,7 +336,7 @@ _LOOK_FOR = "LD_RUN_PATH"  # what the linker writes in a library that is given n
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
-_TO_BUILD = {"pkg_resources": "setuptools<81", "pybind11": "pybind11<3"}
+_TO_BUILD = {"pkg_resources": "setuptools<81", "pybind11": "pybind11<3", "scipy": "scipy"}
 # And to run, when a project does not declare it. A fixed list again, and the first of those that
 # it takes: "pyreadr requires either pandas or polars to be installed"
 _TO_RUN = {name: name for name in ("numpy", "pandas", "polars", "scipy", "typing_extensions")}
@@ -1472,13 +1478,16 @@ def run(
             """What this build lacks that no package of the system is: it is built apart then."""
             end = end_of(text)
             if found := _UNDECLARED.search(end) or _SAID_NEEDED.search(end):
-                return "Cython" if found[1] == "cython" else found[1]
+                name = next(filter(None, found.groups()))
+                return {"cython": "Cython", "torch": "torch"}.get(name.lower(), name)
             if (absent := _NOT_ON_PYPI.search(text)) and _of_python(absent[1]):
                 return "pkg_resources"
             if _LOST_IN_EXEC.search(end):
                 return "exec"
             if _OLD_PYBIND11.search(text):
                 return "pybind11"
+            if _OLD_SPECIFIER.search(text):
+                return "specifier"
             wanted = {n[6:].lower() for n in errors_in(text, probes=True) if n[:6] == "cmake:"}
             if wanted and _in_two_folders(_python_of(command)):
                 own, _, version = project.partition("==")

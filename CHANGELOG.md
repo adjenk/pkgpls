@@ -430,7 +430,9 @@ want of PyTorch are built with it. On x86_64 with no NVIDIA card, `pkgpls run --
 takes the PyTorch that a project asks for from PyTorch's own index for processors: 0.2 GB in the
 place of 3, and no build asks for CUDA for having found it. It says so, and `PIP_INDEX_URL` or an
 index in the command keeps the choice. Doxygen, Sphinx and LaTeX are no longer
-installed because CMake said that it went on without them, when it is another thing that failed.
+installed because CMake said that it went on without them, when it is another thing that failed. A build that lacks scipy or says in
+its own words that it requires torch gets it, one that writes a version as `>=3.6.*`, which no tool
+takes now, is read without the asterisk, and CMake's GD has its package.
 
 ## 0.5.7 (2026-12-21)
 

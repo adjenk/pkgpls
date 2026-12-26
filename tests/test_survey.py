@@ -1162,3 +1162,11 @@ error: metadata-generation-failed
 )
 def test_what_only_makes_the_documentation_is_not_brought_for_another_failure(text, names):
     assert survey.errors_in(text, probes=True) == names
+
+
+def test_gd_is_found_for_a_find_module_of_the_project():
+    """py-gd has a FindGD.cmake of its own."""
+    text = "  Could NOT find GD (missing: GD_LIBRARY GD_INCLUDE_DIR)\n"
+    assert errors_in(text, probes=True) == ["cmake:GD"]
+    assert provider("cmake:GD", find_distro("opensuse:16.0")) == "gd-devel"
+    assert provider("cmake:GD", find_distro("debian:13")) == "libgd-dev"
