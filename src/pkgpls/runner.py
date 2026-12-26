@@ -191,8 +191,11 @@ exit $code
 # A build that fails after half an hour is not begun again from nothing: ccache has what it did.
 # pip builds in folders with a name of chance, that ccache takes for another compilation, so the
 # compiler gets them by a link whose name stays. Two builds that are alive never share a link: the
-# second goes on without one. What the compiler writes keeps its name, for ninja compares it
+# second goes on without one. What the compiler writes keeps its name, for ninja compares it. And
+# nothing changes when it links: ccache keeps none of that, and CMake looks in the library, to
+# install it, for the folders that it gave (xgrammar)
 _KEPT = """#!/bin/sh
+case " $* " in *" -c "*) ;; *) exec {program} "$@" ;; esac
 export CCACHE_DIR={cache} CCACHE_NOHASHDIR=1 CCACHE_MAXSIZE={size}
 case "${{{at}:+$*}}" in *{tmp}/*) ;; *) exec {ccache} {program} "$@" ;; esac
 before=
@@ -974,11 +977,12 @@ def run(
             forgotten += [_OF_SYSTEM[name] for name in _NO_SYSTEM.findall(text)]
             for header in dict.fromkeys(forgotten):
                 # Those of C++ have no ending, and a C compiler would not find them
-                name = "CFLAGS" if header.endswith(".h") else "CXXFLAGS"
+                # And setuptools gives CFLAGS to a source of C++ only if there is no CXXFLAGS
                 flag = f"-include {header}"
-                if flag not in last and flag not in given.setdefault(name, []):
-                    given[name].append(flag)
-                    new = True
+                for name in ("CFLAGS", "CXXFLAGS") if header.endswith(".h") else ("CXXFLAGS",):
+                    if flag not in last and flag not in given.setdefault(name, []):
+                        given[name].append(flag)
+                        new = True
             renamed = {f"_{public}": public for public in _NOW_PUBLIC.findall(text)}
             renamed |= {old: _RENAMED[old] for old in _GONE.findall(text)}
             for gone, now in renamed.items():

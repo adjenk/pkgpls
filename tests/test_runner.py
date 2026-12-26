@@ -2664,10 +2664,29 @@ def _keeper(tmp_path, monkeypatch):
 
     def asked(*argv, at=tmp_path / "at" / "old"):
         env = {**os.environ, "PKGPLS_AT": str(at) if at else ""}
-        subprocess.run([str(wrapper), *map(str, argv)], env=env, check=True)
-        return (tmp_path / "asked").read_text().splitlines()
+        subprocess.run([str(wrapper), "-c", *map(str, argv)], env=env, check=True)
+        words = (tmp_path / "asked").read_text().splitlines()
+        assert words.pop(1) == "-c"
+        return words
 
     return asked
+
+
+def test_nothing_changes_when_the_compiler_links(tmp_path, monkeypatch):
+    """CMake did not find in xgrammar's library the folder that it had given for its libraries."""
+    _keeper(tmp_path, monkeypatch)
+    linker, env = tmp_path / "ld++", tmp_path / "pip-build-env-x1"
+    linker.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {tmp_path}/linked\n')
+    linker.chmod(0o755)
+    env.mkdir()
+    wrapper = tmp_path / "g++"
+    ccache = str(tmp_path / "ccache")
+    wrapper.write_text(runner._keeper(str(linker), ccache, tmp_path / "cache"))
+    argv = ["-shared", "-o", "a.so", "a.o", f"-Wl,-rpath,{env}/lib"]
+    at = {**os.environ, "PKGPLS_AT": str(tmp_path / "at")}
+    subprocess.run([str(wrapper), *argv], env=at, check=True)
+    assert (tmp_path / "linked").read_text().splitlines() == argv
+    assert not (tmp_path / "asked").exists() and not (tmp_path / "at").exists()
 
 
 def test_a_build_begun_again_is_the_same_for_the_compiler(tmp_path, monkeypatch):
@@ -2862,8 +2881,9 @@ def test_what_python_renamed_and_what_the_system_declares(monkeypatch, said, wan
     """rtmidi was written for a Python with the first, and for headers that brought the others."""
     for name in ("CFLAGS", "CXXFLAGS"):
         monkeypatch.delenv(name, raising=False)
-    report, _ = _built_once(f"m.cpp:97:14: error: {said}\n", f"CFLAGS=-O2 {wanted}")
-    assert report.code == 0
+    error = f"m.cpp:97:14: error: {said}\n"
+    for name in ("CFLAGS", "CXXFLAGS"):
+        assert _built_once(error, f"{name}=-O2 {wanted}")[0].code == 0
 
 
 def test_a_function_of_the_project_with_the_name_of_one_of_the_system(monkeypatch):

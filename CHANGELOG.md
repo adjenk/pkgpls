@@ -102,6 +102,8 @@ What a build gets for itself alone, and is told about in the report, now also co
   gets no package that it only looked for, and a C++ header without a `return` stays an error.
 - What Python 3.13 took away and has under another name (`PyEval_CallObject`) is given it, and the
   header of `gettimeofday`, `usleep` and the like is included for a source that forgot it.
+- A project whose libraries CMake installs with another path to load from is built again with ccache
+  (xgrammar): what links gets the folders as the build wrote them.
 - A build that still lacks memory with all that can be asked of the compiler ends there, and is not
   tried again with packages or releases that cannot give it any.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit
