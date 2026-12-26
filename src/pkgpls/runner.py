@@ -120,6 +120,8 @@ _OF_THE_SYSTEM = re.compile(r"system (RPM) module|(selinux) python bindings", re
 # What a build brings from PyPI is the newest, and a source can be from before it
 _LIMITS = (
     (re.compile(r"(?:unexpected keyword argument|has no attribute) 'dry_run'"), "setuptools<81"),
+    # Since setuptools 84 it takes the rest only by name: pygsl-lite
+    (re.compile(r"\bspawn\(\) takes \d positional arguments? but"), "setuptools<81"),
     (re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: static assertion failed"), "pybind11<3"),
     (re.compile(r"undeclared name not builtin: long\b"), "Cython<3.1"),
 )

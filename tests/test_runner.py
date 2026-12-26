@@ -1293,13 +1293,20 @@ def test_a_project_that_asks_for_cython_in_its_own_words_gets_it():
     assert any("--no-build-isolation" in argv and "urh" in argv for argv in calls)
 
 
-def test_a_setup_py_older_than_setuptools_81_is_built_with_the_one_before():
+@pytest.mark.parametrize(
+    "said",
+    [
+        b"copy_file() got an unexpected keyword argument 'dry_run'",
+        b"spawn() takes 1 positional argument but 3 were given",  # since 84
+    ],
+)
+def test_a_setup_py_older_than_setuptools_81_is_built_with_the_one_before(said):
     seen = []
 
     def execute(argv, log):
         limits = [w for w in argv if w.startswith("PIP_BUILD_CONSTRAINT=")]
         if "old" in argv and not limits:
-            log.write(b"TypeError: copy_file() got an unexpected keyword argument 'dry_run'\n")
+            log.write(b"TypeError: " + said + b"\n")
             log.flush()
             return 1
         seen.extend(Path(word.partition("=")[2]) for word in limits)

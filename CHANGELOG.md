@@ -107,6 +107,7 @@ What a build gets for itself alone, and is told about in the report, now also co
 - A module that has no path to its own library, installed beside it, is built again with one
   (simgrid), and a package that ends for a Python module that is not there is not said to load
   because of what was imported before that (ffcv without Pillow).
+- A `setup.py` that calls `spawn()` as it was before setuptools 84 is built with an older one.
 - A build that still lacks memory with all that can be asked of the compiler ends there, and is not
   tried again with packages or releases that cannot give it any.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit
