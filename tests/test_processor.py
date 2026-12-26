@@ -93,3 +93,20 @@ def test_the_hook_stops_it_once(monkeypatch, tmp_path):
     said = before.answer(payload, None, folder=tmp_path / "seen")["hookSpecificOutput"]
     assert said["permissionDecision"] == "deny" and OPTION in said["permissionDecisionReason"]
     assert before.answer(payload, None, folder=tmp_path / "seen") is None
+
+
+@pytest.mark.parametrize(
+    ("command", "small"),
+    [
+        ("pip install --no-binary sphericart-torch sphericart-torch", True),
+        ("pip install --no-binary x x torch", True),
+        ("pip install --index-url https://example.org/simple x", False),
+        ("env PIP_INDEX_URL=https://pypi.org/simple pip install x", False),
+        ("pip install x torch==2.16.0+cu130", False),
+    ],
+)
+def test_the_small_pytorch_is_for_who_did_not_choose_another(monkeypatch, command, small):
+    monkeypatch.setattr(processor, "has_card", lambda: False)
+    assert processor.small_index(command.split()) == (processor.INDEX if small else "")
+    monkeypatch.setattr(processor, "has_card", lambda: True)
+    assert processor.small_index(command.split()) == ""

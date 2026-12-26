@@ -59,6 +59,22 @@ def has_card(root: Path = Path("/")) -> bool:
         return True
 
 
+def small_index(command: Sequence[str]) -> str:
+    """Where pip finds the PyTorch that is made for this machine, which has no card. Nothing if it
+    has one, or if this command or this machine says where to install from."""
+    if platform.system() != "Linux" or platform.machine() != "x86_64" or has_card():
+        return ""
+    if any(name in os.environ for name in _INDEXES) or _configured():
+        return ""
+    said = (
+        _OWN_PLACE.fullmatch(word)
+        or word.partition("=")[0] in _INDEXES
+        or re.match(r"torch\S*[+@]", word)  # a build of its own: torch==2.16.0+cu130
+        for word in command
+    )
+    return "" if any(said) else INDEX
+
+
 def installs_torch(command: str) -> tuple[str, str]:
     """The option that makes an install of PyTorch small, and the Python that it installs for.
     Nothing when the command says where to take it from, or is not understood."""

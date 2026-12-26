@@ -251,3 +251,17 @@ def test_a_source_with_many_files_to_compile(folder, files, many):
     """pygplates has CMake and no setup.py, and a build of it that begins again takes 25 minutes."""
     archive = packed(*(f"old-1/{folder}/{n}.cpp" for n in range(files)), "old-1/CMakeLists.txt")
     assert ("many-files" in sources.names_of_source(archive)) is many
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "asks"),
+    [
+        ("pyproject.toml", '[build-system]\nrequires = ["setuptools", "torch>=2.1"]\n', True),
+        ("pyproject.toml", '[project]\ndependencies = ["numpy", "torch"]\n', True),
+        ("setup.py", "setup(install_requires=['torch ; python_version > \"3\"'])\n", True),
+        ("pyproject.toml", '[project]\ndependencies = ["torchmetrics", "pytorch-ignite"]\n', False),
+        ("README.py", "'torch'", False),
+    ],
+)
+def test_a_project_that_asks_for_pytorch_is_known_before_it_is_built(name, text, asks):
+    assert (sources.WITH_TORCH in sources.names_of_source(_tar({name: text}))) is asks

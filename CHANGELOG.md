@@ -426,7 +426,10 @@ talks to Java gets `JAVA_HOME`. A project that does not load without something t
 gets that, in the version that it asks for (Apache Sedona, PySpark). Libraries
 that a module names one at a time are all installed (OpenCV), an MPI out of the loader's folders is
 linked in the virtual environment, where mpi4py looks first, and modules that a project left out for
-want of PyTorch are built with it.
+want of PyTorch are built with it. On x86_64 with no NVIDIA card, `pkgpls run --install`
+takes the PyTorch that a project asks for from PyTorch's own index for processors: 0.2 GB in the
+place of 3, and no build asks for CUDA for having found it. It says so, and `PIP_INDEX_URL` or an
+index in the command keeps the choice.
 
 ## 0.5.7 (2026-12-21)
 

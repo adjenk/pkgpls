@@ -81,6 +81,8 @@ _REQUIRES = re.compile(r"requires\w*['\"]?\s*[=:]\s*\[([^\]]*)\]")  # pip brings
 # What CMake is asked for and pip brings for the build: the files are in the wheel, where CMake
 # does not look by itself. Seen with deepmd-gnn: it asks for torch and says find_package(Torch)
 IN_WHEEL = "cmake-in-wheel:"
+WITH_TORCH = "with-torch"  # it asks for PyTorch, to be built or to run
+_TORCH = re.compile(r"['\"]torch\s*(?:[<>=!~;\[][^'\"]*)?['\"]")
 REQUIREMENT = re.compile(r"\w[\w.-]*(?:\[[\w,. -]+\])?\s*(?:\(?[<>=!~][^;@/]*)?(?:;[^@/]*)?")
 _UNREADABLE = (OSError, EOFError, ValueError, tarfile.TarError, zipfile.BadZipFile, zlib.error)
 _REQUIRED = re.compile(r"['\"]([\w.-]{1,60})")
@@ -254,6 +256,8 @@ def names_of_source(archive: bytes) -> list[str]:
             if path.name == "CMakeLists.txt" or path.suffix == ".cmake":
                 names |= {f"cmake:{name}": None for name in _CMAKE.findall(text)}
             names |= {f"bin:{name}": None for name in _PROGRAM.findall(text)}
+            if path.name in ("pyproject.toml", "setup.py") and _TORCH.search(text):
+                names[WITH_TORCH] = None
             brought += " ".join(_REQUIRES.findall(text))
             if path.suffix == ".py":
                 runs.update(_RUNS.findall(text))

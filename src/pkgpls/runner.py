@@ -28,6 +28,7 @@ from queue import Queue
 from threading import Condition
 from typing import IO, Any, NamedTuple
 
+from . import processor
 from .distro import Distro, find_distro
 from .hook import is_root
 from .memory import free as _free
@@ -43,6 +44,7 @@ from .sources import (
     QMAKE,
     REQUIREMENT,
     RUNS,
+    WITH_TORCH,
     declared_by,
     names_of_source,
     release_without,
@@ -120,8 +122,11 @@ _NOT_ON_PYPI = re.compile(r"No matching distribution found for ([\w.-]+)")
 # Since Python 3.13 what exec() makes in a function is not in its locals(), where the setup.py of
 # mmcv, and of others that took it from there, looks for its version
 _LOST_IN_EXEC = re.compile(r"KeyError: '_*version_*'", re.I)
-OLD_EXEC = """\
-import sys
+FOR_A_BUILD = """\
+import os, site, sys
+# A folder of PYTHONPATH is not one of packages: its .pth files are not read, and cmeel's says where
+# the rest of its packages is (coal)
+site.addsitedir(os.path.dirname(os.path.abspath(__file__)))
 if sys.version_info >= (3, 13):
     import builtins
     _exec = builtins.exec
@@ -357,6 +362,9 @@ _SAME_RELEASE = {"torch"}
 _NO_TORCH = re.compile(
     r"\btorch/(?:extension|torch)\.h\b|package configuration file provided by \"Torch\""
 )
+_INDEX_MORE = "PIP_EXTRA_INDEX_URL"
+_FROM_PYPI = "With PIP_INDEX_URL=https://pypi.org/simple before the command, it is PyPI's"
+_IN_PINS = re.compile(r"^torch==", re.M)
 # And what one says that then goes on without its compiled modules: mmcv, and those that follow it
 _WITHOUT_TORCH = re.compile(r"\bskip\w* .{0,60}\b(?:absence of|without|no) (?:py)?torch\b", re.I)
 _LIMITED = ("PIP_BUILD_CONSTRAINT", "PIP_CONSTRAINT")  # the second for a pip before 25.3
@@ -784,7 +792,7 @@ def _forecast(
     if asked is None:
         return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
-    others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL, MANY_FILES)
+    others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL, MANY_FILES, WITH_TORCH)
     words = [word for word in asked if not word.startswith(others)]
     proofs: dict[str, set[bool]] = {}
     for word in words:
@@ -857,13 +865,25 @@ def run(
     progress: IO[str] | None = None,
 ) -> Report:
     load = load or _load
-    execute = execute or _execute
+    plainly = execute or _execute
+    index = ""  # of the PyTorch for processors, from when one is needed
     descriptor, name = tempfile.mkstemp(prefix="pkgpls-run-", suffix=".log")
     report = Report(1, Path(name))
     start = time.monotonic()
     tried: set[str] = set()
     watch = watched(functools.partial(_say, progress)) if install else contextlib.nullcontext()
     with os.fdopen(descriptor, "wb") as log, watch:
+
+        def execute(argv: Sequence[str], log: IO[bytes]) -> int:
+            pips = index and any("pip" in word for word in argv)
+            return plainly(["env", f"{_INDEX_MORE}={index}", *argv] if pips else argv, log)
+
+        def for_processors() -> None:
+            """From here on pip takes the PyTorch without the libraries of a card, for there is none
+            here: 0.2 GB in the place of 3, and no build asks for CUDA for having found it."""
+            nonlocal index
+            if install and not index and (index := processor.small_index(command)):
+                _say(progress, f"no NVIDIA card here: PyTorch comes from {index}. {_FROM_PYPI}")
 
         def swaps_openssl(names: Sequence[str]) -> bool:
             """Whether zypper is about to bring LibreSSL for a package that takes either, as
@@ -933,6 +953,8 @@ def run(
                 ccache = provider("bin:ccache", distro)
                 before |= {ccache} if ccache and "@" not in ccache else set()
         get(before)
+        if any(WITH_TORCH in words for words in asked.values()):
+            for_processors()
 
         too_old: list[str] = []  # what was said of libraries that are here in another version
 
@@ -1414,6 +1436,7 @@ def run(
             where the command puts it too: the project needs it to run, and in this release."""
             python = _python_of(command)
             if not (here := _folder_of(python, "torch")) and install:
+                for_processors()
                 pip, chosen = command[: command.index("install")], _pinned(pins, "torch")
                 _say(progress, f"installing {chosen or 'torch'}, that a build here needs first")
                 some = [chosen, "-c", pins] if chosen else ["torch"]
@@ -1477,7 +1500,7 @@ def run(
                 for one in declared_by(source_of(own, version))
                 if not _of_python(_name_in(one)) and _name_in(one) not in _TO_BUILD.keys() & names
             ]
-            Path(folder, "sitecustomize.py").write_text(OLD_EXEC)
+            Path(folder, "sitecustomize.py").write_text(FOR_A_BUILD)
             # Nor does it take limits for one: they are for what is brought here
             limits = flags.get(id(mine[0]), {}).get(_LIMITED[0], []) if len(mine) == 1 else []
             tools += [word for file in limits for word in ("-c", file)]
@@ -1873,6 +1896,8 @@ def run(
         ):
             ready = ahead(_wheels(command, folder))
             pins, said = settling.result() if settling else ("", b"")
+            if pins and _IN_PINS.search(Path(pins).read_text()):
+                for_processors()  # one that another needs only to run
             log.write(said)
             chosen = ["-c", pins] if pins else []
             if ready:

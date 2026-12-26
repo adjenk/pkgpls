@@ -77,6 +77,7 @@ def _root(monkeypatch):
     monkeypatch.setattr(runner, "source_of", lambda name, version: b"")
     monkeypatch.setattr(runner, "_width", lambda: 1)  # and two or more where a test is about it
     monkeypatch.setattr(runner, "_ccache", lambda: "")
+    monkeypatch.setattr(runner.processor, "small_index", lambda command: "")
 
 
 def test_it_installs_what_each_failure_lacks_until_the_command_works():
@@ -3528,7 +3529,7 @@ def test_a_build_that_its_own_declaration_stops_is_made_apart(
     report, brought = _apart(monkeypatch, said, declared)
     assert report.code == 0 and len(brought) == 1
     words, site = brought[0]
-    assert there <= set(words) and not left_out & set(words) and site == runner.OLD_EXEC
+    assert there <= set(words) and not left_out & set(words) and site == runner.FOR_A_BUILD
 
 
 @pytest.mark.parametrize(
@@ -3561,7 +3562,7 @@ def test_what_pip_left_in_two_folders_is_given_in_one(monkeypatch, two, declared
 
 def test_a_version_read_with_exec_in_a_function_is_there_again():
     """In every Python: before 3.13 it changes nothing."""
-    code = runner.OLD_EXEC + (
+    code = runner.FOR_A_BUILD.replace("__file__", "'here'") + (
         "def version():\n    exec(\"__version__ = '2.2.0'\")\n    return locals()['__version__']\n"
         "assert version() == '2.2.0'\n"
         "exec('top = 1')\nassert top == 1\n"
@@ -3829,3 +3830,38 @@ def test_modules_left_out_for_want_of_pytorch_are_built_with_it(monkeypatch):
         read=lambda command: {"pypi:mmcv": [runner.COMPILED]},
     )
     assert built and not report.partial and brought == [["setuptools<81"], ["setuptools<81"]]
+
+
+def test_a_folder_given_to_a_build_has_its_pth_files_read(tmp_path):
+    """cmeel looks in sys.path for the folder that its own .pth file puts there (coal)."""
+    folder, inside = tmp_path / "given", tmp_path / "given/cmeel.prefix/lib"
+    inside.mkdir(parents=True)
+    (folder / "cmeel.pth").write_text("cmeel.prefix/lib\n")
+    (folder / "sitecustomize.py").write_text(runner.FOR_A_BUILD)
+    done = subprocess.run(
+        [sys.executable, "-c", "import sys; print(*sys.path, sep='\\n')"],
+        env={**os.environ, "PYTHONPATH": str(folder)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert str(inside) in done.stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    ("words", "index", "given"),
+    [
+        ([runner.WITH_TORCH], "https://download.pytorch.org/whl/cpu", True),
+        ([runner.WITH_TORCH], "", False),  # a card, or a place of the user's own
+        ([], "https://download.pytorch.org/whl/cpu", False),
+    ],
+)
+def test_pip_takes_the_small_pytorch_where_there_is_no_card(monkeypatch, words, index, given):
+    monkeypatch.setattr(runner.processor, "small_index", lambda command: index)
+    machine = Machine(ZLIB)
+    machine.sources = {"pypi:sphericart-torch": words}
+    command = ["pip", "install", "--no-binary", "sphericart-torch", "sphericart-torch"]
+    assert machine.run(command).code == 0
+    pips = [call for call in machine.calls if "pip" in call]
+    assert pips and all((f"PIP_EXTRA_INDEX_URL={index}" in call) is given for call in pips)
+    assert not any("PIP_EXTRA_INDEX_URL" in w for call in machine.installs for w in call)
