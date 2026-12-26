@@ -1275,15 +1275,21 @@ def run(
             pip, mine = command[: command.index("install")], list(left)
             tools = [_TO_BUILD.get(name, "setuptools"), "wheel", "numpy", "Cython"]
             own, _, version = project.partition("==")
-            tools += declared_by(source_of(own, version)) if name == "torch" else []
+            declared = declared_by(source_of(own, version))
             # Nor does it take limits for one: they are for what is brought here
             limits = flags.get(id(mine[0]), {}).get(_LIMITED[0], []) if len(mine) == 1 else []
             tools += [word for file in limits for word in ("-c", file)]
             if len(mine) == 1:
                 tools_at[id(mine[0])] = str(Path(folder, "bin"))
             wheel = [*pip, "wheel", "--no-deps", "--no-build-isolation", "--wheel-dir", folder]
+            bring = [*pip, "install", "--quiet", "--target", folder, *tools]
+            if declared and name == "torch":
+                bring += declared
+            elif declared:
+                # One of them for an older Python, as numpy==1.21, must not take the rest away
+                bring = ["sh", "-c", f"{shlex.join([*bring, *declared])} || {shlex.join(bring)}"]
             return _Apart(
-                [*pip, "install", "--quiet", "--target", folder, *tools],
+                bring,
                 ["env", f"PYTHONPATH={folder}", *wheel, "--no-binary", ":all:", project],
             )
 

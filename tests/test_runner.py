@@ -2947,3 +2947,23 @@ FILES = [At("ff/__init__.py"), At("ff/_lib.so")]
 """
     done = subprocess.run([sys.executable, "-c", start + code], capture_output=True, text=True)
     assert done.stderr.strip() == "wants: ff needs the Python module nowhere"
+
+
+def test_a_build_that_forgot_one_thing_is_given_what_it_did_declare(monkeypatch):
+    """cygrid forgot numpy for this Python, and its extension-helpers was not there either."""
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: ["extension-helpers", "numpy==1.2"])
+    machine, shells = Undeclared({}), []
+    plain = machine.execute
+
+    def execute(argv, log):
+        if argv[:2] == ["sh", "-c"]:
+            shells.append(argv[2])
+            argv = shlex.split(argv[2].partition(" || ")[0])
+        return plain(argv, log)
+
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["/v/bin/pip", "install", "--no-binary", "iow", "iow"]).code == 0
+    all_of_it, _, without = shells[0].partition(" || ")
+    assert all_of_it.endswith("extension-helpers numpy==1.2")
+    assert "extension-helpers" not in without and without.endswith("Cython")

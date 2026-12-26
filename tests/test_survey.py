@@ -1061,3 +1061,24 @@ def test_a_program_that_a_project_names_between_quotes(said, names):
 def test_the_headers_of_suitesparse_by_their_own_name(release, header):
     distro = find_distro(release)
     assert "suitesparse" in (survey.provider(header, distro) or "")
+
+
+@pytest.mark.parametrize(
+    ("module", "release", "package"),
+    [
+        ("Curses", "opensuse:16.0", "ncurses-devel"),  # cytoplay
+        ("Curses", "debian:13", "libncurses-dev"),
+        ("BISON", "fedora:45", "bison"),
+        ("GIF", "debian:13", "libgif-dev"),
+        ("BLAS", "debian:13", "libblas-dev"),
+        ("LAPACK", "ubuntu:24.04", "liblapack-dev"),
+        ("ICU", "arch", "icu"),
+        ("XercesC", "opensuse:16.0", "libxerces-c-devel"),
+        ("Threads", "debian:13", None),  # of the C library: no package brings it
+    ],
+)
+def test_a_library_that_cmake_has_a_module_of_its_own_for(module, release, package):
+    said = f"CMake Error at FindPackageHandleStandardArgs.cmake:233 (message):\n  Could NOT find {module} (missing: X_LIBRARY)\n"  # noqa: E501
+    names = survey.errors_in(said, probes=True)
+    assert names == [f"cmake:{module}"]
+    assert survey.provider(names[0], find_distro(release)) == package
