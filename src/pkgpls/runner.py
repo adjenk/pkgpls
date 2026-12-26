@@ -283,7 +283,17 @@ _FORGOTTEN = re.compile(r"probably fixable by adding .#include <([\w./+-]+)>")
 _STRICTER = re.compile(r"error: .*\[-W(?:error=)?(incompatible-pointer-types)\]")
 # SUSE's Python makes an error of this one, that is a warning elsewhere. In C such a function is
 # only wrong if its value is used (gevent's libev); in C++ the program can go anywhere from there
-_NO_RETURN = re.compile(r"\.[ch]:\d+:\d+: error: .*\[-Werror=(return-type)\]")
+# (a .h can be of either: medpy's is C++, and what it returns would be of chance)
+_NO_RETURN = re.compile(r"\.c:\d+:\d+: error: .*\[-Werror=(return-type)\]")
+# GCC 15 reads the templates that nobody uses, and CGAL has some with a mistake. One that is used
+# is still an error
+_TEMPLATES = re.compile(r"error: .*\[-Wtemplate-body\]")
+_NO_TEMPLATES = "-Wno-template-body"
+# A project that says itself how to go on with a version that it was not tested with: gwframe
+_REGARDLESS = re.compile(
+    r"-D(\w*(?:ALLOW|FORCE|IGNORE|SKIP|UNSUPPORTED)\w*=(?:ON|1|TRUE|YES))\b\s+to\s+"
+    r"(?:(?:try|build|continue|proceed|go on)\s+(?:regardless|anyway)|override|bypass)\b"
+)
 # A project that makes errors of all warnings meets, in a newer compiler, some it never saw. Only
 # those are let through; the ones that say the program is wrong stay errors
 _ALL_WARNINGS = "all warnings being treated as errors"
@@ -962,6 +972,15 @@ def run(
                 if flag not in last and flag not in given.setdefault("CFLAGS", []):
                     given["CFLAGS"].append(flag)
                     new = True
+            last_cpp = given.get(_LAST_CPP, [])
+            if _TEMPLATES.search(text) and _NO_TEMPLATES not in last_cpp:
+                given[_LAST_CPP] = [*last_cpp, _NO_TEMPLATES]
+                patient.add(id(mine[0]))
+                new = True
+            for option in dict.fromkeys(_REGARDLESS.findall(text)):
+                if f"-D{option}" not in given.setdefault("CMAKE_ARGS", []):
+                    given["CMAKE_ARGS"].append(f"-D{option}")
+                    new = True
             for ending, warning in dict.fromkeys(_AS_ERROR.findall(text)):
                 if _ALL_WARNINGS not in text or warning in _STAY:
                     continue
@@ -1168,6 +1187,10 @@ def run(
             end = end_of(text).lower()
             hints = {word: p for one in left for word, p in one.later.items()}
             flags_help = flagged(text, left)  # besides the packages: each build takes minutes
+            if flags_help and _NO_MEMORY.search(text):
+                # It was compiling: what it looked for and did not find, it can do without. With
+                # the system's Kokkos in the place of its own, pennylane-lightning does not build
+                return True
             helped = (
                 lacks(text)
                 or get(p for word, p in hints.items() if word in end)

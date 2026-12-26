@@ -97,6 +97,9 @@ What a build gets for itself alone, and is told about in the report, now also co
 - `pkgpls run --install` installs ccache with the compiler, if the distribution has it, so that a
   build of many files that has to begin again does not compile the same files twice. It keeps them in
   `~/.cache/pkgpls`, 2 GB at most, and the links that give pip's folders a name that stays.
+- What GCC 15 says of templates that nobody uses (`-Wtemplate-body`) does not end a build any more,
+  the option that a project gives "to try regardless" is given, a build that ends for lack of memory
+  gets no package that it only looked for, and a C++ header without a `return` stays an error.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit
   (nanobind 3 for gemmi), a forgotten `<algorithm>` is given, and `klu.h` and the others of
   SuiteSparse are known by their own names.

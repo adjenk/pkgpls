@@ -2789,3 +2789,43 @@ def test_a_name_of_the_algorithm_header_that_was_forgotten(monkeypatch, name, gi
     error = f"a.hh:167:14: error: \u2018{name}\u2019 is not a member of \u2018std\u2019 [-Wt]\n"
     report, _ = _built_once(error, "CXXFLAGS=-O2 -include algorithm")
     assert (report.code == 0) is given
+
+
+def test_a_template_that_nobody_uses_is_not_an_error():
+    """The CGAL of openSUSE has some, that GCC 15 reads: pyg4ometry."""
+    error = "it.h:219:22: error: 'class X<G>' has no member named 'base' [-Wtemplate-body]\n"
+    report, _ = _built_once(error, "PKGPLS_LAST_CPP=-Wno-template-body")
+    assert report.code == 0
+    assert any("-Wno-template-body" in line for line in report.advice)
+
+
+@pytest.mark.parametrize(
+    ("said", "given"),
+    [
+        (
+            "frame 3.0 is not supported. Set\n  -DGW_ALLOW_UNSUPPORTED_FRAME=ON to try regardless.",
+            1,
+        ),
+        ("Set -DWITH_FRAME=OFF to build without it.", 0),  # another thing would be built
+        ("Set -DGW_ALLOW_UNSUPPORTED_FRAME=ON to break it.", 0),
+    ],
+)
+def test_the_option_that_a_project_gives_to_go_on(monkeypatch, said, given):
+    monkeypatch.delenv("CMAKE_ARGS", raising=False)
+    error = f"CMake Error at CMakeLists.txt:95 (message):\n  {said}\n"
+    report, _ = _built_once(error, "CMAKE_ARGS=-DGW_ALLOW_UNSUPPORTED_FRAME=ON")
+    assert (report.code == 0) is bool(given)
+
+
+def test_what_a_build_without_memory_did_not_find_is_not_installed():
+    found = "-- Could NOT find ZLIB (missing: ZLIB_LIBRARY)\n"
+    killed = "c++: fatal error: Killed signal terminated program cc1plus\n"
+    report, _ = _built_once(found + killed, "PKGPLS_LAST=-g0")
+    assert report.code == 0 and "zlib1g-dev" not in report.installed
+
+
+def test_cpp_without_a_return_stays_an_error():
+    """medpy: with the warning let through, what its function returns is of chance."""
+    error = "graph.h:20:77: error: no return statement in function [-Werror=return-type]\n"
+    _, calls = _built_once(error, "never")
+    assert not any("-Wno-error=return-type" in word for call in calls for word in call)
