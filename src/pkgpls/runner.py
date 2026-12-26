@@ -189,6 +189,10 @@ if [ "${cython}" ]; then
         cython $plus $level -I . -o "$word" "${{word%.*}}.pyx" >&2 || mv "$word.old" "$word"
     done
 fi
+killed() {{
+    # Clang compiles in the program that was called, and then only its code says it: ccache's is 255
+    [ $code = 137 ] || [ $code = 255 ] || {{ [ $code != 0 ] && grep -q "$ended" "$said"; }}
+}}
 said=$(mktemp) || exec {program} "$@" {less} {last}
 trap 'rm -f "$said"' EXIT
 exec 9>>{lock}
@@ -196,11 +200,18 @@ flock -s 9 2>/dev/null
 {program} "$@" {first} {last} 2>"$said" 9>&-
 code=$?
 ended='Killed\\|memory exhausted\\|memory allocating\\|signal 9'
-# Clang compiles in the program that was called, and then only its code says it: ccache's is 255
-if [ $code = 137 ] || [ $code = 255 ] || {{ [ $code != 0 ] && grep -q "$ended" "$said"; }}; then
+if killed; then
     flock -x 9 2>/dev/null
     {program} "$@" {less} {last} 2>"$said" 9>&-
     code=$?
+    # Not one that uses OpenMP: clang's is another, and a program must not have both
+    case "{cpp}  $* " in
+    "+ "*" -fopenmp "*) ;;
+    "+ "*" -c "*) if killed && command -v clang++ >/dev/null; then
+        clang++ "$@" {less} {last} -Qunused-arguments -Wno-unknown-warning-option \\
+            >/dev/null 2>&1 9>&- && code=0 && : >"$said"
+    fi ;;
+    esac
 fi
 cat "$said" >&2
 case $code in 137 | 255) echo "error: unable to execute command: Killed" >&2 ;; esac
@@ -382,6 +393,10 @@ _OWN_FILE = re.compile(
     r"|fatal error: ([\w+-][\w./+-]*\.(?:c|cc|cpp|cxx)): No such file"
     r"|include could not find requested file:\s+([\w./+-]+)"  # cryptoauthlib
     r"|\.p(?:yx|xd|xi):\d+:\d+: '([\w./+-]+\.pxi)' not found"  # Cython, cosmic-profiles
+)
+MEMORY = (
+    "{0} has sources that the compiler has no memory for here beside others: they were compiled"
+    " alone and with less, and pip by itself does not do that"
 )
 IN_ITS_TAG = (
     "the source of {0} {1} on PyPI came without its own {2}, and the project's repository has it at"
@@ -906,6 +921,7 @@ def run(
         small: dict[int, bool] = {}
         # Those in which only a source that had no memory is compiled again, and not all of them
         patient: set[int] = set()
+        alone_for: set[int] = set()  # for lack of memory, and no flag says it
         compilers: dict[bool | None, str] = {}
         keep: list[str] = []  # the folder with the compilers that keep what they did, and ccache
         plain: list[str] = []  # the folder with a `python`, where there is only python3
@@ -939,6 +955,7 @@ def run(
                         wrapper.write_text(
                             _PATIENT.format(
                                 cython=_CYTHON,
+                                cpp="+" if "+" in name else "",
                                 lock=shlex.quote(str(lock)),
                                 program=shlex.quote(program),
                                 first="" if clang is None else less,
@@ -1097,16 +1114,25 @@ def run(
             if _NO_MEMORY.search(text):
                 if "SIGKILL" in text:  # as cargo says it, and rustc has no such flags
                     given[_CARGO_JOBS] = ["1"]
-                smaller = [flag for flag in _SMALLER if flag not in last][:1]
+                this = id(mine[0])
+                waited, had = this in patient, bool(shutil.which(_CLANG))
+                patient.add(this)
+                clang = bool(_IN_CPP.search(text)) and has_clang()
+                smaller = [flag for flag in _SMALLER if flag not in last]
+                if smaller and shutil.which("flock") and (not waited or (clang and not had)):
+                    # The flags of all stay, for with others all is compiled again: 11 minutes of
+                    # eigenpy, for three of its sources
+                    _say(progress, "compiling alone, and with less, only what had no memory")
+                    alone_for.add(this)
+                    return True
                 last += smaller
-                if smaller == [_SMALLER[-1]]:  # and then one compiler at a time
-                    small[id(mine[0])] = bool(_IN_CPP.search(text)) and has_clang()
+                if smaller:  # and then one compiler at a time
+                    small[this] = clang
                     if not shutil.which("flock"):
                         given |= {"MAKEFLAGS": ["-j1"], _CMAKE_JOBS: ["1"]}
-                patient.add(id(mine[0]))
-                new = new or bool(smaller)
-                if not smaller and small.get(id(mine[0])):
-                    small[id(mine[0])] = False
+                    new = True
+                elif small.get(this):
+                    small[this] = False
                     new = True
             elif (
                 small.get(id(mine[0])) and _NO_OPENMP.search(text) and get(filter(None, [openmp()]))
@@ -1224,12 +1250,10 @@ def run(
             programs = [*plain, qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
             if len(left) == 1 and id(left[0]) in small:
                 programs.append(small_compilers(small[id(left[0])]))
-            elif len(left) == 1 and id(left[0]) in patient:
+            elif (len(left) == 1 and id(left[0]) in patient) or (many and keeping()):
+                # From the first build on for a large one: its first failure takes it all with it
+                patient.add(id(left[0]))
                 programs.append(small_compilers(None))
-            elif many and keeping():
-                for name in _COMPILERS:
-                    kept(name)
-                programs.append(keep[0])
             paths = _searching(links, ":".join(filter(None, programs)), str(found))
             given = dict(flags.get(id(left[0]), {})) if len(left) == 1 else {}
             if many and keep and (at := _links_of(many[0])):
@@ -1835,6 +1859,8 @@ def run(
                     f" and {_CLANG}" if small.get(id(forecasts[project])) else ""
                 )
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
+            elif project not in report.failed and id(forecasts[project]) in alone_for:
+                report.advice.append(MEMORY.format(project.partition(":")[2]))
         for folder in filter(
             None, (links, headers, *compilers.values(), *qmakes.values(), *keep[:1], *plain)
         ):

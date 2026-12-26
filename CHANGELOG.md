@@ -118,6 +118,9 @@ What a build gets for itself alone, and is told about in the report, now also co
 - The same for a library of the project that does not find the other one beside it: it is built again
   with a path to it, in the way that Meson keeps (pfapack). And a package that a .pth file adds from
   a folder of its own is found, and not built again for nothing (eigenpy).
+- When the compiler has no memory for a source, only that one is compiled in another way: alone, with
+  less, and then by clang. Before, the flags of the whole project changed, and all of it was compiled
+  again (eigenpy).
 - C that an older Cython made is made again from the .pyx file beside it when it is compiled, also
   when setup.py names only the C (cosmic-profiles). A `.pxi` that the source came without is told,
   with the release of the project's repository that has it.
