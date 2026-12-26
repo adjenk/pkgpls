@@ -2080,18 +2080,20 @@ def run(
                     report.not_loading[project] = error
                 else:
                     report.loads.append(project)
+        # One project alone is not in report.failed: then only the code says that it was not built
+        built = set(projects if report.failed or not report.code else ()) - set(report.failed)
         for project in projects:
             given = flags.get(id(forecasts[project]), {})
             for name in (_LIMITED[0], _TOOLCHAIN_FILE):
                 for file in given.pop(name, []):
                     shutil.rmtree(Path(file).parent, ignore_errors=True)
             given.pop(_LIMITED[1], None)
-            if project not in report.failed and any(given.values()):
+            if project in built and any(given.values()):
                 said_flags = _told(given) + (
                     f" and {_CLANG}" if small.get(id(forecasts[project])) else ""
                 )
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
-            elif project not in report.failed and _has_lines(alone_for.get(id(forecasts[project]))):
+            elif project in built and _has_lines(alone_for.get(id(forecasts[project]))):
                 report.advice.append(MEMORY.format(project.partition(":")[2]))
         others = [str(file.parent) for file in alone_for.values()]
         for folder in filter(

@@ -823,10 +823,12 @@ def _went_on_without(text: str) -> set[str]:
     """What CMake looked for and went on without, when it is another thing that failed: GSSAPI for
     libgit2 (rugged), and what only makes the documentation. That is worse than of no use: with
     Doxygen there, coal makes its documentation too, and the build stops at it."""
-    failure = _FAILURE.search(text)
-    after = text[failure.start() :].lower() if failure else ""
-    names = {match[1] for match in _GOES_ON.finditer(text)} if failure else set()
-    names = {name for name in names if name[:3].lower() not in after}
+    names = set()
+    for said in _GOES_ON.finditer(text):
+        # The first failure from there on: pip writes one of its own above all that the build said
+        failure = _FAILURE.search(text, said.end())
+        if failure and said[1][:3].lower() not in text[failure.start() :].lower():
+            names.add(said[1])
     return names | ({"heimdal-gssapi.pc"} if "GSSAPI" in names else set())
 
 

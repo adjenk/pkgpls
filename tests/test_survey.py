@@ -1130,12 +1130,15 @@ def test_the_header_and_the_compiler_of_java_are_in_the_jdk(release, package):
 
 
 _COAL = """\
+  Preparing metadata (pyproject.toml): finished with status 'error'
+  error: subprocess-exited-with-error
       -- Could NOT find Doxygen (missing: DOXYGEN_EXECUTABLE)
       -- Failed to find Doxygen, documentation will not be generated.
       -- Checking for NumPy
       CMake Error at /tmp/bld/_deps/jrl-cmakemodules-src/package-config.cmake:208 (find_package):
         Could not find a package configuration file provided by "eigenpy"
         (requested version 2.9.2) with any of the following names:
+error: metadata-generation-failed
 """
 
 

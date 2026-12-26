@@ -2399,6 +2399,29 @@ def test_a_source_that_newer_releases_broke_is_built_with_those_of_its_time(
     assert any(given in line for line in report.advice) is works
 
 
+def test_what_a_build_was_given_is_not_told_when_it_failed_all_the_same(monkeypatch):
+    """coal, alone in its command: "was built with PIP_UPLOADED_PRIOR_TO", and it was not built."""
+    monkeypatch.setattr(runner, "released", lambda project, version: "2025-12-04")
+    monkeypatch.setattr(runner, "_takes_a_day", lambda python: True)
+    monkeypatch.setattr(runner, "_version_of", lambda python: "313")
+
+    def execute(argv, log):
+        log.write(OF_ANOTHER_TIME.encode())
+        log.flush()
+        return int("--no-binary" in argv)
+
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old==1.0"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {"pypi:old": []},
+    )
+    assert report.code == 1 and not any("was built with" in line for line in report.advice)
+
+
 @pytest.mark.parametrize(
     ("released", "day"),
     [
