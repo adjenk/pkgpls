@@ -213,3 +213,17 @@ def test_a_release_whose_source_lacks_its_own_files_is_in_its_repository(
     monkeypatch.setattr(sources, "source_of", lambda *_: packed("old-1.0/setup.py"))
     told = (lacks, "1.0", "git+https://github.com/who/old@v1.0") if found else ("", "", "")
     assert sources.tag_with("old", "", [lacks]) == told
+
+
+@pytest.mark.parametrize(
+    ("files", "folder"),
+    [
+        (["setup.py", "examples/setup.py"], ""),
+        (["lib/a.c", "python/setup.py", "python/pyproject.toml"], "python"),
+        (["one/setup.py", "two/setup.py"], None),
+        (["lib/a.c"], None),
+        (["a b/setup.py"], None),
+    ],
+)
+def test_the_folder_of_a_repository_that_pip_can_build(files, folder):
+    assert sources._project_in(set(files)) == folder

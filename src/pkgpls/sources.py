@@ -123,13 +123,28 @@ def tag_with(project: str, version: str, files: Iterable[str]) -> tuple[str, str
         for tag in (version, f"v{version}") if lacking and found else ():
             with contextlib.suppress(OSError):  # no such tag
                 tagged = _paths(_get(TAGS.format(found[0][1], found[0][2], tag)))
+                folder = _project_in(tagged)
                 for file in lacking:
-                    if _has(tagged, file):
+                    if folder is not None and _has(tagged, file):
                         at = f"git+https://github.com/{found[0][1]}/{found[0][2]}@{tag}"
-                        return file, version, at
+                        return file, version, at + (f"#subdirectory={folder}" if folder else "")
     except (*_UNREADABLE, KeyError, TypeError, AttributeError):
         pass
     return "", "", ""
+
+
+def _project_in(paths: set[str]) -> str | None:
+    """The folder of a repository that pip can build, "" for the whole, or None if it is not
+    certain: cryptoauthlib is C, with its Python project in python/."""
+    folders = {
+        path.rpartition("/")[0]
+        for path in paths
+        if path.rpartition("/")[2] in ("setup.py", "pyproject.toml")
+    }
+    if "" in folders:
+        return ""
+    only = folders.pop() if len(folders) == 1 else ""
+    return only if re.fullmatch(r"[\w./-]+", only) else None
 
 
 def _paths(archive: bytes) -> set[str]:
