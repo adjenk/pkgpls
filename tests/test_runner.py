@@ -2432,3 +2432,28 @@ def test_a_file_that_pypi_has_not_is_looked_for_in_the_repository(monkeypatch, s
 def test_a_project_given_by_its_address_is_still_known_by_its_name():
     command = ["pip", "install", "--no-binary", "old", "old @ git+https://github.com/who/old@1.0"]
     assert runner.projects_of(command) == ["pypi:old"]
+
+
+@pytest.mark.parametrize(
+    ("loads", "partial", "seconds", "imported", "hint"),
+    [
+        (["pypi:lxml"], {}, 90, "pypi:lxml", True),
+        (["pypi:lxml"], {}, 5, "pypi:lxml", False),
+        (["pypi:lxml", "pypi:cffi"], {}, 90, "pypi:lxml pypi:cffi", False),
+        (["pypi:lxml", "pypi:cffi"], {"pypi:cffi": "x.c: error"}, 90, "pypi:lxml", False),
+        ([], {}, 90, "", False),
+    ],
+)
+def test_the_end_says_what_was_imported(
+    capsys, monkeypatch, tmp_path, loads, partial, seconds, imported, hint
+):
+    from pkgpls import cli
+
+    report = runner.Report(0, tmp_path / "log", 1, seconds, loads=loads, partial=partial)
+    monkeypatch.setattr(cli, "host_distro_id", lambda: "debian:13")
+    monkeypatch.setattr(runner, "run", lambda *_, **__: report)
+    assert cli.main(["run", "--install", "--", "pip", "install", "x"]) == 0
+    out = capsys.readouterr().out
+    said = f"imported, with their compiled modules: {imported}\n"
+    assert (said in out) if imported else ("imported" not in out)
+    assert (cli.ALL_AT_ONCE in out) is hint

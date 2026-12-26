@@ -90,6 +90,8 @@ What a build gets for itself alone, and is told about in the report, now also co
 - The C++ that the headers of PyTorch ask for, where the project says an older one to CMake.
 - A source that newer releases of its own tools broke is built with what PyPI had some days after it
   was released, by pip's `--uploaded-prior-to` (pip 26): mlinsights with the scikit-learn of its time.
+- `pkgpls run --install` says at the end which projects were imported, with their compiled modules,
+  and its help says to give pip all the projects in one command.
 - When the source on PyPI came without a file of its own, the tag of the project's repository that has
   it, checked, in the words that pip takes: mlinsights 0.5.3 without its `_cmake`.
 - A library that a `setup.py` links with and whose header has the same name, as scylla-driver's

@@ -674,7 +674,10 @@ def _parser() -> argparse.ArgumentParser:
     needs.set_defaults(run=_needs)
 
     runner = commands.add_parser(
-        "run", help="run a command, and with --install get the packages it lacks until it works"
+        "run",
+        help="run a command, and with --install get the packages it lacks until it works",
+        epilog=RUN_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     runner.add_argument(
         "--install",
@@ -737,6 +740,17 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+A_WHILE = 60  # seconds that one project took
+ALL_AT_ONCE = "More projects to build? Give them all to pip in one command: it takes less time."
+RUN_HELP = """\
+Give pip all the projects in one command. They are built at the same time, one that fails does not
+stop the others, and the end says which can be imported, with their compiled modules, and why the
+others failed:
+
+  pkgpls run --install -- /venv/bin/pip install --no-binary lxml,psycopg2 lxml psycopg2
+"""
+
+
 def _run_command(args: argparse.Namespace) -> int:
     from .turns import in_turn  # only this command needs it
 
@@ -776,6 +790,8 @@ def _run_and_report(args: argparse.Namespace) -> int:
         print(f"to install: {distro.install_command(report.wanted, unattended=True)}")
     if report.worked:
         print(f"one by one, worked: {_safe(' '.join(report.worked))}")
+    if loads := [project for project in report.loads if project not in report.partial]:
+        print(f"imported, with their compiled modules: {_safe(' '.join(loads))}")
     for project, lines in report.failed.items():
         print(f"one by one, failed: {_safe(project)}")
         if project not in report.not_packaged:
@@ -800,6 +816,8 @@ def _run_and_report(args: argparse.Namespace) -> int:
         print(textwrap.fill(_safe(advice), 96, break_on_hyphens=False))
     if report.stopped:
         print(f"stopped: {_safe(report.stopped)}")
+    if args.install and len(report.loads) == 1 and not report.code and report.seconds > A_WHILE:
+        print(ALL_AT_ONCE)
     return report.code
 
 

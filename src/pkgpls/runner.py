@@ -312,6 +312,7 @@ class Report:
     advice: list[str] = field(default_factory=list)
     stopped: str = ""
     worked: list[str] = field(default_factory=list)  # when projects were tried one by one
+    loads: list[str] = field(default_factory=list)  # imported after the install, without an error
     failed: dict[str, list[str]] = field(default_factory=dict)  # with the end of its output
     not_loading: dict[str, str] = field(default_factory=dict)  # installed, and its import fails
     partial: dict[str, str] = field(default_factory=dict)  # installed without what is compiled
@@ -1524,7 +1525,6 @@ def run(
                 if file:
                     report.advice.append(IN_ITS_TAG.format(name, version, file, tag))
 
-        loads = set()
         singles = _one_by_one(command) or (
             {projects[0]: list(command)} if len(projects) == 1 else {}
         )
@@ -1562,7 +1562,7 @@ def run(
                     aside_of(error, project)
                     report.not_loading[project] = error
                 else:
-                    loads.add(project)
+                    report.loads.append(project)
         for project in projects:
             given = flags.get(id(forecasts[project]), {})
             for name in (_LIMITED[0], _TOOLCHAIN_FILE):
@@ -1577,7 +1577,7 @@ def run(
         for folder in filter(None, (links, headers, *compilers.values(), *qmakes.values())):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
-        report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in loads]
+        report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in report.loads]
         if projects:
             # What was solved on the way is of no use to who reads how it ended
             last = "\n".join(
