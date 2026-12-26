@@ -115,6 +115,9 @@ What a build gets for itself alone, and is told about in the report, now also co
 - pkgpls said that a project loads when only its compiled part did, and the module named after the
   project did not: now it says what that lacks. `pkg_resources`, that setuptools 82 took away, is
   installed for a project that needs it to run (fastwsgi).
+- The same for a library of the project that does not find the other one beside it: it is built again
+  with a path to it, in the way that Meson keeps (pfapack). And a package that a .pth file adds from
+  a folder of its own is found, and not built again for nothing (eigenpy).
 - C that an older Cython made is made again from the .pyx file beside it when it is compiled, also
   when setup.py names only the C (cosmic-profiles). A `.pxi` that the source came without is told,
   with the release of the project's repository that has it.

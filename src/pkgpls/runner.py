@@ -1593,11 +1593,17 @@ def run(
             """Whether it lacks its own library, that was put beside its module: simgrid's."""
             given = flags.setdefault(id(forecasts[project]), {})
             sites = list(Path(python).parent.parent.glob("lib/python3*/site-packages"))
-            if _LOOK_FOR in given or not any(
+            if " does not look beside it for " not in error and not any(
                 (site / name).is_file() for name in _NO_LIBRARY.findall(error) for site in sites
             ):
                 return False
-            given[_LOOK_FOR] = ["$ORIGIN"]
+            # Meson takes a path like this out when it installs, but not one that the user gave
+            tools = declared_by(source_of(project.partition(":")[2], ""))
+            meson = any(tool.startswith("meson") for tool in tools)
+            name, path = ("LDFLAGS", "-Wl,-rpath,$ORIGIN") if meson else (_LOOK_FOR, "$ORIGIN")
+            if path in given.get(name, []):
+                return False
+            given.setdefault(name, []).append(path)
             return True
 
         def whole(
@@ -1802,7 +1808,7 @@ def run(
                     whole(project, singles[project], "built without a path to its own library")
                     error = trouble(project)
                     if error:
-                        flags[id(forecasts[project])].pop(_LOOK_FOR)
+                        flags[id(forecasts[project])].pop(_LOOK_FOR, None)
                 if error and (system_module(error) or lacks(error)):
                     error = trouble(project)
                 if error and project in singles and without_it(project, singles[project], error):
@@ -2126,8 +2132,11 @@ single = {file.name.split(".")[0] for file in files if len(file.parts) == 1}
 for file in files:
     parts = [*file.parts[:-1], file.name.split(".")[0]]
     # pywfa's modules are written as ../../../lib64/python3.13/site-packages/pywfa/align.so
-    if parts[0] == ".." and "site-packages" in parts:
+    # and eigenpy's in cmeel.prefix/lib/python3.13/site-packages, that a .pth file adds
+    while "site-packages" in parts:
         parts = parts[parts.index("site-packages") + 1 :]
+    if not parts:
+        continue
     if file.suffix not in (".py", ".so") or not all(part.isidentifier() for part in parts):
         continue
     names[parts[0]] = 0
@@ -2185,6 +2194,16 @@ for name in sorted(names, key=names.get)[:30]:
             sys.exit(text)
 if missing and not loaded:
     sys.exit(missing)
+# Libraries that only ctypes opens, one of them for the other: pfapack loads, and none of its work
+libraries = [] if any(names.values()) else [file for file in files if ".so" in file.name]
+for file in libraries:
+    try:
+        ctypes.CDLL(str(file.locate()))
+    except AttributeError:
+        break
+    except OSError as why:
+        if any(str(why).startswith(o.name + ":") and o.parent == file.parent for o in libraries):
+            sys.exit(f"{file.name} does not look beside it for {why}")
 if not names and any(".so" in file.name for file in files):
     sys.exit("nothing that Python can import was installed, only libraries")
 if wants:

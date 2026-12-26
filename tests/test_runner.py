@@ -2909,11 +2909,23 @@ def test_a_function_of_the_project_with_the_name_of_one_of_the_system(monkeypatc
     assert not any("unistd.h" in word for call in calls for word in call)
 
 
-@pytest.mark.parametrize("beside", [True, False])
-def test_a_module_is_told_to_look_beside_itself_for_its_own_library(monkeypatch, tmp_path, beside):
+@pytest.mark.parametrize(
+    ("beside", "tool", "given"),
+    [
+        (True, "setuptools", "LD_RUN_PATH=$ORIGIN"),
+        (True, "meson-python", "LDFLAGS=-Wl,-rpath,$ORIGIN"),
+        (False, "setuptools", ""),
+    ],
+)
+def test_a_module_is_told_to_look_beside_itself_for_its_own_library(
+    monkeypatch, tmp_path, beside, tool, given
+):
     """simgrid installs libsimgrid.so.4.1 beside its module, that has no path to it."""
     monkeypatch.setattr(runner, "_has_modules", lambda wheel: True)
     monkeypatch.setattr(runner, "_lost_its_modules", lambda python, project: False)
+    monkeypatch.delenv("LDFLAGS", raising=False)
+    monkeypatch.setattr(runner, "source_of", lambda *_: b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: [tool])
     site, builds = tmp_path / "lib/python3.13/site-packages", []
     site.mkdir(parents=True)
     if beside:
@@ -2921,7 +2933,7 @@ def test_a_module_is_told_to_look_beside_itself_for_its_own_library(monkeypatch,
 
     def execute(argv, log):
         if "wheel" in argv:
-            builds.append([word for word in argv if word.startswith("LD_RUN_PATH=")])
+            builds.append([word for word in argv if word.startswith(("LD_RUN_PATH=", "LDFLAGS="))])
             Path(argv[argv.index("--wheel-dir") + 1], "sim.whl").touch()
         return 0
 
@@ -2935,7 +2947,7 @@ def test_a_module_is_told_to_look_beside_itself_for_its_own_library(monkeypatch,
         load=lambda python, project: "" if builds else error,
         read=lambda command: {},
     )
-    assert builds == ([["LD_RUN_PATH=$ORIGIN"]] if beside else [])
+    assert builds == ([[given]] if beside else [])
     assert bool(report.not_loading) is not beside
 
 
@@ -3156,3 +3168,50 @@ def test_old_c_that_cython_cannot_make_again_is_not_mended_with_flags(monkeypatc
     assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code
     assert any("CYTHON_FORCE_REGEN=1" in call for call in calls)
     assert not any("-D_PyList_Extend" in call for call in calls)
+
+
+def _imported(tmp_path, files):
+    code = runner._IMPORTS.replace("importlib.metadata.files(sys.argv[1])", "FILES")
+    start = f"""
+import sys
+from pathlib import Path
+sys.path[:0] = [{str(tmp_path)!r}, {str(tmp_path / "in.prefix/lib/python3.13/site-packages")!r}]
+class At(type(Path())):
+    def locate(self): return Path({str(tmp_path)!r}, self)
+FILES = [At(file) for file in {files!r}]
+"""
+    return subprocess.run(
+        [sys.executable, "-c", start + code, "it"], capture_output=True, text=True
+    ).stderr.strip()
+
+
+def test_a_package_in_the_site_packages_of_a_folder_of_its_own(tmp_path):
+    """eigenpy loads from there, and pkgpls said that nothing can be imported and built it again."""
+    own = "in.prefix/lib/python3.13/site-packages/it"
+    (tmp_path / own).mkdir(parents=True)
+    files = [f"{own}/__init__.py", "in.prefix/lib/libit.so"]
+    (tmp_path / files[0]).write_text("")
+    (tmp_path / files[1]).write_bytes(b"")
+    assert _imported(tmp_path, files) == ""
+    (tmp_path / files[0]).write_text("raise ValueError('no')")
+    assert _imported(tmp_path, files).startswith("import it: ValueError: no")
+
+
+@pytest.mark.parametrize("beside", [True, False])
+def test_a_library_that_does_not_find_the_one_beside_it(monkeypatch, tmp_path, beside):
+    """pfapack imports, and what it is for does not: its libcpfapack.so wants its libpfapack.so."""
+    (tmp_path / "it").mkdir()
+    (tmp_path / "it/__init__.py").write_text(
+        """
+import ctypes
+def opened(path):
+    raise OSError("libone.so: cannot open shared object file: No such file or directory")
+ctypes.CDLL = opened
+"""
+    )
+    files = ["it/__init__.py", "it/libtwo.so", *(["it/libone.so"] if beside else [])]
+    for file in files[1:]:
+        (tmp_path / file).write_bytes(b"\x7fELF")
+    said = _imported(tmp_path, files)
+    assert said.startswith("libtwo.so does not look beside it for libone.so: cannot") is beside
+    assert bool(said) is beside
