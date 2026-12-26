@@ -2386,3 +2386,49 @@ def test_a_source_that_newer_releases_broke_is_built_with_those_of_its_time(
 def test_the_day_of_a_source_is_not_before_its_python(monkeypatch, released, day):
     monkeypatch.setattr(runner, "_version_of", lambda python: "313")
     assert runner._day_for(released, "python3") == day
+
+
+@pytest.mark.parametrize(
+    ("said", "file"),
+    [
+        (
+            'CMake Error: The source directory "/tmp/pip-install-7k66akvs/old_'
+            'e0415b5c7a5b4dafbb60506d54d69163/_cmake" does not exist.',
+            "_cmake",
+        ),
+        ("error: [Errno 2] No such file or directory: 'requirements.txt'", "requirements.txt"),
+        ("cc1plus: fatal error: src/old.cpp: No such file or directory", "src/old.cpp"),
+        ("x.c:1:10: fatal error: zz9.h: No such file or directory", ""),
+    ],
+)
+def test_a_file_that_pypi_has_not_is_looked_for_in_the_repository(monkeypatch, said, file):
+    tag, looked = "git+https://github.com/who/old@1.0", []
+
+    def tag_with(project, version, files):
+        looked.extend(files)
+        return file, "1.0", tag
+
+    def execute(argv, log):
+        if "--no-binary" in argv:
+            log.write(said.encode())
+            log.flush()
+            return 1
+        return 0
+
+    monkeypatch.setattr(runner, "tag_with", tag_with)
+    report = runner.run(
+        ["/usr/bin/python3", "-m", "pip", "install", "--no-binary", "old", "old"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert looked == ([file] if file else [])
+    assert any(f"'old @ {tag}'" in line for line in report.advice) is bool(file)
+
+
+def test_a_project_given_by_its_address_is_still_known_by_its_name():
+    command = ["pip", "install", "--no-binary", "old", "old @ git+https://github.com/who/old@1.0"]
+    assert runner.projects_of(command) == ["pypi:old"]

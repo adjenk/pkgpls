@@ -46,6 +46,7 @@ from .sources import (
     released,
     releases_of,
     source_of,
+    tag_with,
     unpacked,
 )
 from .survey import errors_in, logged_errors, one_of_each, provider, wrong_versions
@@ -131,6 +132,7 @@ _OF_ANOTHER_TIME = re.compile(
 )
 _PYTHONS = {"310": "2021-10-04", "311": "2022-10-24", "312": "2023-10-02", "313": "2024-10-07"}
 _PYTHONS |= {"314": "2025-10-07", "315": "2026-10-01"}
+MAX_LOST = 40  # projects, to look for the files that PyPI has not
 _SOME_DAYS, _SOME_MONTHS = timedelta(3), timedelta(180)
 # PyPI's gdal is only the bindings, and each release of it wants a library that is not older
 _OLD_GDAL = re.compile(r"bindings of GDAL [\d.]+ require at least libgdal [\d.]+, but ([\d.]+) was")
@@ -264,6 +266,16 @@ _OLD_CYTHON = re.compile(
     rf"error: too few arguments to function {_Q}_PyLong_AsByteArray{_Q}"
     rf"|has no member named {_Q}(?:ob_digit|curexc_type|exc_type|use_tracing){_Q}"
 )
+# A file of the project's own, in the folder where pip unpacks it or named from there
+_OWN_FILE = re.compile(
+    r"/pip-\w+-\w+/[\w.-]+_[0-9a-f]{32}/([\w./+-]+)[^\n]{0,3}(?: does not exist|: No such file)"
+    r"|No such file or directory: ['\"]([\w+-][\w./+-]*\.\w+)['\"]"
+    r"|fatal error: ([\w+-][\w./+-]*\.(?:c|cc|cpp|cxx)): No such file"
+)
+IN_ITS_TAG = (
+    "the source of {0} {1} on PyPI came without its own {2}, and the project's repository has it at"
+    " that release: ask pip for '{0} @ {3}' in the place of {0}, with the same options"
+)
 FITS = (
     "{0}=={1} was installed, and not the last one, that uses {2}: the library that is here does not"
     " have it"
@@ -328,7 +340,7 @@ def _projects_at(command: Sequence[str]) -> list[tuple[str, int]]:
                 projects += [(project, -1) for project in projects_in(path)]
         elif word in _PIP_VALUES:
             next(rest, None)
-        elif word[:1].isalnum() and "/" not in word:
+        elif word[:1].isalnum() and "/" not in word.partition(" @ ")[0]:
             projects.append((named(re.split(r"[\[<>=!~; ]", word)[0]), position))
     return projects
 
@@ -1502,6 +1514,15 @@ def run(
                         report.advice.append(IN_ITS_FOLDER.format(name, version))
                         return
             report.advice.append(LEFT_OUT.format(name, version))
+
+        for project in list(report.failed) or (projects if report.code else []):
+            own_files = [next(filter(None, f)) for f in _OWN_FILE.findall(ends.get(project, ""))]
+            if own_files and len(projects) <= MAX_LOST:
+                name, at = project.partition(":")[2], dict(_projects_at(command))[project]
+                pinned = re.search(r"==([\w.!+-]+)$", command[at]) if at >= 0 else None
+                file, version, tag = tag_with(name, pinned[1] if pinned else "", set(own_files))
+                if file:
+                    report.advice.append(IN_ITS_TAG.format(name, version, file, tag))
 
         loads = set()
         singles = _one_by_one(command) or (

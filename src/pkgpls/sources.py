@@ -7,6 +7,7 @@ CMake for and what it links with. Nothing of it is run.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -16,7 +17,7 @@ import tarfile
 import urllib.request
 import zipfile
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import date
 from pathlib import Path, PurePosixPath
 
@@ -103,6 +104,41 @@ def released(project: str, version: str = "") -> str:
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return ""
+
+
+_REPOSITORY = re.compile(r"https?://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
+TAGS = "https://codeload.github.com/{}/{}/tar.gz/refs/tags/{}"
+
+
+def tag_with(project: str, version: str, files: Iterable[str]) -> tuple[str, str, str]:
+    """Of a source that PyPI has without one of its own files: that file, the version, and what pip
+    can take in its place, the same release in the repository that the project names."""
+    try:
+        info = json.loads(_get(f"{PYPI}{project}{f'/{version}' if version else ''}/json"))["info"]
+        version = info["version"]
+        there = _paths(source_of(project, version))
+        lacking = [file for file in files if there and not _has(there, file)]
+        links = [*(info["project_urls"] or {}).values(), info["home_page"] or ""]
+        found = [match for link in links if (match := _REPOSITORY.fullmatch(link))]
+        for tag in (version, f"v{version}") if lacking and found else ():
+            with contextlib.suppress(OSError):  # no such tag
+                tagged = _paths(_get(TAGS.format(found[0][1], found[0][2], tag)))
+                for file in lacking:
+                    if _has(tagged, file):
+                        at = f"git+https://github.com/{found[0][1]}/{found[0][2]}@{tag}"
+                        return file, version, at
+    except (*_UNREADABLE, KeyError, TypeError, AttributeError):
+        pass
+    return "", "", ""
+
+
+def _paths(archive: bytes) -> set[str]:
+    """Each file, without the folder that all are in."""
+    return {name.partition("/")[2] for name, _ in _members(archive)} if archive else set()
+
+
+def _has(paths: set[str], file: str) -> bool:
+    return any(path == file or path.startswith(f"{file}/") for path in paths)
 
 
 def unpacked(archive: bytes, folder: Path) -> Path | None:

@@ -171,3 +171,44 @@ def test_the_day_that_a_source_was_released(monkeypatch):
     assert sources.released("old", "1.0") == "2025-12-04"
     assert sources.released("old") == ""
     assert sources.released("nobody-has-it") == ""
+
+
+def packed(*names):
+    held = io.BytesIO()
+    with tarfile.open(fileobj=held, mode="w:gz") as files:
+        for name in names:
+            files.addfile(tarfile.TarInfo(name))
+    return held.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("homepage", "lacks", "found"),
+    [
+        ("https://github.com/who/old", "_cmake", True),  # mlinsights
+        ("https://github.com/who/old/", "_cmake", True),
+        ("https://github.com/who/old", "setup.py", False),  # PyPI has it
+        ("https://github.com/who/old", "made.c", False),  # neither has: a step was to write it
+        ("https://example.org/who/old", "_cmake", False),
+        (None, "_cmake", False),
+    ],
+)
+def test_a_release_whose_source_lacks_its_own_files_is_in_its_repository(
+    monkeypatch, homepage, lacks, found
+):
+    info = {"version": "1.0", "project_urls": None, "home_page": homepage}
+    replies = {
+        f"{sources.PYPI}old/json": json.dumps({"info": info}).encode(),
+        sources.TAGS.format("who", "old", "v1.0"): packed(
+            "old-1.0/_cmake/x.txt", "old-1.0/setup.py"
+        ),
+    }
+
+    def get(url):
+        if url not in replies:
+            raise OSError(url)
+        return replies[url]
+
+    monkeypatch.setattr(sources, "_get", get)
+    monkeypatch.setattr(sources, "source_of", lambda *_: packed("old-1.0/setup.py"))
+    told = (lacks, "1.0", "git+https://github.com/who/old@v1.0") if found else ("", "", "")
+    assert sources.tag_with("old", "", [lacks]) == told
