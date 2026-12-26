@@ -2550,3 +2550,20 @@ def test_a_module_that_wants_another_is_told_and_not_called_ready(capsys, monkey
     out = capsys.readouterr().out
     assert "silk._silk needs the Python module audioop, which pypi:silk does not declare" in out
     assert "with their compiled modules" not in out
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        "utils.c:397:12: error: implicit declaration of function '_PyInterpreterState_Get'; did you"
+        " mean 'PyInterpreterState_Get'? [-Wimplicit-function-declaration]\n",
+        "a.cpp:3:9: error: '_PyInterpreterState_Get' was not declared in this scope; did you mean"
+        " 'PyInterpreterState_Get'?\n",
+    ],
+)
+def test_a_name_that_python_made_public_is_given_to_an_older_source(monkeypatch, error):
+    monkeypatch.delenv("CFLAGS", raising=False)
+    given = "CFLAGS=-O2 -D_PyInterpreterState_Get=PyInterpreterState_Get"
+    assert _built_once(error, given)[0].code == 0
+    other = error.replace("mean 'PyInterpreterState_Get'", "mean 'PyInterpreterState_Head'")
+    assert not any("-D_Py" in word for call in _built_once(other, given)[1] for word in call)

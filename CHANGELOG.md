@@ -92,6 +92,8 @@ What a build gets for itself alone, and is told about in the report, now also co
   was released, by pip's `--uploaded-prior-to` (pip 26): mlinsights with the scikit-learn of its time.
 - A compiled module that cannot be imported for lack of a Python module that its project does not
   declare is told, as graiax-silkcoder's audioop, that Python 3.13 took away.
+- A function that was Python's own, and that the compiler says is now there without its `_`, is given
+  to an older source by that name: psycopg2-yugabytedb on Python 3.13.
 - On openSUSE, OpenSSL is installed with what would bring LibreSSL in its place, as postgresql-devel:
   after that zypper refused every package that needs OpenSSL itself.
 - `pkgpls run --install` says at the end which projects were imported, with their compiled modules,

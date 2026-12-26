@@ -246,6 +246,8 @@ INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2}
 # What a source asks of a library that does not have it. Of Python itself, an older release of the
 # project would ask for even older things; and a name of C++ is not written so in any source
 _Q = "[`'\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
+# What was Python's own and is now for all, with the same name but for the _ before it
+_NOW_PUBLIC = re.compile(rf"error: [^\n]*{_Q}_(Py\w+){_Q}[^\n]*; did you mean {_Q}\1{_Q}")
 _TOO_NEW = re.compile(
     rf"(?:undefined symbol: |undefined reference to {_Q}"
     rf"|error: implicit declaration of function {_Q}"
@@ -873,6 +875,12 @@ def run(
                 if flag not in last and flag not in given.setdefault(name, []):
                     given[name].append(flag)
                     new = True
+            for public in dict.fromkeys(_NOW_PUBLIC.findall(text)):
+                for name in ("CFLAGS", "CXXFLAGS"):
+                    flag = f"-D_{public}={public}"
+                    if flag not in last and flag not in given.setdefault(name, []):
+                        given[name].append(flag)
+                        new = True
             for warning in dict.fromkeys(_STRICTER.findall(text) + _NO_RETURN.findall(text)):
                 flag = f"-Wno-error={warning}"
                 if flag not in last and flag not in given.setdefault("CFLAGS", []):
