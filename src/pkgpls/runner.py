@@ -241,6 +241,7 @@ _OTHER_STRINGS = re.compile(r"undefined symbol: (_ZNK?(?:3c10|2at|5torch)\w*)")
 _STRINGS = "-D_GLIBCXX_USE_CXX11_ABI="
 _NO_PIC = re.compile(r"recompile with -fPIC")
 _LAST_WORD = "PKGPLS_LAST"  # what the compiler is given after all that the build gives it
+_LOOK_FOR = "LD_RUN_PATH"  # what the linker writes in a library that is given no -rpath
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
@@ -1531,6 +1532,17 @@ def run(
             patient.add(id(forecasts[project]))
             return True
 
+        def beside_it(project: str, error: str) -> bool:
+            """Whether it lacks its own library, that was put beside its module: simgrid's."""
+            given = flags.setdefault(id(forecasts[project]), {})
+            sites = list(Path(python).parent.parent.glob("lib/python3*/site-packages"))
+            if _LOOK_FOR in given or not any(
+                (site / name).is_file() for name in _NO_LIBRARY.findall(error) for site in sites
+            ):
+                return False
+            given[_LOOK_FOR] = ["$ORIGIN"]
+            return True
+
         def whole(
             project: str, one: Sequence[str], why: str = "installed without its compiled modules"
         ) -> None:
@@ -1729,6 +1741,11 @@ def run(
                 if install and project in singles and other_strings(project, error):
                     whole(project, singles[project], "built for the strings of another PyTorch")
                     error = trouble(project)
+                if install and project in singles and beside_it(project, error):
+                    whole(project, singles[project], "built without a path to its own library")
+                    error = trouble(project)
+                    if error:
+                        flags[id(forecasts[project])].pop(_LOOK_FOR)
                 if error and (system_module(error) or lacks(error)):
                     error = trouble(project)
                 if error and project in singles and without_it(project, singles[project], error):
@@ -2085,7 +2102,10 @@ for name in sorted(names, key=names.get)[:30]:
                 root = (error.name or "").split(".")[0]
                 own = {"", *getattr(sys, "stdlib_module_names", ())}
                 own.update(name.split(".")[0] for name in names)
-                if names[name] and root not in own:
+                # Nothing inside a package comes without it, and Python says that it does: what was
+                # loaded before the error stays in its memory (ffcv without Pillow)
+                native = names[name] or any(names[n] and n.startswith(name + ".") for n in names)
+                if native and root not in own:
                     wants = wants or f"{name} needs the Python module {root}"
                 continue
             # Some hide why their own library does not load: cryptoauthlib says to reinstall it

@@ -2890,3 +2890,53 @@ def test_a_function_of_the_project_with_the_name_of_one_of_the_system(monkeypatc
     monkeypatch.delenv("CFLAGS", raising=False)
     _, calls = _built_once("m.c:9:1: error: conflicting types for 'usleep'\n", "never")
     assert not any("unistd.h" in word for call in calls for word in call)
+
+
+@pytest.mark.parametrize("beside", [True, False])
+def test_a_module_is_told_to_look_beside_itself_for_its_own_library(monkeypatch, tmp_path, beside):
+    """simgrid installs libsimgrid.so.4.1 beside its module, that has no path to it."""
+    monkeypatch.setattr(runner, "_has_modules", lambda wheel: True)
+    monkeypatch.setattr(runner, "_lost_its_modules", lambda python, project: False)
+    site, builds = tmp_path / "lib/python3.13/site-packages", []
+    site.mkdir(parents=True)
+    if beside:
+        (site / "libsim.so.4.1").touch()
+
+    def execute(argv, log):
+        if "wheel" in argv:
+            builds.append([word for word in argv if word.startswith("LD_RUN_PATH=")])
+            Path(argv[argv.index("--wheel-dir") + 1], "sim.whl").touch()
+        return 0
+
+    error = "ImportError: libsim.so.4.1: cannot open shared object file: No such file or directory"
+    report = runner.run(
+        [f"{tmp_path}/bin/python", "-m", "pip", "install", "--no-binary", "sim", "sim"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "" if builds else error,
+        read=lambda command: {},
+    )
+    assert builds == ([["LD_RUN_PATH=$ORIGIN"]] if beside else [])
+    assert bool(report.not_loading) is not beside
+
+
+def test_what_stays_in_memory_of_a_package_that_did_not_load_is_not_loaded(tmp_path):
+    """ffcv without Pillow: its _libffcv was imported before the error, and Python gives it."""
+    (tmp_path / "ff").mkdir()
+    (tmp_path / "ff" / "__init__.py").write_text(
+        "import sys, types\nsys.modules['ff._lib'] = types.ModuleType('ff._lib')\nimport nowhere\n"
+    )
+    (tmp_path / "ff" / "_lib.so").write_bytes(b"\x7fELF PyInit__lib")
+    code = runner._IMPORTS.replace("importlib.metadata.files(sys.argv[1])", "FILES")
+    start = f"""
+import sys
+from pathlib import Path
+sys.path.insert(0, {str(tmp_path)!r})
+class At(type(Path())):
+    def locate(self): return Path({str(tmp_path)!r}, self)
+FILES = [At("ff/__init__.py"), At("ff/_lib.so")]
+"""
+    done = subprocess.run([sys.executable, "-c", start + code], capture_output=True, text=True)
+    assert done.stderr.strip() == "wants: ff needs the Python module nowhere"

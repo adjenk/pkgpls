@@ -104,6 +104,9 @@ What a build gets for itself alone, and is told about in the report, now also co
   header of `gettimeofday`, `usleep` and the like is included for a source that forgot it.
 - A project whose libraries CMake installs with another path to load from is built again with ccache
   (xgrammar): what links gets the folders as the build wrote them.
+- A module that has no path to its own library, installed beside it, is built again with one
+  (simgrid), and a package that ends for a Python module that is not there is not said to load
+  because of what was imported before that (ffcv without Pillow).
 - A build that still lacks memory with all that can be asked of the compiler ends there, and is not
   tried again with packages or releases that cannot give it any.
 - A newer major release in pip's build environment than the one that CMake accepts gets a limit
