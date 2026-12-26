@@ -2627,3 +2627,25 @@ def test_the_data_of_a_library_is_found_by_its_usual_names(official, installed):
     )
     assert report.installed == ([installed] if installed else [])
     assert bool(report.code) is not bool(installed)
+
+
+@pytest.mark.parametrize(
+    ("says", "added"),
+    [
+        ("raise OSError('You may need to reinstall')", True),
+        ("raise ImportError('libz.so.9: cannot open')", False),  # it says it by itself
+    ],
+)
+def test_the_loader_is_asked_what_a_project_hides(tmp_path, says, added):
+    (tmp_path / "proj").mkdir()
+    (tmp_path / "proj" / "__init__.py").write_text(says)
+    (tmp_path / "proj" / "libown.so").write_text("not a library")
+    info = tmp_path / "proj-1.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: proj\nVersion: 1\n")
+    (info / "RECORD").write_text("proj/__init__.py,,\nproj/libown.so,,\n")
+    script = f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n" + runner._IMPORTS
+    argv = [sys.executable, "-c", script, "proj"]
+    done = subprocess.run(argv, capture_output=True, text=True, check=False)
+    assert done.returncode and says.partition("'")[2][:9] in done.stderr
+    assert ("libown.so: " in done.stderr) is added

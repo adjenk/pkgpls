@@ -1869,7 +1869,7 @@ def _under_another_name(name: str) -> str:
 
 # Everything the project installed that Python can import: its packages, then its native modules
 _IMPORTS = """
-import importlib, importlib.metadata, sys
+import ctypes, importlib, importlib.metadata, sys
 names, plain = {}, {}
 files = importlib.metadata.files(sys.argv[1]) or []
 # A module of one file is no package: what is in a folder of its name is not under it, as the
@@ -1921,6 +1921,13 @@ for name in sorted(names, key=names.get)[:30]:
                 if names[name] and root not in own:
                     wants = wants or f"{name} needs the Python module {root}"
                 continue
+            # Some hide why their own library does not load: cryptoauthlib says to reinstall it
+            for file in [] if ".so" in text else [f for f in files if ".so" in f.name][:5]:
+                try:
+                    ctypes.CDLL(str(file.locate()))
+                except OSError as why:
+                    text += f" ({why})"
+                    break
             sys.exit(text)
 if missing and not loaded:
     sys.exit(missing)
