@@ -798,10 +798,8 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
         for missing in (kind(name) if callable(kind) else _written(kind, name, match)).split()
     ]
     found = found or _less_direct(text)
-    # libgit2 (rugged) looks for GSSAPI, goes on without it, and then fails for something else
-    failure = text.find("CMake Error")
-    if "-- Could NOT find GSSAPI" in text and failure >= 0 and "GSS" not in text[failure:]:
-        found = [n for n in found if n not in {"cmake:GSSAPI", "heimdal-gssapi.pc"}]
+    without = _went_on_without(text)
+    found = [n for n in found if n.removeprefix("cmake:") not in without]
     if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
         modules = [f"{match[1]}.pc" for match in _PKG_CONFIG_PROBE.finditer(text)]
@@ -821,6 +819,19 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     return list(dict.fromkeys(n for n in found if not n.startswith("bin:") or n[4:] not in found))
 
 
+def _went_on_without(text: str) -> set[str]:
+    """What CMake looked for and went on without, when it is another thing that failed: GSSAPI for
+    libgit2 (rugged), and what only makes the documentation. That is worse than of no use: with
+    Doxygen there, coal makes its documentation too, and the build stops at it."""
+    failure = _FAILURE.search(text)
+    after = text[failure.start() :].lower() if failure else ""
+    names = {match[1] for match in _GOES_ON.finditer(text)} if failure else set()
+    names = {name for name in names if name[:3].lower() not in after}
+    return names | ({"heimdal-gssapi.pc"} if "GSSAPI" in names else set())
+
+
+_GOES_ON = re.compile(r"-- Could NOT find (GSSAPI|Doxygen|Sphinx|LATEX)\b")
+_FAILURE = re.compile(r"CMake Error|\berror: ")
 # Colours and line clearing, also as a log viewer copies them: ^[[0K
 _PIPS_MARGIN = re.compile(r"(?m)^ {6}")
 _TERMINAL = re.compile(r"(?:\x1b|\^\[)\[[\d;?]{0,20}[A-Za-z]")

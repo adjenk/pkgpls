@@ -429,7 +429,8 @@ linked in the virtual environment, where mpi4py looks first, and modules that a 
 want of PyTorch are built with it. On x86_64 with no NVIDIA card, `pkgpls run --install`
 takes the PyTorch that a project asks for from PyTorch's own index for processors: 0.2 GB in the
 place of 3, and no build asks for CUDA for having found it. It says so, and `PIP_INDEX_URL` or an
-index in the command keeps the choice.
+index in the command keeps the choice. Doxygen, Sphinx and LaTeX are no longer
+installed because CMake said that it went on without them, when it is another thing that failed.
 
 ## 0.5.7 (2026-12-21)
 

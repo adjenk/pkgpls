@@ -1127,3 +1127,35 @@ def test_the_header_and_the_compiler_of_java_are_in_the_jdk(release, package):
     distro = find_distro(release)
     names = ("jni.h", "bin:javac", "cmake:JNI", "jni.pc")
     assert {survey.provider(name, distro) for name in names} == {package}
+
+
+_COAL = """\
+      -- Could NOT find Doxygen (missing: DOXYGEN_EXECUTABLE)
+      -- Failed to find Doxygen, documentation will not be generated.
+      -- Checking for NumPy
+      CMake Error at /tmp/bld/_deps/jrl-cmakemodules-src/package-config.cmake:208 (find_package):
+        Could not find a package configuration file provided by "eigenpy"
+        (requested version 2.9.2) with any of the following names:
+"""
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        (_COAL, ["cmake:eigenpy"]),
+        # Nothing else failed, or it is what failed
+        ("-- Could NOT find Doxygen (missing: DOXYGEN_EXECUTABLE)\n", ["cmake:Doxygen"]),
+        (
+            "CMake Error at FindPackageHandleStandardArgs.cmake:233 (message):\n"
+            "  Could NOT find Doxygen (missing: DOXYGEN_EXECUTABLE)\n",
+            ["cmake:Doxygen"],
+        ),
+        (
+            "-- Could NOT find Doxygen (missing: DOXYGEN_EXECUTABLE)\n"
+            "CMake Error at CMakeLists.txt:9 (message):\n  Doxygen is needed\n",
+            ["cmake:Doxygen"],
+        ),
+    ],
+)
+def test_what_only_makes_the_documentation_is_not_brought_for_another_failure(text, names):
+    assert survey.errors_in(text, probes=True) == names
