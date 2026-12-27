@@ -497,7 +497,9 @@ _OLD_C = re.compile(
 )
 # What an older Cython wrote uses the inside of Python, that has changed since
 _OLD_CYTHON = re.compile(
-    rf"error: too few arguments to function {_Q}_PyLong_AsByteArray{_Q}"
+    # In C++ the compiler writes all of its declaration (kenlm)
+    rf"error: too few arguments to function {_Q}(?:int )?_PyLong_AsByteArray(?:{_Q}|\()"
+    rf"|error: {_Q}_PyGC_FINALIZED{_Q} (?:was not declared|undeclared)"
     rf"|has no member named {_Q}(?:ob_digit|curexc_type|exc_type|use_tracing){_Q}"
 )
 # A file of the project's own, in the folder where pip unpacks it or named from there

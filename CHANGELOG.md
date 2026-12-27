@@ -437,7 +437,8 @@ does not load is built again with the path to the MPI that it is linked with, an
 that openSUSE's GSL leaves out. A source written in the Cython of before 3 is
 built with the rules of that one, where the new ones stop it. More than one thing that a project
 forgot to declare is brought, pybind11 too, and so is FFTW for OpenMP. A build that looks for its
-libraries only in conda's folder gets the system's.
+libraries only in conda's folder gets the system's. C++ that an older Cython
+wrote is made again too, as C was.
 
 ## 0.5.7 (2026-12-21)
 

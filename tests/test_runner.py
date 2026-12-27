@@ -3737,6 +3737,22 @@ def test_what_the_language_itself_has_is_not_taken_for_a_library():
     assert runner._TOO_NEW.findall(said.format("R_ClosureEnv")) == ["R_ClosureEnv"]
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        "too few arguments to function \u2018_PyLong_AsByteArray\u2019",
+        "too few arguments to function \u2018int _PyLong_AsByteArray(PyLongObject*, unsigned char*,"
+        " size_t, int, int, int)\u2019",
+        "\u2018_PyGC_FINALIZED\u2019 was not declared in this scope",
+    ],
+)
+def test_what_an_older_cython_wrote_is_known_in_c_and_in_cplusplus(monkeypatch, said):
+    """kenlm, whose C++ of an older Cython came with its .pyx."""
+    monkeypatch.delenv("CXXFLAGS", raising=False)
+    report, _ = _built_once(f"python/kenlm.cpp:9:2: error: {said}\n", "CYTHON_FORCE_REGEN=1")
+    assert report.code == 0
+
+
 def test_two_things_that_were_not_declared_are_said_one_after_the_other(monkeypatch):
     """Of a project that is built beside others, as sesame with scipy and then an old exec()."""
     monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
