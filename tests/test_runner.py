@@ -3666,20 +3666,25 @@ OF_CYTHON_2 = [
 
 
 @pytest.mark.parametrize("said", OF_CYTHON_2)
+@pytest.mark.parametrize("others", [[], ["b"]])
 @pytest.mark.parametrize("before", ["", "  ModuleNotFoundError: No module named 'scipy'"])
-def test_a_source_of_the_cython_before_3_gets_its_rules(monkeypatch, said, before):
+def test_a_source_of_the_cython_before_3_gets_its_rules(monkeypatch, said, before, others):
     """tkwant does not declare scipy either, and is built apart for that first."""
     monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
     monkeypatch.setattr(runner, "declared_by", lambda source: [])
-    monkeypatch.setattr(runner, "released", lambda *project: "")
+    monkeypatch.setattr(runner, "released", lambda *project: "2025-04-02")
+    monkeypatch.setattr(runner, "_day_for", lambda *given: "2025-04-05")
+    monkeypatch.setattr(runner, "_takes_a_day", lambda python: True)
     monkeypatch.setattr(runner, "_development_of", lambda *given: "")
-    tries = []
+    monkeypatch.setattr(runner, "_width", lambda: 2)  # two are built side by side
+    tries, given = [], []
 
     def execute(argv, log):
         words = " ".join(argv)
-        if "a==1.2" not in words:
+        if "a==1.2" not in words or "--dry-run" in words or any(tries):
             return 0
         tries.append(f"{runner._OLD_RULES}=1" in words)
+        given.extend(argv)
         if tries[-1]:
             return 0
         text = before if before and len(tries) == 1 else f"Error compiling Cython file:\n{said}"
@@ -3688,14 +3693,15 @@ def test_a_source_of_the_cython_before_3_gets_its_rules(monkeypatch, said, befor
         return 1
 
     report = runner.run(
-        ["/v/bin/pip", "install", "--no-binary", "a", "a==1.2"],
+        ["/v/bin/pip", "install", "--no-binary", ":all:", "a==1.2", *others],
         DEBIAN,
         install=True,
         execute=execute,
         check=lambda names: [Check(name, OFFICIAL) for name in names],
         load=lambda python, project: "",
-        read=lambda command: {},
+        read=lambda command: {"pypi:a": []},
     )
+    assert not any(runner._AS_OF in word for word in given)
     assert report.code == 0 and tries.index(True) == (2 if before else 1)
     assert "a was built with the rules of the Cython before 3," in " ".join(report.advice)
 

@@ -1285,6 +1285,8 @@ def run(
             given = flags.setdefault(id(forecasts[mine[0]]), {})
             if _AS_OF in given or not _OF_ANOTHER_TIME.search(text) or _NO_MEMORY.search(text):
                 return False
+            if _OF_CYTHON_2.search(text) and _OLD_RULES not in given:
+                return False  # the rules of then are enough, and all that is brought stays new
             position = dict(_projects_at(command)).get(mine[0], -1)
             pinned = re.search(r"==([\w.!+-]+)$", command[position]) if position >= 0 else None
             pip_of = _python_of(command)
@@ -1733,6 +1735,11 @@ def run(
                             helped = True
                         if not helped and not _NO_MEMORY.search(text):  # no program is missing
                             helped = runs([forecasts[p]])
+                        if p in in_parts and not helped and _OF_CYTHON_2.search(text):
+                            # It is apart for another reason already, as tkwant without scipy
+                            given = flags.setdefault(id(forecasts[p]), {})
+                            helped = _OLD_RULES not in given
+                            given[_OLD_RULES] = ["1"]
                         if len(report.installed) > had:
                             waiting += parked
                             parked.clear()
@@ -1741,11 +1748,6 @@ def run(
                         again, said[p] = end_of(text) == said[p], end_of(text)
                         lacking = one_of_each(errors_in(text, probes=True), distro)
                         useful = helped or got & {provider(name, distro) for name in lacking}
-                        if p in in_parts and not helped and _OF_CYTHON_2.search(text):
-                            # It is apart for another reason already, as tkwant without scipy
-                            given = flags.setdefault(id(forecasts[p]), {})
-                            helped = _OLD_RULES not in given
-                            given[_OLD_RULES] = ["1"]
                         # What it forgot to declare comes first, and no package brings it
                         project = lines[p][-1] if p not in in_parts else p.partition(":")[2]
                         forgot = "" if helped else forgets(text, project)
