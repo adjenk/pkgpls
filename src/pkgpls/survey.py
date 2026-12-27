@@ -272,6 +272,9 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             r"(?![\w.+-]|: Found\s+unsuitable(?!\s+version\s+\"[\w.-]{0,80}NOTFOUND))",
             "cmake:{}",
         ),  # CMake find modules
+        # Its libraries for threads are in packages of their own in some distributions: shtns
+        (r"Could NOT find (FFTW)\w*\s+\(missing:[^)]{0,300}?_(?:OMP|OPENMP)_LIB", "-lfftw3_omp"),
+        (r"Could NOT find (FFTW)\w*\s+\(missing:[^)]{0,300}?_THREADS_LIB", "-lfftw3_threads"),
         (  # find_package(QT NAMES Qt6 Qt5): the first is only what the project calls it
             # CMake breaks its lines, and a long name is on the next: boost_program_options
             r'package configuration file provided by\s+(?:"[\w.+-]{1,60}"(?: \([^)\n]{0,80}\))?'

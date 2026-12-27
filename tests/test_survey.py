@@ -1176,3 +1176,17 @@ def test_a_build_that_looks_for_cmake_itself():
     """horovod, that then tries to bring one of 2018 with pip."""
     log = "Could not find a recent CMake to build Horovod. Attempting to install CMake 3.13 to a"
     assert "bin:cmake" in errors_in(log, probes=False)
+
+
+def test_fftw_for_threads_has_a_package_of_its_own_in_some_distributions():
+    """shtns."""
+    log = (
+        "CMake Error at FindPackageHandleStandardArgs.cmake:290 (message):\n"
+        "  Could NOT find FFTW (missing: FFTW_DOUBLE_PRECISION_LIBRARIES\n"
+        "  FFTW_DOUBLE_PRECISION_OMP_LIBRARIES FFTW_INCLUDE_DIRS)\n"
+    )
+    leap = find_distro("opensuse:16.0")
+    found = {provider(name, leap) for name in errors_in(log, probes=False)}
+    assert "fftw3-openmp-devel" in found
+    threads = errors_in(log.replace("OMP_LIB", "THREADS_LIB"), probes=False)
+    assert "fftw3-threads-devel" in {provider(name, leap) for name in threads}

@@ -3080,7 +3080,7 @@ def test_a_build_that_forgot_one_thing_is_given_what_it_did_declare(monkeypatch)
     assert machine.run(["/v/bin/pip", "install", "--no-binary", "iow", "iow"]).code == 0
     all_of_it, _, without = shells[0].partition(" || ")
     assert all_of_it.endswith("extension-helpers numpy==1.2")
-    assert "extension-helpers" not in without and without.endswith("Cython")
+    assert "extension-helpers" not in without and without.endswith("Cython pybind11")
 
 
 @pytest.mark.parametrize(
@@ -3615,6 +3615,14 @@ def _apart(monkeypatch, said, declared):
             {"setuptools", "urllib3"},
             set(),
         ),
+        # pyqstrat, and ncvis, that says it in its own words
+        ("  ModuleNotFoundError: No module named 'pybind11'", [], {"pybind11<3"}, {"pybind11"}),
+        (
+            "numpy/cython/pybind11 are not installed:\n>> pip install numpy cython pybind11",
+            [],
+            {"numpy", "Cython", "pybind11"},
+            set(),
+        ),
         # pp-sketchlib
         (OF_ANOTHER_PYTHON, ["pybind11~=2.6.1", "ninja"], {"pybind11<3"}, {"pybind11~=2.6.1"}),
     ],
@@ -3711,6 +3719,39 @@ def test_what_the_language_itself_has_is_not_taken_for_a_library():
     said = "a.cpp:9:5: error: \u2018{}\u2019 was not declared in this scope"
     assert runner._TOO_NEW.findall(said.format("va_start")) == []
     assert runner._TOO_NEW.findall(said.format("R_ClosureEnv")) == ["R_ClosureEnv"]
+
+
+def test_two_things_that_were_not_declared_are_said_one_after_the_other(monkeypatch):
+    """Of a project that is built beside others, as sesame with scipy and then an old exec()."""
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: [])
+    monkeypatch.setattr(runner, "_width", lambda: 2)
+    lacks = ["ModuleNotFoundError: No module named 'scipy'", "KeyError: '__version__'"]
+    said = []
+
+    def execute(argv, log):
+        words = " ".join(argv)
+        if "a==1.2" not in words or "--dry-run" in words or len(said) == len(lacks):
+            return 0
+        said.append(lacks[len(said)])
+        log.write(said[-1].encode() + b"\n")
+        log.flush()
+        return 1
+
+    lines = io.StringIO()
+    report = runner.run(
+        ["/v/bin/pip", "install", "--no-binary", ":all:", "a==1.2", "b"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+        progress=lines,
+    )
+    text = lines.getvalue()
+    assert report.code == 0 and "a==1.2 does not declare scipy" in text
+    assert "a==1.2 was written for a Python before 3.13" in text and "a not built" in text
 
 
 def test_the_rules_of_the_cython_before_3_are_given_only_when_asked(tmp_path):

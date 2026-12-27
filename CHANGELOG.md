@@ -435,7 +435,8 @@ its own words that it requires torch gets it, one that writes a version as `>=3.
 takes now, is read without the asterisk, and CMake's GD has its package. A module that
 does not load is built again with the path to the MPI that it is linked with, and with the CBLAS
 that openSUSE's GSL leaves out. A source written in the Cython of before 3 is
-built with the rules of that one, where the new ones stop it.
+built with the rules of that one, where the new ones stop it. More than one thing that a project
+forgot to declare is brought, pybind11 too, and so is FFTW for OpenMP.
 
 ## 0.5.7 (2026-12-21)
 

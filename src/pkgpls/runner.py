@@ -114,10 +114,14 @@ BOOST_PYTHON = (
 
 # What an old setup.py imports, and its project does not declare. A fixed list: a name read in an
 # error must not choose what is taken from PyPI. setuptools 81 took pkg_resources out
-_UNDECLARED = re.compile(r"No module named '(numpy|scipy|Cython|pkg_resources|torch)(?:\.[.\w]+)?'")
+_UNDECLARED = re.compile(
+    r"No module named '(numpy|scipy|Cython|pybind11|pkg_resources|torch)(?:\.[.\w]+)?'"
+)
 # Or in the project's own words: urh, and theseus-ai
 _SAID_NEEDED = re.compile(
-    r"\b(?:need|requires?|install) (Cython)\b|\brequires (?:Py)?(torch)\.?[ \t]*$", re.I | re.M
+    r"^\W*pip3? install [\w ]*?\b(numpy|scipy|Cython|pybind11)\b"  # ncvis
+    r"|\b(?:need|requires?|install) (Cython)\b|\brequires (?:Py)?(torch)\.?[ \t]*$",
+    re.I | re.M,
 )
 # Or it declares what PyPI does not have, and pip stops there: eqcorrscan asks for pkg-resources,
 # os, sys and glob, that come with setuptools and with Python
@@ -1498,7 +1502,7 @@ def run(
             end = end_of(text)
             if found := _UNDECLARED.search(end) or _SAID_NEEDED.search(end):
                 name = next(filter(None, found.groups()))
-                return {"cython": "Cython", "torch": "torch"}.get(name.lower(), name)
+                return "Cython" if name.lower() == "cython" else name.lower()
             if (absent := _NOT_ON_PYPI.search(text)) and _of_python(absent[1]):
                 return "pkg_resources"
             if _LOST_IN_EXEC.search(end):
@@ -1534,6 +1538,8 @@ def run(
                 for one in declared_by(source_of(own, version))
                 if not _of_python(_name_in(one)) and _name_in(one) not in _TO_BUILD.keys() & names
             ]
+            if "pybind11" not in [*names, *map(_name_in, declared)]:
+                tools.append("pybind11")  # small, and who forgets one of these forgets them all
             Path(folder, "sitecustomize.py").write_text(FOR_A_BUILD)
             # Nor does it take limits for one: they are for what is brought here
             limits = flags.get(id(mine[0]), {}).get(_LIMITED[0], []) if len(mine) == 1 else []
@@ -1735,11 +1741,6 @@ def run(
                             helped = True
                         if not helped and not _NO_MEMORY.search(text):  # no program is missing
                             helped = runs([forecasts[p]])
-                        if p in in_parts and not helped and _OF_CYTHON_2.search(text):
-                            # It is apart for another reason already, as tkwant without scipy
-                            given = flags.setdefault(id(forecasts[p]), {})
-                            helped = _OLD_RULES not in given
-                            given[_OLD_RULES] = ["1"]
                         if len(report.installed) > had:
                             waiting += parked
                             parked.clear()
@@ -1749,9 +1750,11 @@ def run(
                         lacking = one_of_each(errors_in(text, probes=True), distro)
                         useful = helped or got & {provider(name, distro) for name in lacking}
                         # What it forgot to declare comes first, and no package brings it
-                        project = lines[p][-1] if p not in in_parts else p.partition(":")[2]
+                        project = builds[p][-1]
                         forgot = "" if helped else forgets(text, project)
-                        old = not useful and (not forgot or p in in_parts)
+                        # One thing at a time: pyqstrat says Cython, and then pybind11
+                        another = forgot and forgot not in lacked.get(id(forecasts[p]), [])
+                        old = not useful and not another
                         if old and of_its_time(text, [forecasts[p]]):
                             helped = useful = True
                             again = False
@@ -1759,16 +1762,16 @@ def run(
                             hopeless[p] = text
                         # Without memory it always says the same, and what helps is counted
                         again = again and not (helped and _NO_MEMORY.search(text))
-                        if forgot and p not in in_parts and "--no-cache-dir" not in command:
+                        if another and "--no-cache-dir" not in command:
                             in_parts.add(p)
                             why = _WHY_APART.get(forgot) or f"does not declare {forgot}"
-                            _say(progress, f"{lines[p][-1]} {why}")
+                            _say(progress, f"{project} {why}")
                             if forgot == "torch" and id(forecasts[p]) not in with_torch:
                                 with_torch.add(id(forecasts[p]))
                                 same[p] = _SAME_RELEASE
                                 held.add(p)
                             tools = tempfile.mkdtemp(prefix="tools-", dir=folder)
-                            parts = apart(forgot, lines[p][-1], tools, [forecasts[p]])
+                            parts = apart(forgot, project, tools, [forecasts[p]])
                             both = (  # what was brought stays there for another try
                                 f"[ -d {shlex.quote(tools)}/setuptools ] ||"
                                 f" {shlex.join(parts.bring)} || exit 1;"
