@@ -1,10 +1,11 @@
 #!/bin/sh
 # Go packages that call C through cgo, built as an agent with pkgpls would: go build, let
 # pkgpls read the failure, install what it names, try again.
-# Run as root in a throwaway Debian, Fedora or Alpine with this repository at /src:
+# Run as root in a throwaway Debian, Fedora, Alpine or Tumbleweed with this repository at /src:
 #   docker run --rm -v "$PWD:/src:ro" debian:13 sh /src/tests/e2e/go-source.sh
 #   docker run --rm -v "$PWD:/src:ro" fedora:45 sh /src/tests/e2e/go-source.sh
 #   docker run --rm -v "$PWD:/src:ro" alpine:3.25 sh /src/tests/e2e/go-source.sh
+#   docker run --rm -v "$PWD:/src:ro" opensuse/tumbleweed sh /src/tests/e2e/go-source.sh
 # Prints one line per package: OK and the rounds it took, or where it stopped.
 # A package is "import/path" or "import/path:build,tags".
 set -u
