@@ -427,7 +427,9 @@ ASIDE = (
 MPI4PY = " mpi4py also looks in the environment, and this is for good: ln -s {0}/{1} {2}/lib/"
 OLDER = "{0} {1} does not compile here. {2} has {3}: ask for {0}=={4}"
 # The compiler says itself which header the source forgot, that an older one brought along
-_FORGOTTEN = re.compile(r"probably fixable by adding .#include <([\w./+-]+)>")
+# CMake writes the output of a build of its own again, in lines of 78 letters: yaml-cpp, that
+# openimageio builds
+_FORGOTTEN = re.compile(r"probably\s+fixable\s+by\s+adding\s+.#include\s+<([\w./+-]+)>")
 # An error since GCC 14, and a warning in what these sources were written with. The others that
 # became errors with it can cut a pointer in half: those stay errors
 _STRICTER = re.compile(r"error: .*\[-W(?:error=)?(incompatible-pointer-types)\]")

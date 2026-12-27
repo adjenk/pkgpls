@@ -440,7 +440,8 @@ forgot to declare is brought, pybind11 too, and so is FFTW for OpenMP. A build t
 libraries only in conda's folder gets the system's. C++ that an older Cython
 wrote is made again too, as C was. On Alpine, 44 headers
 of glibc that musl does not have were answered with musl's package: now with the one that has them,
-or with none.
+or with none. A header that
+a source forgot is read also in the lines that CMake cuts.
 
 ## 0.5.7 (2026-12-21)
 

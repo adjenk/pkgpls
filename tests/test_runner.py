@@ -3760,6 +3760,19 @@ def test_what_an_older_cython_wrote_is_known_in_c_and_in_cplusplus(monkeypatch, 
     assert report.code == 0
 
 
+def test_a_forgotten_header_is_read_in_the_lines_that_cmake_cut(monkeypatch):
+    """openimageio, whose CMake builds yaml-cpp and tells the failure of it."""
+    monkeypatch.delenv("CXXFLAGS", raising=False)
+    error = (
+        "  CMake Error at src/cmake/dependency_utils.cmake:1051 (message):\n"
+        "    Building local yaml-cpp failed (exit code 1):\n\n"
+        "    /tmp/build/deps/yaml-cpp/src/emitterutils.cpp:13:1:\n"
+        "    note: 'uint16_t' is defined in header '<cstdint>'; this is probably fixable\n"
+        "    by adding '#include <cstdint>'\n"
+    )
+    assert _built_once(error, "CXXFLAGS=-O2 -include cstdint")[0].code == 0
+
+
 def test_two_things_that_were_not_declared_are_said_one_after_the_other(monkeypatch):
     """Of a project that is built beside others, as sesame with scipy and then an old exec()."""
     monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
