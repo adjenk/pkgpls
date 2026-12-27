@@ -63,6 +63,28 @@ not take, and says so instead of naming the package you already have.
 Update with `pipx upgrade pkgpls`. Everything is in the
 [changelog](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/CHANGELOG.md).
 
+## Thank you
+
+pkgpls gives better answers because of people who ran it where its author had not:
+
+- **[adjenk](https://github.com/adjenk)** ran the build tests of Python on Fedora and openSUSE
+  Tumbleweed, of Rust on Tumbleweed and of Ruby on Alpine
+  ([#17](https://github.com/lucas-gonzales-dev/pkgpls/pull/17),
+  [#26](https://github.com/lucas-gonzales-dev/pkgpls/pull/26),
+  [#30](https://github.com/lucas-gonzales-dev/pkgpls/pull/30),
+  [#31](https://github.com/lucas-gonzales-dev/pkgpls/pull/31)).
+- **[Epic-Drytu](https://github.com/Epic-Drytu)** brought the build tests of Go, npm, Ruby and R to
+  Fedora and Alpine, and made the dev container feature
+  ([#16](https://github.com/lucas-gonzales-dev/pkgpls/pull/16),
+  [#18](https://github.com/lucas-gonzales-dev/pkgpls/pull/18),
+  [#19](https://github.com/lucas-gonzales-dev/pkgpls/pull/19),
+  [#23](https://github.com/lucas-gonzales-dev/pkgpls/pull/23),
+  [#24](https://github.com/lucas-gonzales-dev/pkgpls/pull/24)).
+
+There is room for you here: paste the log of a build that pkgpls could not read in
+[#29](https://github.com/lucas-gonzales-dev/pkgpls/issues/29), or pick a
+[good first issue](https://github.com/lucas-gonzales-dev/pkgpls/contribute).
+
 ## With an AI agent
 
 With the Claude Code plugin, nobody pastes an error. When a command Claude runs fails because a
