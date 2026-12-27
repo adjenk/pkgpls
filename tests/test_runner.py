@@ -2932,6 +2932,22 @@ def test_what_python_renamed_and_what_the_system_declares(monkeypatch, said, wan
         assert _built_once(error, f"{name}=-O2 {wanted}")[0].code == 0
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        "RuntimeError: CONDA_PREFIX and CONDA_PREFIX_1 not found in env variables",
+        "KeyError: 'CONDA_PREFIX'",
+    ],
+)
+def test_a_build_that_looks_only_where_conda_is_looks_in_the_system(monkeypatch, said):
+    """pyqstrat."""
+    monkeypatch.delenv("CONDA_PREFIX", raising=False)
+    assert _built_once(f"  {said}\n", "CONDA_PREFIX=/usr")[0].code == 0
+    monkeypatch.setenv("CONDA_PREFIX", "/opt/conda")
+    _, calls = _built_once(f"  {said}\n", "never")
+    assert not any("CONDA_PREFIX=" in word for call in calls for word in call)
+
+
 def test_a_function_of_the_project_with_the_name_of_one_of_the_system(monkeypatch):
     monkeypatch.delenv("CFLAGS", raising=False)
     _, calls = _built_once("m.c:9:1: error: conflicting types for 'usleep'\n", "never")

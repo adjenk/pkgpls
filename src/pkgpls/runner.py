@@ -342,6 +342,11 @@ _LAST_CPP = "PKGPLS_LAST_CPP"  # the same, of those that compile C++
 # A name of PyTorch with a string in it. C++ has two kinds of them since 2015, Ss and __cxx11, and
 # a project can ask for the one that the PyTorch of its time was built with
 _OTHER_STRINGS = re.compile(r"undefined symbol: (_ZNK?(?:3c10|2at|5torch)\w*)")
+# A build that looks for its libraries only where conda has them: here that is the system (pyqstrat)
+_CONDA = "CONDA_PREFIX"
+_FOR_CONDA = re.compile(
+    r"KeyError: 'CONDA_PREFIX'|\bCONDA_PREFIX\b[^\n]{0,60}? (?:not found|not set|not defined)"
+)
 _NO_CBLAS = re.compile(r"libgsl\.so[.\d]*: undefined symbol: cblas_")
 GSL_CBLAS = "-Wl,--push-state,--no-as-needed -lgslcblas -Wl,--pop-state"
 _STRINGS = "-D_GLIBCXX_USE_CXX11_ABI="
@@ -1143,6 +1148,10 @@ def run(
             if not install or len(mine) != 1:
                 return False
             given = flags.setdefault(id(mine[0]), {})
+            if _FOR_CONDA.search(text) and _CONDA not in {*given, *os.environ}:
+                given[_CONDA] = ["/usr"]
+                _say(progress, "it asks for conda's folder, and gets that of the system")
+                return True
             if _OLD_CYTHON.search(text) and _CYTHON not in given:
                 # And nothing else yet: what the new code needs is not what the old one did
                 given |= {"CYTHON_FORCE_REGEN": ["1"], _CYTHON: ["1"]}
