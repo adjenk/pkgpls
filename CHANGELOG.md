@@ -434,7 +434,8 @@ installed because CMake said that it went on without them, when it is another th
 its own words that it requires torch gets it, one that writes a version as `>=3.6.*`, which no tool
 takes now, is read without the asterisk, and CMake's GD has its package. A module that
 does not load is built again with the path to the MPI that it is linked with, and with the CBLAS
-that openSUSE's GSL leaves out.
+that openSUSE's GSL leaves out. A source written in the Cython of before 3 is
+built with the rules of that one, where the new ones stop it.
 
 ## 0.5.7 (2026-12-21)
 

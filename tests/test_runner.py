@@ -3658,6 +3658,66 @@ def test_what_pip_left_in_two_folders_is_given_in_one(monkeypatch, two, declared
     assert (report.code == 0) is apart and bool(brought) is apart
 
 
+OF_CYTHON_2 = [
+    "      tkwant/onebody/kernels.pyx:415:65: complex types are unordered",
+    "a/b.pyx:4:11: Cannot assign type 'double (double) except? -1 nogil' to 'F' (alias of 'double"
+    " (*)(double) noexcept nogil'). Exception values are incompatible",
+]
+
+
+@pytest.mark.parametrize("said", OF_CYTHON_2)
+@pytest.mark.parametrize("before", ["", "  ModuleNotFoundError: No module named 'scipy'"])
+def test_a_source_of_the_cython_before_3_gets_its_rules(monkeypatch, said, before):
+    """tkwant does not declare scipy either, and is built apart for that first."""
+    monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
+    monkeypatch.setattr(runner, "declared_by", lambda source: [])
+    monkeypatch.setattr(runner, "released", lambda *project: "")
+    monkeypatch.setattr(runner, "_development_of", lambda *given: "")
+    tries = []
+
+    def execute(argv, log):
+        words = " ".join(argv)
+        if "a==1.2" not in words:
+            return 0
+        tries.append(f"{runner._OLD_RULES}=1" in words)
+        if tries[-1]:
+            return 0
+        text = before if before and len(tries) == 1 else f"Error compiling Cython file:\n{said}"
+        log.write(text.encode() + b"\n")
+        log.flush()
+        return 1
+
+    report = runner.run(
+        ["/v/bin/pip", "install", "--no-binary", "a", "a==1.2"],
+        DEBIAN,
+        install=True,
+        execute=execute,
+        check=lambda names: [Check(name, OFFICIAL) for name in names],
+        load=lambda python, project: "",
+        read=lambda command: {},
+    )
+    assert report.code == 0 and tries.index(True) == (2 if before else 1)
+
+
+def test_the_rules_of_the_cython_before_3_are_given_only_when_asked(tmp_path):
+    compiler = tmp_path / "Cython/Compiler"
+    compiler.mkdir(parents=True)
+    (tmp_path / "Cython/__init__.py").touch()
+    (compiler / "__init__.py").touch()
+    (compiler / "Options.py").write_text("_directive_defaults = {'cpow': None, 'other': 1}\n")
+    (tmp_path / "sitecustomize.py").write_text(runner.FOR_A_BUILD)
+    code = "from Cython.Compiler.Options import _directive_defaults as d; print(d)"
+    for asked, rule in (({}, "None"), ({runner._OLD_RULES: "1"}, "True")):
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            env={"PYTHONPATH": str(tmp_path), **asked},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert done.stdout.strip() == f"{{'cpow': {rule}, 'other': 1}}"
+
+
 def test_a_version_read_with_exec_in_a_function_is_there_again():
     """In every Python: before 3.13 it changes nothing."""
     code = runner.FOR_A_BUILD.replace("__file__", "'here'") + (

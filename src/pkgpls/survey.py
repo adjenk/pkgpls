@@ -321,6 +321,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"(?<![\w+-])({_PROGRAM}) executable not found\. Please set", "bin:{}"),  # pyproj
         (r"ERROR: Unable to find (CMake)(?!\S)", "bin:cmake"),  # Meson, for a CMake subproject
         (r"(CMake) executable is not found\. Please use", "bin:cmake"),  # cmake-js (taglib3)
+        (r"Could not find a recent (CMake) to build", "bin:cmake"),  # horovod
         # ruby-gnome's gems (cairo): "checking for cairo version (>= 1.2.0)... no (nonexistent)"
         (
             rf"checking for ({_MODULE}) version \(>= [\w.]{{1,20}}\)\.\.\. no \(nonexistent\)",

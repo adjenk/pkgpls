@@ -1170,3 +1170,9 @@ def test_gd_is_found_for_a_find_module_of_the_project():
     assert errors_in(text, probes=True) == ["cmake:GD"]
     assert provider("cmake:GD", find_distro("opensuse:16.0")) == "gd-devel"
     assert provider("cmake:GD", find_distro("debian:13")) == "libgd-dev"
+
+
+def test_a_build_that_looks_for_cmake_itself():
+    """horovod, that then tries to bring one of 2018 with pip."""
+    log = "Could not find a recent CMake to build Horovod. Attempting to install CMake 3.13 to a"
+    assert "bin:cmake" in errors_in(log, probes=False)

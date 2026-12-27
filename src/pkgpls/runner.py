@@ -144,13 +144,28 @@ def exec(code, *spaces, **more):
     if in_function:
         names.update(made)
 builtins.exec = exec
+if os.environ.get("PKGPLS_CYTHON_2"):
+    try:
+        from Cython.Compiler.Options import _directive_defaults as _rules
+        _old = {"cpow": True, "legacy_implicit_noexcept": True}
+        _rules.update({name: rule for name, rule in _old.items() if name in _rules})
+    except ImportError:
+        pass
 """
+# What Cython 3 changed in the language, and keeps an option for: what a power of two numbers is,
+# and whether a function that says nothing of exceptions can raise one (tkwant)
+_OLD_RULES = "PKGPLS_CYTHON_2"
+_OF_CYTHON_2 = re.compile(
+    r"\.p(?:yx|xd|xi):\d+:\d+: (?:complex types are unordered"
+    r"|Cannot assign type .{1,300}Exception values are incompatible)"
+)
 # It asks for a pybind11 from before this Python, whose own headers do not compile (pp-sketchlib)
 _OLD_PYBIND11 = re.compile(r"/pybind11/\w+\.h:\d+:\d+: error: .*Py(?:Frame|Code|Thread)[OS]")
 # An asterisk after >= was let through, and no release of packaging since 22 takes it: ylearn
 _OLD_SPECIFIER = re.compile(r"Invalid specifier: '\s*[<>]=?\s*[\d.]+\.\*")
 NEEDS = "does not declare that its build needs {0}"
 _WHY_APART = {
+    _OLD_RULES: "was written in the Cython of before 3, whose rules it gets for this build",
     "exec": "was written for a Python before 3.13, whose exec() it gets for this build",
     "pybind11": "asks for a pybind11 from before this Python, and gets a later one",
     "specifier": "writes a version as no tool takes it now (>=3.6.*), read without the asterisk",
@@ -1490,6 +1505,8 @@ def run(
                 return "pybind11"
             if _OLD_SPECIFIER.search(text):
                 return "specifier"
+            if _OF_CYTHON_2.search(text):
+                return _OLD_RULES
             wanted = {n[6:].lower() for n in errors_in(text, probes=True) if n[:6] == "cmake:"}
             if wanted and _in_two_folders(_python_of(command)):
                 own, _, version = project.partition("==")
@@ -1501,6 +1518,8 @@ def run(
             """How a project is built with what it forgot to declare: that is brought to a folder
             of its own first, with what it did declare, for pip brings nothing to such a build."""
             pip, mine = command[: command.index("install")], list(left)
+            if name == _OLD_RULES and len(mine) == 1:
+                flags.setdefault(id(mine[0]), {})[_OLD_RULES] = ["1"]
             names = lacked.setdefault(id(mine[0]), []) if len(mine) == 1 else []
             names += [name] if name not in names else []
             chosen = [_TO_BUILD[one] for one in names if one in _TO_BUILD]
@@ -1557,15 +1576,27 @@ def run(
                 project = whose  # one that this project depends on
             why = _WHY_APART.get(name) or NEEDS.format(name)
             _say(progress, f"{project} {why}")
-            if name == "torch" and not torch_from(settling.result()[0] if settling else ""):
-                return False
             with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
-                parts = apart(name, project, folder, left)
-                if execute(parts.bring, log):
-                    return False
-                code = attempt(parts.build, left)
+                seen: set[str] = set()
+                while name and name not in seen:
+                    seen.add(name)
+                    pins = settling.result()[0] if settling and name == "torch" else ""
+                    if name == "torch" and not torch_from(pins):
+                        break
+                    parts = apart(name, project, folder, left)
+                    if execute(parts.bring, log):
+                        break
+                    start = log.tell()
+                    if attempt(parts.build, left) == 0:
+                        tools_at.clear()
+                        return True
+                    # What it lacks is said one at a time: tkwant, scipy and then the old Cython
+                    name = forgets(_read(report.log, start), project)
+                    if name and name not in seen:
+                        why = _WHY_APART.get(name) or NEEDS.format(name)
+                        _say(progress, f"{project} {why}")
                 tools_at.clear()
-                return code == 0
+                return False
 
         def attempt(
             command: Sequence[str], left: Iterable[_Forecast], together: bool = False
@@ -1710,6 +1741,11 @@ def run(
                         again, said[p] = end_of(text) == said[p], end_of(text)
                         lacking = one_of_each(errors_in(text, probes=True), distro)
                         useful = helped or got & {provider(name, distro) for name in lacking}
+                        if p in in_parts and not helped and _OF_CYTHON_2.search(text):
+                            # It is apart for another reason already, as tkwant without scipy
+                            given = flags.setdefault(id(forecasts[p]), {})
+                            helped = _OLD_RULES not in given
+                            given[_OLD_RULES] = ["1"]
                         # What it forgot to declare comes first, and no package brings it
                         project = lines[p][-1] if p not in in_parts else p.partition(":")[2]
                         forgot = "" if helped else forgets(text, project)
