@@ -31,10 +31,10 @@ if command -v apt-get >/dev/null; then
     installed() { dpkg-query -W -f '${Package}\n' | sort; }
     purge() { apt-get purge -qy "$@" >/dev/null 2>&1; }
     install golang-go gcc libc6-dev git python3 ca-certificates
-elif command -v zypper; then
-    install() { zypper -n install --no-recommends "$@"; }
+elif command -v zypper >/dev/null; then
+    install() { zypper -n install --no-recommends "$@" >/dev/null 2>&1; }
     installed() { rpm -qa --qf '%{NAME}\n' | grep -v '^gpg-pubkey$' | sort -u; }
-    purge() { zypper -n remove "$@"; }
+    purge() { zypper -n remove "$@" >/dev/null 2>&1; }
     install go gcc git python3
 elif command -v dnf >/dev/null; then
     install() { dnf install -qy --setopt=install_weak_deps=False "$@" >/dev/null 2>&1; }
