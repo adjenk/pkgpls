@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+On openSUSE, `GL/glx.h` is answered with `Mesa-libGL-devel`, which has it, and not with
+`libglvnd-devel`. adjenk found it, running the Go build test on Tumbleweed.
+
 ## 0.5.8 (2026-12-27)
 
 `pkgpls needs` answers before anything fails. It reads `requirements.txt`, `pyproject.toml`,

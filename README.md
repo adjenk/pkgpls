@@ -68,11 +68,12 @@ Update with `pipx upgrade pkgpls`. Everything is in the
 pkgpls gives better answers because of people who ran it where its author had not:
 
 - **[adjenk](https://github.com/adjenk)** ran the build tests of Python on Fedora and openSUSE
-  Tumbleweed, of Rust on Tumbleweed and of Ruby on Alpine
+  Tumbleweed, of Rust and Go on Tumbleweed and of Ruby on Alpine
   ([#17](https://github.com/lucas-gonzales-dev/pkgpls/pull/17),
   [#26](https://github.com/lucas-gonzales-dev/pkgpls/pull/26),
   [#30](https://github.com/lucas-gonzales-dev/pkgpls/pull/30),
-  [#31](https://github.com/lucas-gonzales-dev/pkgpls/pull/31)).
+  [#31](https://github.com/lucas-gonzales-dev/pkgpls/pull/31),
+  [#32](https://github.com/lucas-gonzales-dev/pkgpls/pull/32)).
 - **[Epic-Drytu](https://github.com/Epic-Drytu)** brought the build tests of Go, npm, Ruby and R to
   Fedora and Alpine, and made the dev container feature
   ([#16](https://github.com/lucas-gonzales-dev/pkgpls/pull/16),

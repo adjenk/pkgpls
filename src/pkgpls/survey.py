@@ -990,6 +990,8 @@ _ALSA_PLUGINS = {
     },
 }
 _DEVELOPMENT = {
+    # openSUSE leaves glx.pc to libglvnd and this header to Mesa: adjenk's Go run on Tumbleweed
+    "GL/glx.h": {"opensuse": "Mesa-libGL-devel", "tumbleweed": "Mesa-libGL-devel"},
     # Debian chooses these files among alternatives when it installs, and no list of files has them
     "-lblas": {"debian": "libblas-dev", "ubuntu": "libblas-dev"},
     "blas.pc": {"debian": "libblas-dev", "ubuntu": "libblas-dev"},

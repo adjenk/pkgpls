@@ -1203,3 +1203,16 @@ def test_a_header_of_glibc_that_musl_does_not_have():
     assert provider("argp.h", alpine) == "argp-standalone"
     assert provider("sys/queue.h", alpine) == "bsd-compat-headers"
     assert provider("execinfo.h", find_distro("ubuntu:24.04")) == "libc6-dev"
+
+
+def test_the_header_of_glx_is_mesas_on_opensuse():
+    """libglvnd-devel, which has glx.pc, did not bring it: go-gl/glfw stopped there."""
+    said = (
+        "./glfw/include/GLFW/glfw3native.h:141:12: fatal error: GL/glx.h: No such file or directory"
+    )
+    for name in ("tumbleweed", "opensuse:16.0"):
+        suse = find_distro(name)
+        assert [provider(one, suse) for one in errors_in(said, probes=False)] == [
+            "Mesa-libGL-devel"
+        ]
+    assert provider("GL/glx.h", find_distro("fedora:45")) == "libglvnd-devel"
