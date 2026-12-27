@@ -1190,3 +1190,16 @@ def test_fftw_for_threads_has_a_package_of_its_own_in_some_distributions():
     assert "fftw3-openmp-devel" in found
     threads = errors_in(log.replace("OMP_LIB", "THREADS_LIB"), probes=False)
     assert "fftw3-threads-devel" in {provider(name, leap) for name in threads}
+
+
+def test_a_header_of_glibc_that_musl_does_not_have():
+    """The package of musl was the answer for 44 of them that it does not carry."""
+    alpine = find_distro("alpine:3.24")
+    assert provider("stdio.h", alpine) in ("musl-dev", None)
+    assert provider("sys/stat.h", alpine) in ("musl-dev", None)
+    for name in ("execinfo.h", "gnu/libc-version.h", "mcheck.h"):
+        assert provider(name, alpine) is None
+    assert provider("fts.h", alpine) == "musl-fts-dev"
+    assert provider("argp.h", alpine) == "argp-standalone"
+    assert provider("sys/queue.h", alpine) == "bsd-compat-headers"
+    assert provider("execinfo.h", find_distro("ubuntu:24.04")) == "libc6-dev"

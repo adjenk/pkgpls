@@ -3631,6 +3631,13 @@ def _apart(monkeypatch, said, declared):
             {"setuptools", "urllib3"},
             set(),
         ),
+        # kenlm, whose C++ is of an older Cython, that it does not ask for
+        (
+            "error: too few arguments to function \u2018_PyLong_AsByteArray\u2019",
+            [],
+            {"Cython", "setuptools"},
+            set(),
+        ),
         # pyqstrat, and ncvis, that says it in its own words
         ("  ModuleNotFoundError: No module named 'pybind11'", [], {"pybind11<3"}, {"pybind11"}),
         (

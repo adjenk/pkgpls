@@ -1524,6 +1524,11 @@ def run(
                 return "specifier"
             if _OF_CYTHON_2.search(text):
                 return _OLD_RULES
+            if _OLD_CYTHON.search(text):
+                # It has the .pyx and the C made from it, and no Cython to make that again: kenlm
+                own, _, version = project.partition("==")
+                if "cython" not in map(_name_in, declared_by(source_of(own, version))):
+                    return "Cython"
             wanted = {n[6:].lower() for n in errors_in(text, probes=True) if n[:6] == "cmake:"}
             if wanted and _in_two_folders(_python_of(command)):
                 own, _, version = project.partition("==")

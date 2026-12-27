@@ -1346,8 +1346,36 @@ _PROJECTS = {
 }
 
 
+# Headers of glibc that musl does not have, in Alpine 3.24: those that a package of its own brings
+_NOT_IN_MUSL = {
+    "argp.h": "argp-standalone",
+    "error.h": "musl-legacy-error",
+    "fts.h": "musl-fts-dev",
+    "libintl.h": "gettext-dev",
+    "obstack.h": "musl-obstack-dev",
+    "sys/cdefs.h": "bsd-compat-headers",
+    "sys/queue.h": "bsd-compat-headers",
+    "sys/tree.h": "bsd-compat-headers",
+}
+# And those that nothing brings: a source that asks for one was not written for this system
+_NEVER_IN_MUSL = {
+    "a.out.h", "aliases.h", "argz.h", "cdefs.h", "cloexec.h", "cmathcalls.h", "confname.h",
+    "cpu-set.h", "envz.h", "execinfo.h", "features-time64.h", "fstab.h", "gconv.h",
+    "gnu-versions.h", "gnu/lib-names-64.h", "gnu/lib-names.h", "gnu/libc-version.h",
+    "gnu/stubs-64.h", "gnu/stubs.h", "gshadow.h", "ieee754.h", "libc-header-start.h",
+    "libc-version.h", "mcheck.h", "netatalk/at.h", "netax25/ax25.h", "netinet/if_fddi.h",
+    "netinet/if_tr.h", "nss.h", "printf.h", "proc_service.h", "re_comp.h", "regexp.h",
+    "sgtty.h", "stab.h", "stdbit.h", "termio.h", "thread_db.h", "ttyent.h",
+}  # fmt: skip
+
+
 def provider(name: str, distro: Distro) -> str | None:
     """The package with this library. For GLIBC_2.38, the version the distro has if enough."""
+    if (
+        name in _NOT_IN_MUSL.keys() | _NEVER_IN_MUSL
+        and distro.packages.get("pc:libc") == "musl-dev"
+    ):
+        return _NOT_IN_MUSL.get(name)
     # A plugin can have the name of a library: compiz-plugins has a libpng.so of its own
     linked = distro.packages.get(f"dev:{name}") if name.startswith("-l") else None
     if found := linked or _known(name, distro):
