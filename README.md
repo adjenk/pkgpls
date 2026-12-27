@@ -18,6 +18,15 @@ error and get the package on 22 Linux releases at once, offline.
 
 ## What's new
 
+**0.5.8** goes from naming the package to finishing the build.
+`pkgpls run --install -- pip install --no-binary lxml lxml` runs a command, reads why it failed,
+installs what it lacks from the distribution's own signed repositories, and repeats until it works
+or nothing more can be done, in one call. `pkgpls needs requirements.txt` says what to install before anything fails. Of 74
+Python projects drawn at random among conda-forge's that pip could not install on openSUSE, with
+the compilers already there, pkgpls got 28. Of 9 drawn among the most downloaded ones, it got none. Both are in
+[docs/benchmark.md](docs/benchmark.md#building-python-projects-from-source), with what is still
+lost. It also corrects 44 wrong answers for headers of the C library on Alpine.
+
 **0.5.7** makes agents spend fewer calls: `find_package` answers for this machine's release
 when no distro is given, `verify_packages` says which packages are installed already, and the
 tool descriptions ask for the whole output in one call. The agent hook can also ask a fast model
@@ -487,7 +496,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.7
+    rev: v0.5.8
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -498,7 +507,7 @@ repos:
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/pkgpls@v0.5.7
+- uses: lucas-gonzales-dev/pkgpls@v0.5.8
   with:
     paths: .venv
     distro: debian:13

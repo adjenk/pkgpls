@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.8 (2026-12-27)
 
 `pkgpls needs` answers before anything fails. It reads `requirements.txt`, `pyproject.toml`,
 `uv.lock`, `Cargo.lock`, `Gemfile.lock`, `package.json`, `go.mod`, `DESCRIPTION`, `cpanfile` or a
@@ -420,28 +420,27 @@ PyPI for a part of Python or of setuptools gets setuptools itself (eqcorrscan); 
 version with `exec()` in a function gets the `exec()` from before Python 3.13 for its build (mmcv);
 one that asks for a pybind11 older than this Python gets a later one (pp-sketchlib); and where pip
 leaves what a build needs in two folders, `lib` and `lib64`, it is brought to one (coal). CMake's
-request for a package is also read when its name is on the next line (Boost.Program_options). `jni.h`
-and `javac` have their JDK on openSUSE Leap, Fedora, RHEL, Amazon Linux and Arch, and a build that
-talks to Java gets `JAVA_HOME`. A project that does not load without something that it calls optional
-gets that, in the version that it asks for (Apache Sedona, PySpark). Libraries
-that a module names one at a time are all installed (OpenCV), an MPI out of the loader's folders is
-linked in the virtual environment, where mpi4py looks first, and modules that a project left out for
-want of PyTorch are built with it. On x86_64 with no NVIDIA card, `pkgpls run --install`
-takes the PyTorch that a project asks for from PyTorch's own index for processors: 0.2 GB in the
-place of 3, and no build asks for CUDA for having found it. It says so, and `PIP_INDEX_URL` or an
-index in the command keeps the choice. Doxygen, Sphinx and LaTeX are no longer
-installed because CMake said that it went on without them, when it is another thing that failed. A build that lacks scipy or says in
-its own words that it requires torch gets it, one that writes a version as `>=3.6.*`, which no tool
-takes now, is read without the asterisk, and CMake's GD has its package. A module that
-does not load is built again with the path to the MPI that it is linked with, and with the CBLAS
-that openSUSE's GSL leaves out. A source written in the Cython of before 3 is
-built with the rules of that one, where the new ones stop it. More than one thing that a project
-forgot to declare is brought, pybind11 too, and so is FFTW for OpenMP. A build that looks for its
-libraries only in conda's folder gets the system's. C++ that an older Cython
-wrote is made again too, as C was. On Alpine, 44 headers
-of glibc that musl does not have were answered with musl's package: now with the one that has them,
-or with none. A header that
-a source forgot is read also in the lines that CMake cuts.
+request for a package is also read when its name is on the next line (Boost.Program_options).
+`jni.h` and `javac` have their JDK on openSUSE Leap, Fedora, RHEL, Amazon Linux and Arch, and a
+build that talks to Java gets `JAVA_HOME`. A project that does not load without something that it
+calls optional gets that, in the version that it asks for (Apache Sedona, PySpark). Libraries that
+a module names one at a time are all installed (OpenCV), an MPI out of the loader's folders is
+linked in the virtual environment, where mpi4py looks first, and modules that a project left out
+for want of PyTorch are built with it. On x86_64 with no NVIDIA card, `pkgpls run --install` takes
+the PyTorch that a project asks for from PyTorch's own index for processors: 0.2 GB in the place of
+3, and no build asks for CUDA for having found it. It says so, and `PIP_INDEX_URL` or an index in
+the command keeps the choice. Doxygen, Sphinx and LaTeX are no longer installed because CMake said
+that it went on without them, when it is another thing that failed. A build that lacks scipy or
+says in its own words that it requires torch gets it, one that writes a version as `>=3.6.*`, which
+no tool takes now, is read without the asterisk, and CMake's GD has its package. A module that does
+not load is built again with the path to the MPI that it is linked with, and with the CBLAS that
+openSUSE's GSL leaves out. A source written in the Cython of before 3 is built with the rules of
+that one, where the new ones stop it. More than one thing that a project forgot to declare is
+brought, pybind11 too, and so is FFTW for OpenMP. A build that looks for its libraries only in
+conda's folder gets the system's. C++ that an older Cython wrote is made again too, as C was. On
+Alpine, 44 headers of glibc that musl does not have were answered with musl's package: now with the
+one that has them, or with none. A header that a source forgot is read also in the lines that CMake
+cuts.
 
 ## 0.5.7 (2026-12-21)
 

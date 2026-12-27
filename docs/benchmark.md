@@ -91,6 +91,40 @@ Then grade the answer with `python3 tests/agents/grade.py a_audio answer.txt`.
   not told about it, and the run logs show none of them called it.
 - Five models and six tasks. GPT, Qwen and DeepSeek are next.
 
+## Building Python projects from source
+
+A different question, with no agent: of the projects that pip cannot install by itself, how many
+does `pkgpls run --install` get? Both begin with the project's source (`--no-binary`). pip has the
+compilers, CMake and Python's headers installed beforehand; pkgpls begins without them. A project
+counts only when its compiled part is there and loads. Names are drawn at random among projects
+never used in development, and the code is frozen before each draw.
+
+On openSUSE Leap 16.0 with Python 3.13, projects that conda-forge also packages:
+
+| Draw | pip alone | pkgpls, of those that pip missed |
+|---|---|---|
+| Four draws of 12 | 18 of 48 | 11 of 30 |
+| 17th | 9 of 24 | 5 of 12 |
+| 18th | 10 of 24 | 3 of 12 |
+| 19th | 5 of 24 | 5 of 12 |
+| 20th | 6 of 14 | 4 of 8 |
+| **All** | | **28 of 74** |
+
+From the 17th on, pkgpls was tried on the first 12 that pip missed, or on all when there were fewer.
+
+**Where it does not help.** Among PyPI's most downloaded projects (the 21st draw), pip alone got 15
+of 24 and pkgpls **0 of the other 9**. Two were for Windows only, one needs a proprietary header of
+IBM, one came without part of its own source, and one has nothing to compile. One, kenlm, was a
+fault of pkgpls, corrected since.
+
+**The goals were not met.** Each draw from the 17th on had a goal of 58%, fixed before it, and none
+reached it. What each one showed of general use is corrected before the next, with a test, and some
+projects are left as lost. The number of a draw is the one of its first run.
+
+**With an agent, no gain is proven yet on builds like these.** In the last test, Claude Haiku built
+six projects with and without pkgpls. With it: 5 of 6, 45 replies, 3178 s. Without: 6 of 6, 42
+replies, 1716 s. This is the hardest thing left to do, and help is welcome.
+
 ## The tool itself
 
 | | |
