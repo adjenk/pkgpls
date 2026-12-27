@@ -446,7 +446,7 @@ _REGARDLESS = re.compile(
 _ALL_WARNINGS = "all warnings being treated as errors"
 _AS_ERROR = re.compile(r"\.(\w+):\d+:\d+: error: .*\[-Werror=([\w+-]+)=?\]")
 _STAY = {"return-type", "int-conversion", "implicit-int", "implicit-function-declaration"}
-FLAGS = "{0} was built with {1}, set for that build only: it does not build here without it"
+FLAGS = "{0} was built with {1}, set for that build only: it does not work here without it"
 INSTEAD = "{0}=={4} was installed, and not {1}, which does not compile here: {2} has {3}"
 
 # What a source asks of a library that does not have it. Of Python itself, an older release of the
@@ -475,7 +475,7 @@ _TOO_NEW = re.compile(
     rf"(?:undefined symbol: |undefined reference to {_Q}"
     rf"|error: implicit declaration of function {_Q}"
     rf"|error: {_Q}(?=\w+{_Q} (?:undeclared|was not declared)))"
-    r"(?!_?Py|_Z)(\w+)"
+    r"(?!_?Py|_Z|va_)(\w+)"  # and va_start is of the language (ylearn)
 )
 # Since GCC 15 a C source is read as C23, where `bool` is a word of the language and `f()` takes
 # nothing: a source from before is read as it was until then
@@ -2420,11 +2420,12 @@ def _takes_a_day(python: str) -> bool:
 def _told(given: Mapping[str, list[str]]) -> str:
     """These settings of a build in words, each flag once."""
     names = ("CFLAGS", "CXXFLAGS", _LAST_WORD, _LAST_CPP)
-    files = (*_LIMITED, _TOOLCHAIN_FILE, _CYTHON)
+    files = (*_LIMITED, _TOOLCHAIN_FILE, _CYTHON, _OLD_RULES)
     shown = {name: some for name, some in given.items() if name not in files}
     flags = [flag if name in names else f"{name}={flag}" for name in shown for flag in shown[name]]
     again = ["and cython called on its .pyx files"] if given.get(_CYTHON) else []
-    return " ".join([*dict.fromkeys(flags), *again])
+    again += ["and the rules of the Cython before 3"] if given.get(_OLD_RULES) else []
+    return " ".join([*dict.fromkeys(flags), *again]).removeprefix("and ")
 
 
 def _ccache() -> str:

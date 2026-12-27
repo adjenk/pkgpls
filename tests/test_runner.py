@@ -3697,6 +3697,14 @@ def test_a_source_of_the_cython_before_3_gets_its_rules(monkeypatch, said, befor
         read=lambda command: {},
     )
     assert report.code == 0 and tries.index(True) == (2 if before else 1)
+    assert "a was built with the rules of the Cython before 3," in " ".join(report.advice)
+
+
+def test_what_the_language_itself_has_is_not_taken_for_a_library():
+    """ylearn's old C: a release from before va_start would be an empty one."""
+    said = "a.cpp:9:5: error: \u2018{}\u2019 was not declared in this scope"
+    assert runner._TOO_NEW.findall(said.format("va_start")) == []
+    assert runner._TOO_NEW.findall(said.format("R_ClosureEnv")) == ["R_ClosureEnv"]
 
 
 def test_the_rules_of_the_cython_before_3_are_given_only_when_asked(tmp_path):
