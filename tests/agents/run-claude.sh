@@ -17,7 +17,8 @@ one() {
     rm -rf "${dir:?}" && mkdir -p "$dir/work"
     python3 -I "$here/cases.py" write "$task" "$dir/work"
     cd "$dir/work" || exit
-    set -- --model "$model" --setting-sources project --permission-mode auto --no-session-persistence
+    set -- --model "$model" --setting-sources project --permission-mode auto
+    # The session is kept, as a person's is: the hook reads the request in it
     # Without the connectors of the account, in both modes. It leaves out the plugin's server too
     set -- "$@" --strict-mcp-config
     if [ "$mode" = with ]; then

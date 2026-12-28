@@ -95,6 +95,7 @@ WANTED: dict[str, list[set[str]]] = {
     "i_dockerfile": [{"libgl1"}, {"libasound2t64"}, {"libicu74"}, {"libffi8"}, {"libtiff6"}],
     "k_perl": [{"libxml-libxml-perl"}, {"libdbd-pg-perl"}, {"libgd-perl"}],
     "q_modulos": [{"python3-ldap"}, {"python3-pycurl"}, {"python3-nacl"}, {"python3-smbc"}],
+    "s_python": [{"python3-magic"}, {"python3-usb"}, {"python3-docx"}, {"python3-mysqldb"}],
     "l_gtk": [{"gir1.2-shumate-1.0"}, {"gir1.2-gtksource-5"}, {"gir1.2-gtklayershell-0.1"}],
 }
 # The same, for a line that is not for this machine: its release and manager, and the packages

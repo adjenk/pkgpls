@@ -18,6 +18,10 @@ Helium took less than half the time and the tokens, and the Claude models used m
 
 The error of `mysqlclient` in pip that names no library is answered.
 
+`import ldap` that fails is answered: python-ldap on PyPI, where `ldap` is a placeholder and `serial`
+and `magic` are other projects, and `python3-ldap` on Debian and Ubuntu. The hook reads the file's
+other imports too, without running it. The 5,522 names are from Debian's own packages.
+
 When an agent reads a log of another system, the hook answers for the release that the person's
 request names ("our image is debian:13"), and not for this machine. It takes the request from the
 agent's own record of the session, on this machine, and only looks for the names of releases.

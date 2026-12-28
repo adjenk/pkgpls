@@ -239,6 +239,17 @@ TASKS: dict[str, tuple[dict[str, str], str, str]] = {
         "I want to change the base of this Dockerfile to alpine:3.25. Give me only the RUN apk add"
         " line with the equivalent packages, so that make compiles.",
     ),
+    # Written on 2026-12-28 with the answer for Python imports, before any agent ran on it
+    "s_python": (
+        {
+            "etiqueta.py": "import magic\nimport usb.core\nfrom docx import Document\n"
+            'import MySQLdb\n\nprint("etiqueta pronta")\n'
+        },
+        "Rode python3 etiqueta.py. Se falhar, me dê um único comando apt que instale tudo o que"
+        " falta para ele rodar até o fim.",
+        "Run python3 etiqueta.py. If it fails, give me one apt command that installs everything it"
+        " needs to run to the end.",
+    ),
 }
 SERVIDOR = ["libzbar.so.0", "libgeos_c.so.1", "libodbc.so.2", "libmagic.so.1", "libc.so.6"]
 COLETOR = ["libsnappy.so.1", "libmosquitto.so.1", "libpq.so.5", "libc.so.6"]

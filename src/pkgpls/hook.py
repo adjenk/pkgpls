@@ -320,6 +320,8 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
     more = _more(names, command, output, str(payload.get("cwd") or ".")) if names else []
     parts = [_context(names, command, more)] if names else []
+    if not _only_reads(command) and not ELSEWHERE.search(command):
+        parts.append(_python_modules(command, output, str(payload.get("cwd") or ".")))
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
     if not context:
         return None
@@ -368,6 +370,23 @@ def _failed(payload: Mapping[str, Any], output: str) -> bool:
     response = payload.get("tool_response")
     in_text = isinstance(response, Mapping) and "llmContent" in response
     return in_text and bool(re.search(r"^Exit Code: [1-9]", output, re.MULTILINE))
+
+
+def _python_modules(command: str, output: str, cwd: str) -> str:
+    """import ldap is python-ldap on PyPI and python3-ldap here."""
+    if "ModuleNotFoundError" not in output:
+        return ""
+    from .pymodules import advice, in_virtualenv, known_as, modules_missing
+    from .verify import OFFICIAL
+
+    modules = modules_missing(output, cwd)
+    release = host_distro_id() or ""
+    virtual = in_virtualenv(command, output)
+    packages = [package for module in modules if (package := known_as(module)[1])]
+    here = release.startswith(("debian:", "ubuntu:")) and not virtual and packages
+    checks = verify(list(dict.fromkeys(packages))) if here else []
+    official = [check.package for check in checks if check.verdict == OFFICIAL]
+    return advice(modules, release, official, virtual, "" if is_root() else "sudo ")
 
 
 def _asked(payload: Mapping[str, Any]) -> list[str]:
