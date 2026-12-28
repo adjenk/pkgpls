@@ -42,6 +42,13 @@ elif command -v dnf >/dev/null; then
     installed() { rpm -qa --qf '%{NAME}\n' | sort -u; }
     purge() { dnf remove -qy "$@" >/dev/null 2>&1; }
     install golang gcc glibc-devel git python3
+elif command -v pacman >/dev/null; then
+    pacman -Syu --noconfirm >/dev/null 2>&1 || { echo "pacman -Syu failed" && exit 1; }
+    install() { pacman -S --noconfirm --needed "$@" >/dev/null 2>&1; }
+    installed() { pacman -Qq | sort; }
+    # no -s: the list already holds every added package, and -s could take one from the image
+    purge() { pacman -Rn --noconfirm "$@" >/dev/null 2>&1; }
+    install go base-devel git python
 else
     install() { apk add -q "$@" >/dev/null 2>&1; }
     installed() { apk info -q | sort; }
