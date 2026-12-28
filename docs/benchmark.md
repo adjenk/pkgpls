@@ -124,6 +124,28 @@ On the tasks `m_` to `r_`, which pkgpls had not seen, Helium got 6 of 6 both way
 325 s and with 407k input tokens instead of 843k. It searches the web when it does not have pkgpls, and
 that is what it saves: five of the six tasks were faster.
 
+## After the hook answered for the release in the request, and for Python imports
+
+Claude spent its extra tokens in two places: asking again for the release of a log, and asking about
+Python modules, which pkgpls did not know. Both are answered by the hook now. One new task, `s_python`,
+was written with that change and committed before any agent ran on it: a script with four imports whose
+names are not the ones of their packages. All answers were right, one run each.
+
+| Model | Time without | Time with | Input tokens without | Input tokens with |
+|---|---|---|---|---|
+| Haiku 5.5 | 15 s | 11 s | 92k | 56k |
+| Sonnet 5.6 | 25 s | 17 s | 54k | 55k |
+| Opus 5.6 | 16 s | 11 s | 53k | 36k |
+| gpt-6-luna | 17 s | 10 s | 37k | 25k |
+| gpt-6.2-sol | 16 s | 10 s | 59k | 44k |
+| Gemini Helium (high) | 23 s | 14 s | 56k | 28k |
+| **All** | **112 s** | **73 s** | **353k** | **244k** |
+
+It is one task, of the kind that the change was made for. The Claude runs before this section did not
+keep the session (`--no-session-persistence`), and those of Codex still do not (`--ephemeral`), so there the
+hook cannot read which release the request names. The cost in dollars above also depends on what was
+in the cache when a session began, which the order of the runs changes.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
