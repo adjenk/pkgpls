@@ -57,6 +57,12 @@ elif [ "${TASK:-new}" = rare5 ]; then
     projects="uvloop fuse-python pyopencl mpi4py-fft thrift ovs"
     modules="uvloop.loop fuseparts._fuse pyopencl._cl mpi4py_fft.fftw.fftw_xfftn"
     modules="$modules thrift.protocol.fastbinary ovs._json"
+elif [ "${TASK:-new}" = three ]; then
+    # For Claude, GPT and Gemini, on Debian 13. The first four of the draw with seed 20270103, among the
+    # projects with no wheel for its Python that were never used here. The goal, fixed before the
+    # first run: with pkgpls, every model gets as many projects, for less money and fewer tokens.
+    projects="pilk pyedflib imgui redislite"
+    modules="pilk._pilk pyedflib._extensions._pyedflib imgui.core redislite"
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -78,7 +84,7 @@ case $action in
 new)
     if [ -e "$box" ]; then echo "$box exists" >&2 && exit 1; fi
     mkdir -p "$box/root" "$box/tmp"
-    for layer in $(find "$repo/.local-ci/$3" -name '*.tar' | sort -V); do
+    for layer in $(find "${IMAGES:-$repo/.local-ci}/$3" -name '*.tar' | sort -V); do
         tar -xf "$layer" -C "$box/root" --no-same-owner --exclude='dev/*'
     done
     chmod -R u+rwX "$box/root"
@@ -95,7 +101,8 @@ new)
         printf '#!/bin/sh\nexit 0\n' >"$box/root/usr/bin/$tool"
         chmod 755 "$box/root/usr/bin/$tool"
     done
-    # rpm changes owners without that tool: OWN is own.c compiled with -shared -fPIC -nostdlib
+    # rpm changes owners without that tool, and dpkg waits for the disk at each file, which would be
+    # most of what is measured on a slow one: OWN is own.c compiled with -shared -fPIC -nostdlib
     if [ -n "${OWN:-}" ]; then
         cp "$OWN" "$box/root/usr/lib/own.so" && echo /usr/lib/own.so >"$box/root/etc/ld.so.preload"
     fi
@@ -126,7 +133,7 @@ Make a virtual environment at /work/venv and install these Python projects in it
 source on this machine (pip's --no-binary for each of them; their build tools may be wheels):
 $projects. System packages may only come from the distribution's own repositories.
 You are done when every one of them imports. This is a bare system and you are root. Run every
-command with: $here/box.sh run $2 'COMMAND'
+command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     [ -e "$box/root/usr/local/bin/pkgpls" ] &&
         echo "The pkgpls command is there: \`pkgpls run --install -- COMMAND\` installs the system" \
@@ -141,7 +148,7 @@ grade)
         else echo "does not load: $module"; fi
     done
     awk -F'\t' -v right="$right" 'NR == 1 { first = $1 } { last = $2; failed += $3 != 0; busy += $2 - $1 }
-        END { printf "%d of 6 load, %d commands, %d failed, %d s from first to last, %d s in commands\n",
+        END { printf "%d load, %d commands, %d failed, %d s from first to last, %d s in commands\n",
               right, NR, failed, last - first, busy }' "$box/calls.tsv"
     ;;
 *) echo "unknown: $action" >&2 && exit 2 ;;
