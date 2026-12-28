@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+The agent hook now names what the failed program would lack next, and not only what the output
+says. A program stops at its first missing library, so an agent installed one, ran again, and met the
+next. The hook now reads the file that failed, without running it: the libraries a Python file or a
+binary opens, the headers of a C source, and the `-l` flags and compiler of a Makefile. One command
+installs them all. It also speaks when a library is here under another name: `libaio.so.1` is
+`libaio.so.1t64` on Ubuntu 24.04.
+
+The hook was run in OpenAI's Codex for the first time (0.180.0), and works; the README says how to
+turn it on. On six tasks and three GPT models, 18 of 18 answers were right with pkgpls and 17 of 18
+without, with 34% fewer input tokens and 20% less time. The hook was improved on those same six
+tasks, so this is not yet a measure on new ones: see `docs/benchmark.md`.
+
+The benchmark's grader accepted "1t64" anywhere as the right answer for `libaio.so.1`, and did not read
+commands inside tables. Both are corrected. The Claude and Gemini answers to that task were graded
+before this and were not kept, so their grades could not be checked again.
+
 On openSUSE, `GL/glx.h` is answered with `Mesa-libGL-devel`, which has it, and not with
 `libglvnd-devel`. adjenk found it, running the Go build test on Tumbleweed.
 

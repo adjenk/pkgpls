@@ -591,7 +591,17 @@ Codex, in `~/.codex/config.toml`:
 [mcp_servers.pkgpls]
 command = "pkgpls"
 args = ["mcp"]
+
+[[hooks.PostToolUse]]
+matcher = "^Bash$"
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = "pkgpls hook"
+timeout = 60
 ```
+
+The hook is the part that matters: in our runs the GPT models used the MCP server when asked to, but
+did not call it on their own. Codex asks you to review a new hook before it runs: type `/hooks`.
 
 Cursor and VS Code in one click (needs [uv](https://docs.astral.sh/uv/)):
 

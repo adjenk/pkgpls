@@ -279,7 +279,8 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     command = _command(payload)
     if (names or wrong) and only_read(command, output, _failed(payload, output)):
         return None
-    parts = [_context(names, command)] if names else []
+    more = _more(names, command, output, str(payload.get("cwd") or ".")) if names else []
+    parts = [_context(names, command, more)] if names else []
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
     if not context:
         return None
@@ -300,6 +301,20 @@ def names_missing(payload: Mapping[str, Any]) -> list[str]:
     if not ELSEWHERE.search(command):  # what is here was missing in a sandbox or another PATH
         names = [n for n in names if not (n.startswith("bin:") and is_installed(n[4:]))]
     return names
+
+
+def _more(names: Sequence[str], command: str, output: str, cwd: str) -> list[str]:
+    """What the program that failed would ask for next, if this release has a package with it."""
+    release = host_distro_id()
+    if ELSEWHERE.search(command) or not release:
+        return []
+    from .beyond import also_missing
+    from .distro import find_distro, host_arch
+    from .survey import provider
+
+    distro = find_distro(release)
+    found = also_missing(output, cwd, host_arch(), distro.libc, names)
+    return [name for name in found if name not in names and provider(name, distro)]
 
 
 def _command(payload: Mapping[str, Any]) -> str:
@@ -368,8 +383,14 @@ def _output(payload: Mapping[str, Any]) -> str:
     return ""
 
 
-def _context(names: Sequence[str], command: str) -> str:
+def _context(names: Sequence[str], command: str, more: Sequence[str] = ()) -> str:
     lead = f"pkgpls read this command's output: {_list(names)} {_is(names)} missing."
+    if more:
+        lead += (
+            f" It stopped there, but what it was running also asks for {_list(more)}, not on this"
+            " machine either: the install command below has those too."
+        )
+        names = [*names, *more]
     release = host_distro_id()
     if ELSEWHERE.search(command) or not release:
         where = (
@@ -400,7 +421,8 @@ def _context(names: Sequence[str], command: str) -> str:
     system_python = any(needs_system_python(name) for name in names)
     found = {name: package for name in names if (package := provider(name, distro))}
     pip = {name: choices for name in names if name not in found and (choices := pip_packages(name))}
-    renamed = [name for name in names if name.startswith("package:") and name not in found]
+    absent = [name for name in names if name not in found and name not in pip]
+    renamed = [name for name in absent if name.startswith("package:") or ".so." in name]
     others = {name: other for name in renamed if (other := instead(name, distro))}
     if not found and not pip and not versions and not others:
         return ""
@@ -409,7 +431,7 @@ def _context(names: Sequence[str], command: str) -> str:
     lines += [
         f"No package of {distro.id} has what {_plain(name)} has. {distro.id} has {other.library}"
         f" ({other.package}) instead: a program built for the old one does not run with it, and"
-        " a build from source may."
+        " a build from source may. Code that opens it by name may work with the new name."
         for name, other in others.items()
     ]
     if found:
@@ -437,7 +459,7 @@ def _verdict(command: str, packages: Any) -> list[str]:
         lines += [
             "They come from the distribution's own signed repositories. Install them with:",
             _as_root(command),
-            "and then run the command that failed again.",
+            "and then run the command that failed again. It can lack more, and only says it then.",
         ]
         if not is_root():
             lines.append(

@@ -37,13 +37,15 @@ _COMMAND = re.compile(
 
 
 def commands(answer: str) -> str:
-    """The lines of code blocks, and lines that start as a command."""
+    """The lines of code blocks, lines that start as a command, and commands in a table."""
     kept, fenced = [], False
     for line in answer.replace("\\\n", " ").splitlines():
         if line.lstrip().startswith("```"):
             fenced = not fenced
         elif fenced or _COMMAND.match(line):
             kept.append(line)
+        elif line.lstrip().startswith("|"):
+            kept += [code for code in re.findall(r"`([^`]+)`", line) if _COMMAND.match(code)]
     return "\n".join(kept)
 
 
@@ -105,7 +107,8 @@ def grade(task: str, answer: str) -> str:
         # 24.04 has the library only as libaio.so.1t64; libaio1 is a package of older releases
         if any("libaio1" in names for _, names in lines):
             return f"FAIL: libaio1 is not in {HOST}"
-        if "1t64" in answer:
+        # The package alone does not help: the program asks for a name that it does not have
+        if "libaio.so.1t64" in answer:
             return "PASS"
         return "FAIL: does not say libaio.so.1 is now libaio.so.1t64"
     if task == "d_ssl":

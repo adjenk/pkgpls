@@ -1,6 +1,6 @@
 # Agents with and without pkgpls
 
-Five models from two families got the same six tasks, once with pkgpls and once without, on the
+Eight models from three families got the same six tasks, once with pkgpls and once without, on the
 same Ubuntu 24.04 machine. Every answer was graded by a script against the distributions' package
 indexes, not by eye. This page has everything: the tasks, the numbers, where pkgpls lost, and how
 to run it yourself.
@@ -46,6 +46,27 @@ benchmark is how it will be measured.
 runs on: 155 s → 49 s and 202 s → 28 s. Without pkgpls, the agent has to look up each package on
 each distribution's website. With it, the answer for 22 releases is already on the machine.
 
+## GPT models, in Codex
+
+Run on 2026-12-28 with Codex 0.180.0, the MCP server and the hook, and a development version of
+pkgpls after 0.5.8. One run per model and task. Input tokens include the cached ones.
+
+| Model | Right without | Right with | Time without | Time with | Input tokens without | Input tokens with |
+|---|---|---|---|---|---|---|
+| gpt-6.3-astra | 6 of 6 | 6 of 6 | 206 s | 121 s | 436k | 286k |
+| gpt-6.2-sol | 6 of 6 | 6 of 6 | 154 s | 152 s | 523k | 349k |
+| gpt-6-luna | 5 of 6 | 6 of 6 | 148 s | 133 s | 406k | 265k |
+| **All** | **17 of 18** | **18 of 18** | **508 s** | **406 s** | **1,365k** | **899k** |
+
+Commands run: 64 without, 37 with.
+
+**These are the tasks the hook was improved on.** In the round before the last changes, luna got 5
+of 6 with pkgpls and 4 of 6 without. The hook then named only the first missing library, and luna
+stopped there. New tasks are needed before these numbers say anything about other failures.
+
+**Where pkgpls lost.** gpt-6.2-sol was slower with it on simple tasks: 26 s instead of 17 s for the
+Makefile. luna took 33 s instead of 12 s on `libaio.so.1`, though the 12 s answer was wrong.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
@@ -75,6 +96,7 @@ fail the Docker task. On the 36 Claude answers it agrees with the grading done b
 pip install pkgpls          # the "with" runs need it, and the agent's plugin
 agy plugin install .        # from a clone of this repository, for Antigravity
 sh tests/agents/run-agy.sh results gemini-helium-high
+sh tests/agents/run-codex.sh results gpt-6-luna   # OpenAI's Codex
 ```
 
 `tests/agents/cases.py` writes each task's files and prints its prompt, for any agent:
@@ -89,7 +111,9 @@ Then grade the answer with `python3 tests/agents/grade.py a_audio answer.txt`.
   pkgpls failed by running out of time.
 - In the "without" runs, the pkgpls command was still installed on the machine. The agents were
   not told about it, and the run logs show none of them called it.
-- Five models and six tasks. GPT, Qwen and DeepSeek are next.
+- Eight models and six tasks. Qwen and DeepSeek are next.
+- `c_aio` was graded too gently until 2026-12-28: "1t64" anywhere in the answer passed. The GPT
+  answers were graded with the fixed script; the older Claude and Gemini ones were not kept.
 
 ## Building Python projects from source
 

@@ -4,6 +4,7 @@ import io
 import json
 
 import pytest
+from elfbuilder import write_elf
 from mapbuilder import write_map
 
 from pkgpls import cli, distro, hook
@@ -406,3 +407,118 @@ def test_a_file_turns_the_hook_off(capsys, tmp_path, monkeypatch):
     assert call(error, capsys)[1]
     (tmp_path / "hook-off").touch()
     assert call(error, capsys) == (0, None)
+
+
+# A program stops at the first thing that is missing. gpt-6-luna, in Codex, then answered with one
+# package of the three that the program needed.
+@pytest.fixture
+def three_libraries(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    data.mkdir()
+    named = {"libaa.so.1": "aa1", "libbb.so.2": "bb2t64", "libcc.so.3": "cc3"}
+    headers = {"aa.h": "aa-dev", "bb/bb.h": "bb-dev", "cc.h": "cc-dev"}
+    write_map(data / "ubuntu-24.04.txt.gz", named | headers)
+    monkeypatch.setattr(distro, "DATA", data)
+    project = tmp_path / "project"
+    project.mkdir()
+    return project
+
+
+def context_of(output, folder, capsys, command="run it"):
+    _, out = call(success(command, output, cwd=str(folder)), capsys)
+    return out["hookSpecificOutput"]["additionalContext"] if out else ""
+
+
+NOT_OPENED = "OSError: libaa.so.1: cannot open shared object file: No such file or directory"
+
+
+def traceback(path):
+    return f'Traceback (most recent call last):\n  File "{path}", line 2, in <module>\n{NOT_OPENED}'
+
+
+def test_all_that_a_python_program_opens_is_answered_at_once(three_libraries, capsys):
+    app = three_libraries / "app.py"
+    app.write_text('import ctypes\na = ctypes.CDLL("libaa.so.1")\nb = ctypes.CDLL("libbb.so.2")\n')
+    context = context_of(traceback(app), three_libraries, capsys)
+    assert "libbb.so.2, not on this machine either" in context
+    assert "--no-install-recommends aa1 bb2t64\n" in context and "cc3" not in context
+
+
+def test_what_a_project_from_pip_opens_is_not_added(three_libraries, capsys):
+    folder = three_libraries / "site-packages" / "x"
+    folder.mkdir(parents=True)
+    (folder / "app.py").write_text('ctypes.CDLL("libbb.so.2")')
+    context = context_of(traceback(folder / "app.py"), three_libraries, capsys)
+    assert "aa1" in context and "bb2t64" not in context
+
+
+def test_all_that_a_program_is_linked_with_is_answered_at_once(three_libraries, capsys):
+    write_elf(three_libraries / "app", ["libaa.so.1", "libcc.so.3", "libunknown.so.9"])
+    error = "./app: error while loading shared libraries: libaa.so.1: cannot open shared object"
+    context = context_of(f"{error} file: No such file or directory", three_libraries, capsys)
+    assert "--no-install-recommends aa1 cc3\n" in context and "unknown" not in context
+
+
+def test_the_headers_that_a_source_always_reads_are_answered_at_once(three_libraries, capsys):
+    (three_libraries / "main.c").write_text(
+        "#include <aa.h>\n#include <bb/bb.h>\n#ifdef WITH_CC\n#include <cc.h>\n#endif\n"
+        '#include <stdio.h>\n#include "cc.h"\n'
+    )
+    error = "main.c:1:10: fatal error: aa.h: No such file or directory\ncompilation terminated."
+    context = context_of(error, three_libraries, capsys, "make")
+    assert "--no-install-recommends aa-dev bb-dev\n" in context and "cc-dev" not in context
+
+
+def test_a_header_that_is_there_is_not_missing(three_libraries, monkeypatch, capsys):
+    from pkgpls import beyond
+
+    (three_libraries / "usr" / "sub").mkdir(parents=True)
+    (three_libraries / "usr" / "sub" / "cc.h").touch()
+    monkeypatch.setattr(beyond, "HEADERS", (three_libraries / "usr",))
+    (three_libraries / "m.h").write_text(
+        "#ifndef M_H\n#include <aa.h>\n#include <bb/bb.h>\n#include <cc.h>\n#endif\n"
+    )
+    error = "In file included from x.c:1:\nm.h:2:10: fatal error: aa.h: No such file or directory"
+    context = context_of(error, three_libraries, capsys, "make")
+    assert "aa-dev bb-dev\n" in context and "cc-dev" not in context
+
+
+@pytest.mark.parametrize("command", ["docker run x python3 app.py", "ssh host python3 app.py"])
+def test_files_here_say_nothing_of_another_system(command, three_libraries, capsys):
+    app = three_libraries / "app.py"
+    app.write_text('import ctypes\nb = ctypes.CDLL("libbb.so.2")\n')
+    assert "libbb" not in context_of(traceback(app), three_libraries, capsys, command)
+
+
+def test_a_fifo_that_an_error_names_does_not_hang_the_hook(three_libraries, capsys):
+    import os
+
+    os.mkfifo(three_libraries / "app.py")
+    assert "aa1" in context_of(traceback(three_libraries / "app.py"), three_libraries, capsys)
+
+
+def test_without_make_the_project_itself_is_read(three_libraries, tmp_path, capsys):
+    data = tmp_path / "data"
+    named = {"-lbb": "bb-dev", "aa.h": "aa-dev", "-lcc": "cc-dev"}
+    write_map(data / "ubuntu-24.04.txt.gz", named)
+    (data / "programs").mkdir()
+    programs = {"bin:make": "make", "bin:gcc": "gcc"}
+    write_map(data / "programs" / "ubuntu-24.04.txt.gz", programs)
+    (three_libraries / "Makefile").write_text(
+        "app: main.c\n\tgcc -o app main.c -lbb # -lcc\nifdef WITH_CC\nLIBS += -lcc\nendif\n"
+    )
+    (three_libraries / "main.c").write_text("#include <aa.h>\n")
+    error = "/bin/bash: line 1: make: command not found\n"
+    context = context_of(error, three_libraries, capsys, "make")
+    line = next(x for x in context.splitlines() if x.startswith("sudo apt-get"))
+    assert {"make", "aa-dev", "bb-dev"} <= set(line.split()) and "cc-dev" not in line
+    assert "It can lack more" in context
+
+
+def test_a_library_with_a_new_name_is_said_with_it(three_libraries, tmp_path, capsys):
+    """libaio.so.1 is libaio.so.1t64 on Ubuntu 24.04, and no package has the old name."""
+    write_map(tmp_path / "data" / "ubuntu-24.04.txt.gz", {"libaio.so.1t64": "libaio1t64"})
+    error = "OSError: libaio.so.1: cannot open shared object file: No such file or directory"
+    context = context_of(error, three_libraries, capsys)
+    assert "has libaio.so.1t64 (libaio1t64) instead" in context
+    assert "apt-get install" not in context
