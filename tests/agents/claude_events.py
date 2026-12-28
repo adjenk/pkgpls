@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-commands = calls = 0
+commands = calls = fresh = cached = written = 0
 answer, spent = "", "no result: it ran out of time"
 for line in Path(sys.argv[-1]).read_text(encoding="utf-8").splitlines():
     try:
@@ -20,9 +20,12 @@ for line in Path(sys.argv[-1]).read_text(encoding="utf-8").splitlines():
                 calls += "pkgpls" in part["name"]
     if event.get("type") == "result":
         usage = event.get("usage") or {}
-        fresh = usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0)
-        cached = usage.get("cache_read_input_tokens", 0)
-        spent = f"{fresh}+{cached} in, {usage.get('output_tokens', 0)} out"
+        # A command left behind that ends begins another turn, with a result of its own. The cost is
+        # already of the whole session
+        fresh += usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0)
+        cached += usage.get("cache_read_input_tokens", 0)
+        written += usage.get("output_tokens", 0)
+        spent = f"{fresh}+{cached} in, {written} out"
         spent += f", ${event.get('total_cost_usd', 0):.4f}"
         answer = str(event.get("result") or "")
 print(answer if "--answer" in sys.argv else f"{commands} commands, {calls} pkgpls calls, {spent}")
