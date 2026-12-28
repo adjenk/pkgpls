@@ -1,0 +1,57 @@
+name: A build or a program failed
+description: Something was missing from the system, and pkgpls named the wrong package or none
+labels: [package-map]
+body:
+  - type: input
+    id: distro
+    attributes:
+      label: Distro and version
+      description: "`head -3 /etc/os-release` tells it."
+      placeholder: fedora:45
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Exact command
+      placeholder: pip install --no-binary lxml lxml
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: First real error line
+      description: >-
+        The first line that says what was not found, with a few lines around it if you like. Not the
+        whole traceback. Please take out tokens, passwords and private names first.
+      placeholder: "fatal error: libxml/xmlversion.h: No such file or directory"
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: What was not found
+      description: The right package often depends on it. A guess is fine.
+      options:
+        - A header, while compiling (fatal error, .h)
+        - A pkg-config file (.pc)
+        - A library, while linking (cannot find -lfoo)
+        - A shared library or plugin, while running (.so)
+        - A command or a compiler
+        - A module of a language (Python, Perl, PHP...)
+        - A data file (font, locale, certificate, schema...)
+        - I don't know
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What pkgpls said
+      description: "`your-command 2>&1 | pipx run pkgpls find -`"
+      render: text
+  - type: input
+    id: solved
+    attributes:
+      label: The package that solved it, if you found out
+      placeholder: libxml2-devel

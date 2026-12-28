@@ -5,6 +5,22 @@
 On openSUSE, `GL/glx.h` is answered with `Mesa-libGL-devel`, which has it, and not with
 `libglvnd-devel`. adjenk found it, running the Go build test on Tumbleweed.
 
+When the memory ends while `rustc` compiles, `pkgpls run --install` builds the project again with a
+cargo that takes less: one crate at a time, no link-time optimization, no debugging notes and
+`opt-level=1`. The report says which settings it was built with. If a crate still does not fit, it
+is not tried a third time, so that the other projects of the command get that time. With the
+same settings and the same 3.6 GB, raygeo's crate builds on Alpine in 19 minutes and loads; it had
+been stopped twice.
+
+`java` that is not found is answered on Fedora, RHEL, openSUSE and Amazon Linux too, where it is chosen
+among alternatives and no list of files has it.
+
+151 error messages are now answered on all 22 releases in the tests, and not only on Debian 13:
+`tools/across.py` says which answer changed on which release, so a fix for one distro cannot
+change another one unseen. Each message has the stage at which it fails (header, pkg-config, linker,
+shared library, program...), and there is a short form to report a failed build. All three were
+suggested in a comment on LinkedIn, and the first run showed the gap with `java`.
+
 ## 0.5.8 (2026-12-27)
 
 `pkgpls needs` answers before anything fails. It reads `requirements.txt`, `pyproject.toml`,

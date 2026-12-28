@@ -1117,7 +1117,6 @@ _DEVELOPMENT = {
     **{
         f"bin:{program}": {"debian": package, "ubuntu": package}
         for program, package in (
-            ("java", "default-jre-headless"),
             ("gofmt", "golang-go"),  # not GCC's Go
             ("x86_64-w64-mingw32-gcc", "gcc-mingw-w64-x86-64"),  # its files end in -posix, -win32
             ("x86_64-w64-mingw32-g++", "g++-mingw-w64-x86-64"),
@@ -1137,6 +1136,16 @@ _DEVELOPMENT = {
         "void": "gcc-fortran",
     },
     # Chosen among alternatives when it is installed, in most: no list of files has it
+    "bin:java": {
+        "debian": "default-jre-headless",
+        "ubuntu": "default-jre-headless",
+        "opensuse": "java-25-openjdk-headless",
+        "opensuse:15.6": "java-21-openjdk-headless",
+        "tumbleweed": "java-25-openjdk-headless",
+        "fedora": "java-25-openjdk-headless",
+        "rhel": "java-21-openjdk-headless",
+        "amazonlinux": "java-25-amazon-corretto-headless",
+    },
     "bin:javac": {
         "debian": "default-jdk-headless",
         "ubuntu": "default-jdk-headless",
