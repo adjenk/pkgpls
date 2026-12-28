@@ -8,9 +8,10 @@ On openSUSE, `GL/glx.h` is answered with `Mesa-libGL-devel`, which has it, and n
 When the memory ends while `rustc` compiles, `pkgpls run --install` builds the project again with a
 cargo that takes less: one crate at a time, no link-time optimization, no debugging notes and
 `opt-level=1`. The report says which settings it was built with. If a crate still does not fit, it
-is not tried a third time, so that the other projects of the command get that time. With the
-same settings and the same 3.6 GB, raygeo's crate builds on Alpine in 19 minutes and loads; it had
-been stopped twice.
+is not tried a third time, so that the other projects of the command get that time. This is not
+enough for raygeo on Alpine with 3.6 GB: `pkgpls run` stopped its crate again, at 3.3 GB, and gave
+up after 31 minutes, where it had taken 64. Cargo alone, with the same settings and the same 3.6 GB
+but without the memory guard of pkgpls, built that crate in 19 minutes.
 
 `java` that is not found is answered on Fedora, RHEL, openSUSE and Amazon Linux too, where it is chosen
 among alternatives and no list of files has it.
