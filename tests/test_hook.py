@@ -2,6 +2,8 @@
 
 import io
 import json
+import subprocess
+from pathlib import Path
 
 import pytest
 from elfbuilder import write_elf
@@ -522,3 +524,65 @@ def test_a_library_with_a_new_name_is_said_with_it(three_libraries, tmp_path, ca
     context = context_of(error, three_libraries, capsys)
     assert "has libaio.so.1t64 (libaio1t64) instead" in context
     assert "apt-get install" not in context
+
+
+def antigravity(result, name="run_command", **more):
+    """What Antigravity's agy 1.6.4 hands a PostToolUse hook, captured from a real run."""
+    return {
+        "hookEventName": "PostToolUse",
+        "cwd": "/work",
+        "error": "",
+        "result": result,
+        "stepIdx": 2,
+        "toolCall": {"args": {"CommandLine": "./MyApp.AppImage"}, "id": "call_1", "name": name},
+        **more,
+    }
+
+
+AGY_FAILURE = "Command exited with code 127.\n\nCommand output:\r\n" + FUSE_ERROR + "\r\n"
+
+
+def test_antigravity_gets_its_result_back_with_the_answer_after_it(capsys):
+    code, out = call(antigravity(AGY_FAILURE), capsys)
+    assert code == 0
+    assert list(out) == ["overwriteResult"]  # it refuses any other key
+    assert out["overwriteResult"].startswith(AGY_FAILURE.rstrip())
+    assert "libfuse2t64" in out["overwriteResult"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        antigravity("Command exited with code 0.\n\nCommand output:\r\nall good\r\n"),
+        antigravity(AGY_FAILURE, name="view_file"),
+        antigravity(None),
+        antigravity(""),
+        antigravity(AGY_FAILURE, hookEventName="PreToolUse"),
+        antigravity(AGY_FAILURE, toolCall=None),
+    ],
+)
+def test_antigravity_keeps_its_result_when_there_is_nothing_to_add(payload, capsys):
+    assert call(payload, capsys) == (0, None)
+
+
+def test_antigravitys_hooks_file_always_answers_with_json(tmp_path):
+    """Its hooks must print JSON even with nothing to say, or when pkgpls is not installed."""
+    hooks = json.loads((Path(__file__).parents[1] / "hooks.json").read_text())
+    (group,) = hooks["pkgpls"]["PostToolUse"]
+    assert group["matcher"] == "run_command"
+    command = group["hooks"][0]["command"]
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    for body, expected in ((None, {}), ("cat >/dev/null", {}), ("cat", {"a": "x\n\\y"})):
+        if body:
+            (folder / "pkgpls-hook").write_text(f"#!/bin/sh\n{body}\n")
+            (folder / "pkgpls-hook").chmod(0o755)
+        ran = subprocess.run(
+            ["sh", "-c", command],
+            input=json.dumps({"a": "x\n\\y"}),
+            env={"PATH": f"{folder}:/usr/bin:/bin", "HOME": str(tmp_path)},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert json.loads(ran.stdout) == expected

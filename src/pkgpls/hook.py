@@ -2,6 +2,8 @@
 
 The agent gives the hook the command's result on stdin. Claude Code, Codex and Qwen Code call
 the event PostToolUse, or PostToolUseFailure when it exited non-zero, and Gemini CLI AfterTool.
+Antigravity has its own shape (see _from_antigravity). Run in the real Claude Code, Codex and
+Antigravity; the shapes of the others are from their documentation.
 When the output names a library, header or module that a package of this machine's release
 provides, the hook checks where the package manager would take it from and hands the agent the
 verdict and the install command, as additional context. Otherwise it prints nothing. It never
@@ -250,12 +252,44 @@ def main(stdin: IO[str] | None = None) -> int:
         return 0
     try:
         payload = json.loads((stdin or sys.stdin).read(MAX_INPUT) or "null")
-        answer = _answer(payload) if isinstance(payload, dict) else None
+        if isinstance(payload, dict) and "toolCall" in payload:
+            answer = _answer_antigravity(payload)
+        else:
+            answer = _answer(payload) if isinstance(payload, dict) else None
     except Exception:  # a hook that breaks would show up on every command
         answer = None
     if answer:
         print(json.dumps(answer))
     return 0
+
+
+def _answer_antigravity(payload: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Antigravity adds nothing to a result, it only replaces it: with itself and the answer.
+
+    Only after a command: before one, an answer of this hook could stand for the user's approval.
+    """
+    result = payload.get("result")
+    if payload.get("hookEventName") != "PostToolUse" or not isinstance(result, str) or not result:
+        return None  # its manual says there is no result; without it, there is nothing to keep
+    answer = _answer(_from_antigravity(payload, result))
+    if not answer:
+        return None
+    context = answer["hookSpecificOutput"]["additionalContext"]
+    return {"overwriteResult": f"{result.rstrip()}\n\n{context}\n"}
+
+
+def _from_antigravity(payload: Mapping[str, Any], result: str) -> dict[str, Any]:
+    call = payload.get("toolCall") or {}
+    args = call.get("args") or {}
+    status = re.match(r"Command exited with code (\d+)", result)
+    failed = bool(payload.get("error")) or bool(status and status[1] != "0")
+    return {
+        "hook_event_name": "PostToolUseFailure" if failed else "PostToolUse",
+        "tool_name": "Bash" if call.get("name") == "run_command" else call.get("name"),
+        "tool_input": {"command": args.get("CommandLine", "")},
+        "tool_response": result.replace("\r\n", "\n"),
+        "cwd": args.get("Cwd") or payload.get("cwd"),
+    }
 
 
 def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:

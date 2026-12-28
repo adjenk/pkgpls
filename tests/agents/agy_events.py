@@ -23,9 +23,14 @@ def answer(path: str) -> str:
 
 
 def tools(path: str) -> str:
-    """How many tool calls, and which of them asked pkgpls (its MCP tools, or its CLI)."""
+    """How many tool calls, which of them asked pkgpls (its MCP tools, or its CLI), and tokens."""
     calls = pkgpls = 0
+    spent = "no result"
     for event in events(path):
+        if event.get("event") == "result":
+            usage = event["result"].get("usage", {})
+            spent = f"{usage.get('input_tokens')}+{usage.get('cache_read_tokens')} in"
+            spent += f", {usage.get('output_tokens')} out"
         step = event.get("step_update") or {}
         if step.get("step_type") != "tool" or step.get("state") != "DONE":
             continue
@@ -34,7 +39,7 @@ def tools(path: str) -> str:
         name = step.get("tool_name", "")
         if "pkgpls" in name or "find_package" in name or "pkgpls" in text:
             pkgpls += 1
-    return f"tools={calls} pkgpls={pkgpls}"
+    return f"{calls} tools, {pkgpls} pkgpls calls, {spent}"
 
 
 if __name__ == "__main__":

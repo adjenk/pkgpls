@@ -1,0 +1,16 @@
+{
+  "pkgpls": {
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$PATH:$HOME/.local/bin\"; command -v pkgpls-hook >/dev/null 2>&1 || { echo '{}'; exit 0; }; OUT=$(pkgpls-hook); [ -n \"$OUT\" ] || OUT='{}'; printf '%s\\n' \"$OUT\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

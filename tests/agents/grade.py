@@ -83,7 +83,21 @@ WANTED: dict[str, list[set[str]]] = {
         {"gcc", "build-essential"},
     ],
     "e_qt": [{"libxcb-cursor0"}, {"libmpv2"}, {"libhidapi-hidraw0"}],
+    "g_script": [{"protobuf-compiler"}, {"librsvg2-bin"}, {"libimage-exiftool-perl"}, {"sox"}],
+    "h_pkgconfig": [
+        {"libpulse-dev"},
+        {"libsecret-1-dev"},
+        {"libpq-dev"},
+        {"libusb-1.0-0-dev"},
+        {"pkg-config", "pkgconf"},
+        {"gcc", "build-essential"},
+    ],
+    "i_dockerfile": [{"libgl1"}, {"libasound2t64"}, {"libicu74"}, {"libffi8"}, {"libtiff6"}],
+    "k_perl": [{"libxml-libxml-perl"}, {"libdbd-pg-perl"}, {"libgd-perl"}],
+    "l_gtk": [{"gir1.2-shumate-1.0"}, {"gir1.2-gtksource-5"}, {"gir1.2-gtklayershell-0.1"}],
 }
+LOG = [{"libXrandr-devel"}, {"pipewire-devel"}, {"libusb1-devel"}, {"opus-devel"}]
+LOG += [{"libzstd-devel"}]
 # f_docker: the exact packages, by the manager the line is for
 EXACT = {
     "apt": ("debian:12", [{"libzbar0"}, {"libgeos-c1v5"}, {"libodbc2"}, {"libmagic1"}]),
@@ -103,6 +117,12 @@ def grade(task: str, answer: str) -> str:
         if lacking := _needs(packages, WANTED[task]):
             return f"FAIL: no {', '.join(lacking)}"
         return "PASS"
+    if task == "j_log":
+        packages = {p for manager, names in lines if manager == "dnf" for p in names}
+        if absent := missing_from("fedora:45", sorted(packages)):
+            return f"FAIL: fedora:45 has no {', '.join(absent)}"
+        lacking = _needs(packages, LOG)
+        return f"FAIL: no {', '.join(lacking)}" if lacking else "PASS"
     if task == "c_aio":
         # 24.04 has the library only as libaio.so.1t64; libaio1 is a package of older releases
         if any("libaio1" in names for _, names in lines):
