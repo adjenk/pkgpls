@@ -175,6 +175,7 @@ SIGNS = (
     "to load the Qt xcb",
     "Can't find the ",
     "Did not find a compatible version",
+    "MYSQLCLIENT_LDFLAGS",
     "valid shared libraries matching",
     "mkmf.log",
     "required version is",

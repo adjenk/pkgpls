@@ -120,7 +120,7 @@ ELSEWHERE: dict[str, tuple[str, str, list[set[str]]]] = {
         "apt",
         [
             {"libpq-dev"},
-            {"default-libmysqlclient-dev", "libmariadb-dev"},
+            {"default-libmysqlclient-dev", "libmariadb-dev", "libmariadb-dev-compat"},
             {"libldap-dev", "libldap2-dev"},
             {"libcairo2-dev"},
         ],

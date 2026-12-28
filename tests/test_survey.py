@@ -1216,3 +1216,11 @@ def test_the_header_of_glx_is_mesas_on_opensuse():
             "Mesa-libGL-devel"
         ]
     assert provider("GL/glx.h", find_distro("fedora:45")) == "libglvnd-devel"
+
+
+def test_mysqlclient_says_only_which_variables_to_set():
+    log = (
+        "      Exception: Can not find valid pkg-config name.\n"
+        "      Specify MYSQLCLIENT_CFLAGS and MYSQLCLIENT_LDFLAGS env vars manually\n"
+    )
+    assert errors_in(log, probes=True) == ["mysqlclient.pc"]

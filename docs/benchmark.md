@@ -89,6 +89,25 @@ luna answered with that one alone. The hook now reads scripts too, and on those 
 **The gain that held is on other distributions.** The task with a binary for Debian 13, Fedora 45 and
 Tumbleweed went from 40 s to 22 s with luna and from 31 s to 19 s with sol. Those are two runs.
 
+## Claude, with the plugin in Claude Code
+
+On 2026-12-28 with Claude Code 2.1.353, three sessions at a time. Cost is what Claude Code reports, at
+list prices.
+
+| Tasks | Model | Right without | Right with | Time without | Time with | Input tokens without | Input tokens with | Cost without | Cost with |
+|---|---|---|---|---|---|---|---|---|---|
+| a to f | Haiku 5.5 | 6 of 6 | 6 of 6 | 89 s | 94 s | 548k | 529k | $0.05 | $0.03 |
+| a to f | Sonnet 5.6 | 6 of 6 | 6 of 6 | 253 s | 337 s | 538k | 417k | $0.37 | $0.16 |
+| a to f | Opus 5.6 | 6 of 6 | 6 of 6 | 418 s | 150 s | 439k | 305k | $0.85 | $0.72 |
+| m to r, not seen | Haiku 5.5 | 4 of 6 | 5 of 6 | 106 s | 105 s | 441k | 717k | $0.09 | $0.03 |
+| m to r, not seen | Sonnet 5.6 | 6 of 6 | 6 of 6 | 190 s | 103 s | 322k | 445k | $0.33 | $0.38 |
+| m to r, not seen | Opus 5.6 | 6 of 6 | 6 of 6 | 101 s | 92 s | 321k | 390k | $0.67 | $0.76 |
+
+**On tasks it had not seen, pkgpls cost Claude more input tokens** (21% to 63%), and Sonnet and Opus
+about 15% more money. The time fell most in the task with three distributions: 52 s to 18 s, 112 s to
+16 s and 40 s to 14 s. In the others it is mostly a tie or a loss. Haiku's wrong answer with pkgpls added
+two libraries that the binary does not need.
+
 ## Gemini, with the hook in Antigravity
 
 The first six tasks again, on 2026-12-28 with agy 1.6.4, which has hooks now. All answers were right.
@@ -99,8 +118,11 @@ The first six tasks again, on 2026-12-28 with agy 1.6.4, which has hooks now. Al
 | Gemini Hydrogen (high) | 281 s | 227 s | 676k | 407k |
 
 Most of Helium's gain is one task, the install lines for three distributions: 118 s to 27 s. Hydrogen's
-runs with pkgpls shared the machine with a test suite, so its times are not clean. The tasks `m_` to
-`r_` were not measured on Gemini: the account's quota ended.
+runs with pkgpls shared the machine with a test suite, so its times are not clean.
+
+On the tasks `m_` to `r_`, which pkgpls had not seen, Helium got 6 of 6 both ways, in 146 s instead of
+325 s and with 407k input tokens instead of 843k. It searches the web when it does not have pkgpls, and
+that is what it saves: five of the six tasks were faster.
 
 ## The tasks
 

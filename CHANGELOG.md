@@ -12,8 +12,11 @@ installs them all. It also speaks when a library is here under another name: `li
 The hook was run in OpenAI's Codex for the first time (0.180.0), and works; the README says how to
 turn it on. On six tasks and three GPT models, 18 of 18 answers were right with pkgpls and 17 of 18
 without, with 34% fewer input tokens and 20% less time. But the hook was improved on those same six
-tasks. On six that it had not seen, two GPT models did as well without it, in the same time: see
+tasks. On six that it had not seen, two GPT models did as well without it, in the same time. Gemini
+Helium took less than half the time and the tokens, and the Claude models used more tokens: see
 `docs/benchmark.md`.
+
+The error of `mysqlclient` in pip that names no library is answered.
 
 The hook works in Google's Antigravity too (agy 1.6.4): `agy plugin install` brings it, in `hooks.json`.
 It gives the command's result back whole, with the answer after it.

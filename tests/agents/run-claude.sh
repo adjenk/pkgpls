@@ -3,7 +3,7 @@
 #   tests/agents/run-claude.sh OUT claude-haiku-5-5 [task...]
 # Writes OUT/<model>/<mode>/<task>/ with the task's files, events.jsonl and answer.txt, then grades.
 # The user's own settings and plugins are not read. SRC is a folder with the pkgpls to test, for the
-# installed one by default.
+# installed one by default. JOBS sessions run at a time, 3 by default: each takes about 400 MB.
 set -u
 out=$1 model=$2
 shift 2
@@ -18,11 +18,12 @@ one() {
     python3 -I "$here/cases.py" write "$task" "$dir/work"
     cd "$dir/work" || exit
     set -- --model "$model" --setting-sources project --permission-mode auto --no-session-persistence
+    # Without the connectors of the account, in both modes. It leaves out the plugin's server too
+    set -- "$@" --strict-mcp-config
     if [ "$mode" = with ]; then
         with=$path
-        set -- "$@" --plugin-dir "$here/../.." --allowedTools "mcp__plugin_pkgpls_pkgpls"
-    else
-        set -- "$@" --strict-mcp-config
+        set -- "$@" --plugin-dir "$here/../.." --allowedTools "mcp__pkgpls" \
+            --mcp-config '{"mcpServers":{"pkgpls":{"command":"pkgpls","args":["mcp"]}}}'
     fi
     start=$(date +%s)
     # Nothing of a session of Claude Code that may be running this
@@ -33,7 +34,12 @@ one() {
     python3 -I "$here/claude_events.py" --answer "$dir/events.jsonl" >"$dir/answer.txt"
 }
 for mode in without with; do
-    for task in $tasks; do one "$mode" "$task" & done
+    running=0
+    for task in $tasks; do
+        one "$mode" "$task" &
+        running=$((running + 1))
+        [ $((running % ${JOBS:-3})) = 0 ] && wait
+    done
     wait
 done
 for mode in without with; do

@@ -432,6 +432,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         # Rust's pkg-config crate, when pkg-config itself is missing, and mysqlclient-sys
         (rf"Could not run `[^`\n]{{0,120}}?pkg-config (?:--[\w-]+ )+({_MODULE})", "{}.pc"),
         (r"Did not find a compatible version of lib(mysqlclient)\b", "{}.pc"),
+        # The Python one, whose first line names nothing
+        (r"Specify (MYSQLCLIENT)_CFLAGS and MYSQLCLIENT_LDFLAGS env vars", "mysqlclient.pc"),
         # clang-sys, and bindgen through it, looking for libclang
         (r"valid shared libraries matching: \[(?:'|\\?\")(lib[\w+-]+\.so)\b", "{}"),
         # pkg-config itself, as Rust's build scripts, Meson and configure scripts miss it
