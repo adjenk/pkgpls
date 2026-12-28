@@ -40,6 +40,7 @@ from .sources import (
     IN_WHEEL,
     MANY_FILES,
     NO_CONFIGURE,
+    OLD_CYTHON,
     ONE_BY_ONE,
     QMAKE,
     REQUIREMENT,
@@ -238,6 +239,15 @@ _COMPILERS = ("gcc", "g++", "cc", "c++")
 _PATIENT = """#!/bin/sh
 if [ "${cython}" ]; then
     now=$(cython --version 2>&1 | sed -n 's/^Cython version //p')
+    # A project that asks for the Cython of its day (imgui, <0.30) would get the same C again
+    case $now in "" | 0.*)
+        if [ -x "${cython}/bin/cython" ]; then
+            cython() {{
+                PYTHONPATH="${cython}${{PYTHONPATH:+:$PYTHONPATH}}" "${cython}/bin/cython" "$@"
+            }}
+            now=$(cython --version 2>&1 | sed -n 's/^Cython version //p')
+        fi ;;
+    esac
     for word; do
         case $word in *.c) plus= ;; *.cc | *.cpp | *.cxx) plus=--cplus ;; *) continue ;; esac
         [ "$now" ] && [ -f "$word" ] && [ -f "${{word%.*}}.pyx" ] || continue
@@ -246,10 +256,15 @@ if [ "${cython}" ]; then
         # What a source is without a word of its own was another thing before Cython 3
         level=
         case $old in 0.*)
-            grep -q language_level "${{word%.*}}.pyx" || level='-X language_level=2' ;;
+            grep -q language_level "${{word%.*}}.pyx" || level='-X language_level=2'
+            case $now in 0.*) ;; *)
+                level="$level -X legacy_implicit_noexcept=True -X cpow=True" ;;
+            esac ;;
         esac
         cp "$word" "$word.old" || continue
-        cython $plus $level -I . -o "$word" "${{word%.*}}.pyx" >&2 || mv "$word.old" "$word"
+        near=$(dirname "$word")
+        cython $plus $level -I . -I "$near" -o "$word" "${{word%.*}}.pyx" >&2 ||
+            mv "$word.old" "$word"
     done
 fi
 killed() {{
@@ -521,6 +536,11 @@ _OWN_FILE = re.compile(
     r"|fatal error: ([\w+-][\w./+-]*\.(?:c|cc|cpp|cxx)): No such file"
     r"|include could not find requested file:\s+([\w./+-]+)"  # cryptoauthlib
     r"|\.p(?:yx|xd|xi):\d+:\d+: '([\w./+-]+\.pxi)' not found"  # Cython, cosmic-profiles
+)
+# An agent read the log 17 times while it waited, and its whole conversation again with each
+WAIT_FOR_IT = (
+    "this can take minutes. Wait for it to end, without reading its log or asking for its"
+    " processes: what matters is printed here then"
 )
 MEMORY = (
     "{0} has sources that the compiler has no memory for here beside others: they were compiled"
@@ -838,7 +858,7 @@ def _forecast(
     if asked is None:
         return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
-    others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL, MANY_FILES, WITH_TORCH)
+    others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL, MANY_FILES, WITH_TORCH, OLD_CYTHON)
     words = [word for word in asked if not word.startswith(others)]
     proofs: dict[str, set[bool]] = {}
     for word in words:
@@ -1061,7 +1081,7 @@ def run(
             return False
 
         qmakes: dict[str, str] = {}
-        headers = ""
+        headers = cythons = ""
         flags: dict[int, dict[str, list[str]]] = {}  # of the forecast of each project
 
         own_flags: list[str] = []
@@ -1168,7 +1188,7 @@ def run(
                 return True
             if _OLD_CYTHON.search(text) and _CYTHON not in given:
                 # And nothing else yet: what the new code needs is not what the old one did
-                given |= {"CYTHON_FORCE_REGEN": ["1"], _CYTHON: ["1"]}
+                given |= {"CYTHON_FORCE_REGEN": ["1"], _CYTHON: [later_cython()]}
                 patient.add(id(mine[0]))
                 _say(progress, "its C is of an older Cython: made again from its .pyx files")
                 return True
@@ -1375,6 +1395,24 @@ def run(
             _say(progress, "numpy's headers given to this build only")
             return True
 
+        def later_cython() -> str:
+            """The folder of a Cython that knows this Python, for a build whose own does not."""
+            nonlocal cythons
+            if cythons or not (at := _projects_at(command)):
+                return cythons or "1"
+            if "install" not in command[: at[0][1]]:
+                return "1"
+            folder = tempfile.mkdtemp(prefix="pkgpls-cython-")
+            # 3.1 took the names of Python 2 out, and is the first one for Python 3.14
+            old = _version_of(_python_of(command)) in ("310", "311", "312", "313")
+            pip = command[: command.index("install")]
+            wanted = "Cython<3.1" if old else "Cython"
+            if execute([*pip, "install", "--quiet", "--target", folder, wanted], log):
+                shutil.rmtree(folder, ignore_errors=True)
+                return "1"
+            cythons = folder
+            return folder
+
         given_qt: set[str] = set()
 
         def pyqt_for(text: str, left: Iterable[_Forecast]) -> bool:
@@ -1544,11 +1582,6 @@ def run(
                 return "specifier"
             if _OF_CYTHON_2.search(text):
                 return _OLD_RULES
-            if _OLD_CYTHON.search(text):
-                # It has the .pyx and the C made from it, and no Cython to make that again: kenlm
-                own, _, version = project.partition("==")
-                if "cython" not in map(_name_in, declared_by(source_of(own, version))):
-                    return "Cython"
             wanted = {n[6:].lower() for n in errors_in(text, probes=True) if n[:6] == "cmake:"}
             if wanted and _in_two_folders(_python_of(command)):
                 own, _, version = project.partition("==")
@@ -1650,6 +1683,8 @@ def run(
             # Once even if the install failed: part of it, or what was here, may be enough
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
+                if report.rounds == 1 and projects:
+                    _say(progress, WAIT_FOR_IT)
                 _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
                 log.flush()
                 begins = log.tell()
@@ -1993,6 +2028,16 @@ def run(
                 toolchain = Path(tempfile.mkdtemp(prefix="pkgpls-cmake-"), "in-wheels.cmake")
                 toolchain.write_text(IN_WHEELS)
                 flags.setdefault(id(forecast), {})[_TOOLCHAIN_FILE] = [str(toolchain)]
+        of_cython_0 = [p for p in projects if install and OLD_CYTHON in asked.get(p, ())]
+        if of_cython_0 and _version_of(_python_of(command)) >= "313":
+            # That C uses what Python 3.13 took away: the first build would only say so
+            for project in of_cython_0:
+                flags.setdefault(id(forecasts[project]), {})[_CYTHON] = [later_cython()]
+                patient.add(id(forecasts[project]))
+                name = project.partition(":")[2]
+                _say(progress, f"{name} has C of an older Cython: made again from its .pyx files")
+        else:
+            of_cython_0 = []
         alone = _one_by_one(command)
         # pip ends with the names of all the projects, and hiredis there says nothing of libhiredis:
         # what was left out waits for the project that fails alone
@@ -2006,6 +2051,10 @@ def run(
             if pins and _IN_PINS.search(Path(pins).read_text()):
                 for_processors()  # one that another needs only to run
             log.write(said)
+            if ready and len(alone) > 1 and of_cython_0:
+                # What each build is given goes to it alone
+                lost += of_cython_0
+                ready = False
             chosen = ["-c", pins] if pins else []
             if ready:
                 left = [] if alone else list(forecasts.values())
@@ -2206,7 +2255,16 @@ def run(
         others = [str(file.parent) for file in alone_for.values()]
         for folder in filter(
             None,
-            (links, headers, *compilers.values(), *qmakes.values(), *keep[:1], *plain, *others),
+            (
+                links,
+                headers,
+                cythons,
+                *compilers.values(),
+                *qmakes.values(),
+                *keep[:1],
+                *plain,
+                *others,
+            ),
         ):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
