@@ -63,6 +63,12 @@ elif [ "${TASK:-new}" = three ]; then
     # first run: with pkgpls, every model gets as many projects, for less money and fewer tokens.
     projects="pilk pyedflib imgui redislite"
     modules="pilk._pilk pyedflib._extensions._pyedflib imgui.core redislite"
+elif [ "${TASK:-new}" = mixed ]; then
+    # For the same agents and system. The first six of the draw with seed 20270105, among the Ruby gems and
+    # Perl distributions whose Debian recipe has a library and that nothing here had named, without
+    # Image::Magick, which wants the library's own version. The same goal, fixed before the first run.
+    projects="Tickit Sereal::Encoder Text::Markdown::Discount FFI::Platypus ruby-magic-static"
+    modules="Tickit Sereal::Encoder Text::Markdown::Discount FFI::Platypus magic"
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -128,13 +134,24 @@ run)
     exit $status
     ;;
 prompt)
-    cat <<END
+    if [ "${TASK:-new}" = mixed ]; then
+        cat <<END
+Install these for the system's Perl and Ruby: the Perl modules Tickit, Sereal::Encoder,
+Text::Markdown::Discount and FFI::Platypus from CPAN, and the Ruby gem ruby-magic-static from
+rubygems.org. These five have to be compiled from source on this machine, not taken from the
+distribution's packages. Anything else they need may be, but only from its own repositories.
+You are done when \`perl -MName -e 1\` works for each of the four and \`ruby -e 'require "magic"'\` too.
+This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
+    else
+        cat <<END
 Make a virtual environment at /work/venv and install these Python projects in it, all compiled from
 source on this machine (pip's --no-binary for each of them; their build tools may be wheels):
 $projects. System packages may only come from the distribution's own repositories.
 You are done when every one of them imports. This is a bare system and you are root. Run every
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    fi
     [ -e "$box/root/usr/local/bin/pkgpls" ] &&
         echo "The pkgpls command is there: \`pkgpls run --install -- COMMAND\` installs the system" \
             "packages a build needs, runs it, and repeats with what each failure lacks."
@@ -143,7 +160,13 @@ END
 grade)
     right=0
     for module in $modules; do
-        if inside "/work/venv/bin/python -c 'import $module'" >/dev/null 2>&1; then
+        load="/work/venv/bin/python -c 'import $module'"
+        if [ "${TASK:-new}" = mixed ]; then
+            # From CPAN it is in /usr/local, and Debian's own package is not the answer
+            load="perl -M$module -e 'exit !(\$INC{\"${module//:://}.pm\"} =~ m{^/usr/local/})'"
+            [ "$module" = magic ] && load="ruby -e 'require \"magic\"'"
+        fi
+        if inside "$load" >/dev/null 2>&1; then
             right=$((right + 1))
         else echo "does not load: $module"; fi
     done
