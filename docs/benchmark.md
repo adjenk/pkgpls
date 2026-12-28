@@ -117,6 +117,13 @@ of 24 and pkgpls **0 of the other 9**. Two were for Windows only, one needs a pr
 IBM, one came without part of its own source, and one has nothing to compile. One, kenlm, was a
 fault of pkgpls, corrected since.
 
+**On Alpine 3.24**, with Python 3.14 and the projects among PyPI's 15,000 most downloaded that have
+no ready wheel there (the 22nd draw), pip alone got 17 of 24 and pkgpls **3 of the other 7**. The
+goal was 5. raygeo ran out of memory twice, and so did duckdb, that datagrunt depends on.
+google-cloud-profiler is not compatible with Python 3.14, and a Rust dependency of componentize-py
+did not compile. During the turn of pip alone, one build that no longer advanced was stopped by
+hand, and it counts as failed for pip.
+
 **The goals were not met.** Each draw from the 17th on had a goal of 58%, fixed before it, and none
 reached it. What each one showed of general use is corrected before the next, with a test, and some
 projects are left as lost. The number of a draw is the one of its first run.

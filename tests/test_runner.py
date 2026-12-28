@@ -1990,6 +1990,64 @@ def test_a_rust_project_whose_compiler_was_stopped_is_built_one_crate_at_a_time(
     assert seen == [False, True]
 
 
+RUST_KILLED = (
+    b"error: could not compile `a` (lib)\n"
+    b"  process didn't exit successfully: `/x/rustc --crate-name a` (signal: 9, SIGKILL: kill)\n"
+)
+
+
+def test_a_crate_without_memory_is_built_with_less_and_only_once(monkeypatch):
+    """raygeo: two builds of 23 and 41 minutes ended the same, and others were left without time."""
+    monkeypatch.setenv("CARGO_PROFILE_RELEASE_OPT_LEVEL", "3")
+    tries = []
+
+    def execute(argv, log):
+        if argv[-1] != "a":
+            return 0
+        tries.append([word for word in argv if word.startswith("CARGO_")])
+        log.write(RUST_KILLED)
+        log.flush()
+        return 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "a", "a"]).code == 1
+    assert tries == [
+        [],
+        [
+            "CARGO_BUILD_JOBS=1",
+            "CARGO_PROFILE_RELEASE_LTO=off",
+            "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16",
+            "CARGO_PROFILE_RELEASE_DEBUG=0",
+            "CARGO_PROFILE_RELEASE_OPT_LEVEL=1",
+        ],
+    ]
+
+
+def test_a_crate_that_was_built_with_less_says_so(monkeypatch):
+    tries = []
+
+    def execute(argv, log):
+        if argv[-1] != "a":
+            return 0
+        tries.append(argv)
+        if "CARGO_PROFILE_RELEASE_OPT_LEVEL=1" in argv:
+            return 0
+        log.write(RUST_KILLED)
+        log.flush()
+        return 1
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    report = machine.run(["pip", "install", "--no-binary", "a", "a"])
+    assert report.code == 0 and any("OPT_LEVEL=1" in line for line in report.advice)
+
+
+def test_a_compiler_of_c_stopped_in_a_rust_project_keeps_the_way_of_c():
+    said = "`cc -O3 a.c` (signal: 9, SIGKILL: kill)"
+    assert runner._NO_MEMORY.search(said) and not runner._NO_MEMORY_IN_RUST.search(said)
+
+
 def test_clang_gets_its_own_openmp(monkeypatch, tmp_path):
     """multipers: GCC has no memory for it, and with clang CMake found no OpenMP."""
     for name in ("clang++", "g++"):

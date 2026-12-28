@@ -361,6 +361,16 @@ _NO_PYTHON = re.compile(
 _LOOK_FOR = "LD_RUN_PATH"  # what the linker writes in a library that is given no -rpath
 _CMAKE_JOBS = "CMAKE_BUILD_PARALLEL_LEVEL"
 _CARGO_JOBS = "CARGO_BUILD_JOBS"
+# What cargo itself was compiling, and not a compiler of C that a build.rs called
+_NO_MEMORY_IN_RUST = re.compile(r"\brustc\b[^\n]*\(signal: 9, SIGKILL")
+# The same for rustc as _SMALLER for GCC. Cargo takes these before what a Cargo.toml says
+_RUST_SMALLER = {
+    _CARGO_JOBS: ["1"],
+    "CARGO_PROFILE_RELEASE_LTO": ["off"],
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": ["16"],
+    "CARGO_PROFILE_RELEASE_DEBUG": ["0"],
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": ["1"],
+}
 _UNREADY = re.compile(r"Failed to build '([\w.-]+)' when")
 _TO_BUILD = {"pkg_resources": "setuptools<81", "pybind11": "pybind11<3", "scipy": "scipy"}
 # And to run, when a project does not declare it. A fixed list again, and the first of those that
@@ -1126,8 +1136,8 @@ def run(
 
         def usual(name: str) -> str:
             """What Python compiles with: a CFLAGS takes the place of it all, -O2 included."""
-            if name in ("MAKEFLAGS", _CMAKE_JOBS, _CARGO_JOBS):
-                return ""  # one job, in the place of what the environment asks for
+            if name in ("MAKEFLAGS", _CMAKE_JOBS, *_RUST_SMALLER):
+                return ""  # what takes less, in the place of what the environment asks for
             if os.environ.get(name) or name not in ("CFLAGS", "CXXFLAGS"):
                 return os.environ.get(name, "")
             if not own_flags:
@@ -1259,8 +1269,16 @@ def run(
             if _NOT_IN_PLACE.search(text) and _ALL_FOLDERS[0] not in given:
                 given |= {name: ["1"] for name in _ALL_FOLDERS}
                 new = True
-            if _NO_MEMORY.search(text):
-                if "SIGKILL" in text:  # as cargo says it, and rustc has no such flags
+            if _NO_MEMORY_IN_RUST.search(text):
+                if all(given.get(name) == value for name, value in _RUST_SMALLER.items()):
+                    # It is one crate, alone and with less: each other try takes as long and ends
+                    # the same. raygeo took 64 minutes that others needed
+                    _say(progress, "one crate has no memory here even alone: not tried again")
+                    return False
+                given |= _RUST_SMALLER
+                new = True
+            elif _NO_MEMORY.search(text):
+                if "SIGKILL" in text:  # of a compiler of C, as a build.rs says it
                     given[_CARGO_JOBS] = ["1"]
                 this = id(mine[0])
                 waited, had = this in patient, bool(shutil.which(_CLANG))
