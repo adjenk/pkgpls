@@ -290,6 +290,7 @@ def _from_antigravity(payload: Mapping[str, Any], result: str) -> dict[str, Any]
         "tool_input": {"command": args.get("CommandLine", "")},
         "tool_response": result.replace("\r\n", "\n"),
         "cwd": args.get("Cwd") or payload.get("cwd"),
+        "lastUserInput": payload.get("lastUserInput"),
     }
 
 
@@ -314,6 +315,9 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     command = _command(payload)
     if (names or wrong) and only_read(command, output, _failed(payload, output)):
         return None
+    if names and _only_reads(command) and (asked := _asked(payload)):
+        context = _for_releases(names, asked)
+        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
     more = _more(names, command, output, str(payload.get("cwd") or ".")) if names else []
     parts = [_context(names, command, more)] if names else []
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
@@ -366,12 +370,55 @@ def _failed(payload: Mapping[str, Any], output: str) -> bool:
     return in_text and bool(re.search(r"^Exit Code: [1-9]", output, re.MULTILINE))
 
 
-def _searches_source(command: str) -> bool:
-    """grep, rg and git show lines of files; a log is the one file whose errors are real."""
+def _asked(payload: Mapping[str, Any]) -> list[str]:
+    """The releases in the person's request, if they are not just the one of this machine."""
+    from .request import releases_asked
+
+    asked = releases_asked(payload)
+    return [] if asked == [host_distro_id()] else asked
+
+
+def _for_releases(names: Sequence[str], releases: Sequence[str]) -> str:
+    """What was read is a log of another system, which the request names."""
+    from .distro import find_distro
+    from .survey import one_of_each, provider
+
+    lines = [f"pkgpls read this log: {_list(names)} {_is(names)} missing."]
+    for release in releases:
+        distro = find_distro(release)
+        here = one_of_each(names, distro)
+        found = {name: package for name in here if (package := provider(name, distro))}
+        if found:
+            lines += [
+                f"On {release}, which the request names, by its official index: "
+                + "; ".join(f"{_plain(n)} is in {p}" for n, p in found.items())
+                + ".",
+                distro.install_command(found.values(), unattended=True),
+            ]
+        if absent := [name for name in here if name not in found]:
+            lines.append(f"pkgpls knows no package of {release} with {_list(absent)}.")
+    lines.append(
+        "These are checked against that release's index: the pkgpls tools have nothing to add for"
+        " these names. If the log has other errors, they are not in this answer."
+    )
+    return _cut("\n".join(lines))
+
+
+def _programs(command: str) -> set[str]:
     parts = re.split(r"[;|&\n]+", _QUOTED.sub("_", command))
     # R=/some/dir; cd $R; grep ...: the assignments run nothing
     words = [[w for w in part.split() if not _ASSIGNMENT.match(w)] for part in parts]
-    programs = {w[0].rpartition("/")[2] for w in words if w}
+    return {w[0].rpartition("/")[2] for w in words if w}
+
+
+def _only_reads(command: str) -> bool:
+    programs = _programs(re.sub(r"\d?>&?\d|\d?>\s*/dev/null", "", command))
+    return bool(programs) and programs <= _READERS | {".", "source", "file", "stat", "pwd"}
+
+
+def _searches_source(command: str) -> bool:
+    """grep, rg and git show lines of files; a log is the one file whose errors are real."""
+    programs = _programs(command)
     return bool(programs & _SEARCHES) and programs <= _READERS and not _LOG.search(command)
 
 

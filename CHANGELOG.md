@@ -18,6 +18,10 @@ Helium took less than half the time and the tokens, and the Claude models used m
 
 The error of `mysqlclient` in pip that names no library is answered.
 
+When an agent reads a log of another system, the hook answers for the release that the person's
+request names ("our image is debian:13"), and not for this machine. It takes the request from the
+agent's own record of the session, on this machine, and only looks for the names of releases.
+
 The hook works in Google's Antigravity too (agy 1.6.4): `agy plugin install` brings it, in `hooks.json`.
 It gives the command's result back whole, with the answer after it.
 
