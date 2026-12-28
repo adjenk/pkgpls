@@ -65,6 +65,40 @@ MAX_READ = 4 * 1024 * 1024  # the end of a log, where the error is
 TAIL = 25  # lines shown of a command that still fails
 TAIL_OF_EACH = 6
 MAX_REFUSED = 3
+ELSEWHERE = 15  # lines shown of a log that is not this one, for each part that failed
+_OTHER_LOG = re.compile(r"(?<!\S)(/\S*/(?:mkmf|\.cpanm/work/[\d.]+/build)\.log)(?!\S)")
+_CPANM_FAILED = re.compile(
+    r"^-> FAIL (?:Configure failed for|Installing) (\S+?)(?: failed)?\. ", re.M
+)
+# The part that failed, in the words of cpanm, gem and Bundler
+_PART_FAILED = (
+    (
+        "cpan",
+        re.compile(r"! (?:Configure failed for|Installing) ([\w-]+?)-v?\d[\w.]* ?(?:failed)?\."),
+    ),
+    ("cpan", re.compile(r"! Installing ([\w-]+) failed\.")),
+    ("cpan", re.compile(r"! Bailing out the installation for ([\w-]+?)-v?\d")),
+    ("gem", re.compile(r"Error installing ([\w-]+):")),
+    ("gem", re.compile(r"An error occurred while installing ([\w-]+) \(")),
+)
+_NATIVE = re.compile(r"Failed to build gem native extension")
+_OF_BUNDLER = ("Gemfile.lock", "Gemfile")
+_TESTS_FAILED = re.compile(r"^(?:Result: FAIL|Failed \d+/\d+ test programs)", re.M)
+_OF_TERMINAL = re.compile(r"\$?\bTERM\b|\bterminfo\b|\bTerm(?:cap|info)?\.pm\b|::Term\b")
+# Ruby gives pkg-config one word, "--libs --static", for the gems that build a library of their own
+_TWO_IN_ONE = re.compile(r"[Uu]nknown option (?:-- )?-{0,2}[\w-]+ --[\w-]+")
+_PKG_CONFIG = """#!/bin/sh
+for word do
+    shift
+    case $word in
+        --*" --"*) set -- "$@" $word ;;
+        *) set -- "$@" "$word" ;;
+    esac
+done
+exec {} "$@"
+"""
+MAX_OF_RECIPE = 6  # a longer one is of a program that has a module besides, as pcp's with its Qt
+NOT_ALL = "this command installed {0}, and not {1}: only that is left to do"
 # What pip writes around the error of a build, and Python around the line that raised it
 _FRAME = re.compile(
     r'^[ \t]*File "[^"\n]*(?:/pip/|pip-build-env)[^\n]*\n(?:(?![ \t]*File ")[ \t]+[^\n]*\n)?', re.M
@@ -628,6 +662,62 @@ def _projects_at(command: Sequence[str]) -> list[tuple[str, int]]:
     return projects
 
 
+def _program_of(command: Sequence[str]) -> int:
+    """The position of the program that this runs, after `env` and what is set for it."""
+    words = enumerate(command)
+    return next((i for i, w in words if w != "env" and not re.match(r"\w+=", w)), 0)
+
+
+def others_of(command: Sequence[str]) -> list[str]:
+    """What cpanm, cpan, gem and Bundler are told to install: cpan:DBD::Pg, gem:pg."""
+    words = list(command[_program_of(command) :])
+    program = Path(words[0]).name if words else ""
+    words = words[1 : words.index("--") if "--" in words else None]
+    if program in ("cpanm", "cpan"):
+        if "--installdeps" in words:
+            return [p for word in words if Path(word).is_dir() for p in projects_in(Path(word))]
+        kind = "cpan"
+    elif program == "gem" and "install" in words[:2]:
+        kind, words = "gem", words[words.index("install") + 1 :]
+    elif program in ("bundle", "bundler") and words[:1] in ([], ["install"]):
+        lock = next((file for file in map(Path, _OF_BUNDLER) if file.is_file()), None)
+        return projects_in(lock) if lock else []
+    else:
+        return []
+    words = [word for word in words if "/" not in word]
+    names = [re.match(r"([A-Za-z][\w:.-]*)(?:[@~:]|$)", word) for word in words]
+    return [named(f"{kind}:{name[1].rstrip(':')}") for name in names if name]
+
+
+def told_elsewhere(text: str) -> tuple[str, str]:
+    """What cpanm and Ruby's mkmf wrote to files of their own about what failed, and the end of it
+    for who reads: they print that something failed and where that file is."""
+    every, ends = [], []
+    for name in dict.fromkeys(_OTHER_LOG.findall(text)):
+        path = Path(name)
+        try:
+            if not path.is_file():
+                continue
+            with path.open("rb") as log:
+                log.seek(max(0, path.stat().st_size - MAX_READ))
+                said = log.read().decode(errors="replace")
+        except OSError:
+            continue
+        parts = {"": said}
+        if path.name == "build.log":  # of all that this cpanm did
+            parts = {}
+            for failed in _CPANM_FAILED.finditer(said):
+                begins = said.rfind(f"\nEntering {failed[1]}", 0, failed.start())
+                parts[failed[1]] = said[begins + 1 : failed.start()] if begins >= 0 else ""
+        for part, words in parts.items():
+            if not (lines := [line for line in words.splitlines() if line.strip()]):
+                continue
+            every.append(words)
+            shown = "\n".join(line[:MAX_WIDTH] for line in lines[-ELSEWHERE:])
+            ends.append(f"\n# {part or name}, from {name}:\n{shown}\n")
+    return "\n".join(every), "".join(ends)
+
+
 def _one_by_one(command: Sequence[str]) -> dict[str, list[str]]:
     """The same command for each project alone: pip installs none of them if one fails."""
     at = _projects_at(command)
@@ -1015,6 +1105,19 @@ def run(
             report.installed += good
             return bool(good)
 
+        def recipes(names: Iterable[str]) -> list[str]:
+            """The packages of the short recipes among those that Debian builds these with."""
+            needs = [need.values() for need in needs_of([*names], distro).values()]
+            return [p for need in needs if len(need) <= MAX_OF_RECIPE for p in need if p]
+
+        at = _program_of(command)
+        if command and "/" not in command[at] and not _is_here(command[at]):
+            get(filter(None, [provider(f"bin:{command[at]}", distro)]))
+        others = others_of(command)
+        # A gem can come compiled, and what CPAN has never does
+        if of_perl := recipes(name for name in others if name.startswith("cpan:")):
+            tools = [provider(name, distro) for name in ("bin:gcc", "bin:make")]
+            get(filter(None, [*tools, *of_perl]))
         projects = projects_of(command)
         found = needs_of(projects, distro)
         asked = (read or read_sources)(command) if projects else {}
@@ -1085,6 +1188,36 @@ def run(
                         link.symlink_to(file)
                         _say(progress, f"lib{name}.so is {file} here, linked for this build only")
                         return True
+            return False
+
+        extra: dict[str, str] = {}  # what the environment of this command is given
+        shims: list[str] = []  # the folder with a pkg-config that takes two options in one word
+
+        def of_its_parts(text: str) -> bool:
+            """Whether something was got that Debian builds the part that failed with."""
+            parts = [f"{kind}:{name}" for kind, says in _PART_FAILED for name in says.findall(text)]
+            packages: list[str | None] = [*recipes(map(named, parts))]
+            if _NATIVE.search(text):  # it says one of these at a time, and goes on for each
+                packages += [provider(name, distro) for name in ("ruby.h", "bin:gcc", "bin:make")]
+            return get(filter(None, packages))
+
+        def around(text: str) -> bool:
+            """Whether something was changed around a command that lacks no package."""
+            if not install:
+                return False
+            if not shims and _TWO_IN_ONE.search(text) and (program := shutil.which("pkg-config")):
+                shims.append(tempfile.mkdtemp(prefix="pkgpls-pc-"))
+                for name in ("pkg-config", f"{platform.machine()}-linux-gnu-pkg-config"):
+                    wrapper = Path(shims[0], name)
+                    wrapper.write_text(_PKG_CONFIG.format(shlex.quote(program)))
+                    wrapper.chmod(0o755)
+                _say(progress, "pkg-config takes two options in one word, for this build only")
+                return True
+            tests = _TESTS_FAILED.search(text)
+            if tests and not {"TERM"} & {*os.environ, *extra} and _OF_TERMINAL.search(text):
+                extra["TERM"] = "xterm"
+                _say(progress, "its tests want a terminal's name: again with TERM=xterm")
+                return True
             return False
 
         qmakes: dict[str, str] = {}
@@ -1458,7 +1591,12 @@ def run(
                 wrapper.chmod(0o755)
                 _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
-            programs = [*plain, qmakes.get(qt, ""), *(tools_at.get(id(one), "") for one in left)]
+            programs = [
+                *plain,
+                *shims,
+                qmakes.get(qt, ""),
+                *(tools_at.get(id(one), "") for one in left),
+            ]
             mpi = _places(_MPI_PROGRAMS)[-1:] if install and not shutil.which("mpicc") else []
             programs += map(str, mpi)
             if len(left) == 1 and id(left[0]) in small:
@@ -1480,7 +1618,8 @@ def run(
                 given["JAVA_HOME"] = [home]
             if many and keep and (at := _links_of(many[0])):
                 given[_AT] = [at]
-            more = [
+            more = [f"{name}={value}" for name, value in extra.items()]
+            more += [
                 f"{name}={' '.join(filter(None, (usual(name), *some)))}"
                 for name, some in given.items()
                 if some
@@ -1502,9 +1641,12 @@ def run(
                 # the system's Kokkos in the place of its own, pennylane-lightning does not build.
                 # And when nothing is left to ask of the compiler, no package gives it memory
                 return flags_help
+            parts_help = of_its_parts(text)  # besides what it says: the next failure is theirs
             helped = (
                 as_python(text)
                 or lacks(text)
+                or parts_help
+                or around(text)
                 or get(p for word, p in hints.items() if word in end)
                 or linked(text)
                 or numpy_for(text)
@@ -1702,6 +1844,11 @@ def run(
                 if code == 0:
                     break
                 text = _read(report.log, begins)
+                more, shown_of_it = told_elsewhere(text)
+                if more:
+                    log.write(shown_of_it.encode())
+                    log.flush()
+                    text += more
                 if together and len(set(_FAILED.findall(text))) > 1:
                     # Each on its own from here: together, all of them are built again for one
                     lacks(text)
@@ -2258,7 +2405,7 @@ def run(
                 report.advice.append(FLAGS.format(project.partition(":")[2], said_flags))
             elif project in built and _has_lines(alone_for.get(id(forecasts[project]))):
                 report.advice.append(MEMORY.format(project.partition(":")[2]))
-        others = [str(file.parent) for file in alone_for.values()]
+        folders = [str(file.parent) for file in alone_for.values()]
         for folder in filter(
             None,
             (
@@ -2269,12 +2416,19 @@ def run(
                 *qmakes.values(),
                 *keep[:1],
                 *plain,
-                *others,
+                *shims,
+                *folders,
             ),
         ):
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in report.loads]
+        if report.code and len(others) > 1:
+            ending = _read(report.log, begins)
+            done = [name for name in others if _was_installed(name, ending)]
+            if done and len(done) < len(others):
+                rest = [name for name in others if name not in done]
+                report.advice.append(NOT_ALL.format(" ".join(done), " ".join(rest)))
         if projects:
             # What was solved on the way is of no use to who reads how it ended
             last = "\n".join(
@@ -2787,6 +2941,18 @@ def _checked(
         execute(_as_root(refresh.split()), log)
         checks = check(names)
     return checks
+
+
+def _is_here(program: str) -> bool:
+    return bool(shutil.which(program))
+
+
+def _was_installed(project: str, said: str) -> bool:
+    """Whether cpanm or gem says so of cpan:dbd-pg: the names that it writes are DBD-Pg, DBD::Pg."""
+    name = re.escape(project.partition(":")[2]).replace(r"\-", "(?:[-_.]|::)")
+    return bool(
+        re.search(rf"^Successfully installed {name}-v?\d|^{name} is up to date", said, re.M | re.I)
+    )
 
 
 def _install(line: str, execute: Callable[[Sequence[str], IO[bytes]], int], log: IO[bytes]) -> int:

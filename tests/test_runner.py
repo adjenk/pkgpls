@@ -78,6 +78,7 @@ def _root(monkeypatch):
     monkeypatch.setattr(runner, "source_of", lambda name, version: b"")
     monkeypatch.setattr(runner, "_width", lambda: 1)  # and two or more where a test is about it
     monkeypatch.setattr(runner, "_ccache", lambda: "")
+    monkeypatch.setattr(runner, "_is_here", lambda program: True)
     monkeypatch.setattr(runner.processor, "small_index", lambda command: "")
 
 
@@ -4332,3 +4333,105 @@ def test_c_of_a_cython_that_does_not_know_this_python_is_not_built_first(
     assert brought == (["Cython<3.1", "Cython"] if again else [])
     builds = [call for call in calls if call.endswith(" imgui") and "--target" not in call]
     assert all(f"{runner._CYTHON}=" in call for call in builds) and bool(builds) is again
+
+
+def test_the_program_itself_is_installed_when_it_is_not_here(monkeypatch):
+    monkeypatch.setattr(runner, "_is_here", lambda program: program != "ruby")
+    machine = Machine({})
+    report = machine.run(["env", "A=1", "ruby", "-v"])
+    assert (report.code, report.rounds, report.installed) == (0, 1, ["ruby"])
+
+
+@pytest.mark.parametrize(
+    ("command", "names"),
+    [
+        ("cpanm --notest Tickit Sereal::Encoder@4.0 DBD::Pg~1", "tickit sereal-encoder dbd-pg"),
+        ("env A=1 cpanm -n X::Y", "x-y"),
+        ("cpanm ./here https://example.org/A.tar.gz", ""),
+        ("make install", ""),
+    ],
+)
+def test_what_cpanm_builds_is_read_from_its_command(command, names):
+    assert runner.others_of(command.split()) == [f"cpan:{name}" for name in names.split()]
+
+
+def test_what_gem_and_bundler_build_is_read_too(tmp_path, monkeypatch):
+    line = "gem install --no-document pg -v 1.5 -- --with-x"
+    assert runner.others_of(line.split()) == ["gem:pg"]
+    monkeypatch.chdir(tmp_path)
+    assert runner.others_of(["bundle", "install"]) == []
+    (tmp_path / "Gemfile").write_text("gem 'mysql2'\n")
+    assert runner.others_of(["bundle", "install"]) == ["gem:mysql2"]
+
+
+def test_a_module_of_perl_gets_its_packages_before_the_first_try_and_a_gem_after_it():
+    machine = Machine({"libffi-dev": "no"})
+    report = machine.run(["cpanm", "FFI::Platypus"])
+    assert (report.code, report.rounds) == (0, 1) and "gcc" in report.installed
+    assert Machine({}).run(["cpanm", "PCP::PMDA"]).installed == []  # the recipe of all of pcp
+    assert Machine({}).run(["gem", "install", "pg"]).installed == []  # it can come compiled
+    machine = Machine({"libpq-dev": "ERROR:  Error installing pg:"})
+    report = machine.run(["gem", "install", "pg"])
+    assert (report.code, report.installed) == (0, ["libpq-dev"])
+    machine = Machine(
+        {"ruby-dev": "ERROR: Failed to build gem native extension.\nError installing pg:"}
+    )
+    report = machine.run(["gem", "install", "pg"])
+    assert report.rounds == 2 and {"ruby-dev", "gcc", "make", "libpq-dev"} <= {*report.installed}
+
+
+CPANM = """Entering Other-1.0
+Building
+-> OK
+Entering ExtUtils-PkgConfig-1.16
+*** ExtUtils::PkgConfig requires the pkg-config utility, but it doesn't
+-> N/A
+-> FAIL Configure failed for ExtUtils-PkgConfig-1.16. See {0} for details.
+-> FAIL Installing the dependencies failed: Module 'ExtUtils::PkgConfig' is not installed
+"""
+
+
+def test_the_log_that_cpanm_points_to_is_read_and_its_end_shown(tmp_path):
+    file = tmp_path / ".cpanm/work/17.5/build.log"
+    file.parent.mkdir(parents=True)
+    file.write_text(CPANM.format(file))
+    says = (
+        "Successfully installed DBD-Pg-3.1\n"
+        f"! Configure failed for ExtUtils-PkgConfig-1.16. See {file} for details."
+    )
+    machine = Machine({"pkgconf": says})
+    assert machine.run(["cpanm", "Tickit", "DBD::Pg"]).code == 0
+    machine = Machine({"another": says})
+    report = machine.run(["cpanm", "Tickit", "DBD::Pg"])
+    end = runner.tail(report)
+    assert any("requires the pkg-config utility" in line for line in end)
+    assert not any("Other-1.0" in line for line in end)
+    assert any("installed cpan:dbd-pg, and not cpan:tickit" in line for line in report.advice)
+
+
+def test_tests_that_want_a_terminal_get_the_name_of_one(monkeypatch):
+    monkeypatch.delenv("TERM", raising=False)
+    machine = Machine({"x": "uninitialized value at lib/Tickit/Term.pm line 1\nResult: FAIL"})
+    machine.run(["cpanm", "X"])
+    assert machine.calls[-1] == ["env", "TERM=xterm", "cpanm", "X"]
+    monkeypatch.setenv("TERM", "vt100")
+    assert machine.run(["cpanm", "X"]).rounds == 1
+
+
+def test_pkg_config_takes_two_options_that_ruby_gives_as_one(tmp_path, monkeypatch):
+    program = tmp_path / "pkg-config"
+    program.write_text('#!/bin/sh\nfor word do echo "[$word]"; done\n')
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    said = []
+
+    class Ruby(Machine):
+        def execute(self, argv, log):
+            if argv[0] == "env":
+                line = [*argv[:2], "pkg-config", "--libs --static", "a b"]
+                said.append(subprocess.run(line, capture_output=True, text=True).stdout)
+                return 0
+            return super().execute(argv, log)
+
+    report = Ruby({"x": "pkgconf: unknown option -- libs --static"}).run(["gem", "install", "x"])
+    assert report.code == 0 and said == ["[--libs]\n[--static]\n[a b]\n"]

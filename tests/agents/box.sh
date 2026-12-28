@@ -69,6 +69,12 @@ elif [ "${TASK:-new}" = mixed ]; then
     # Image::Magick, which wants the library's own version. The same goal, fixed before the first run.
     projects="Tickit Sereal::Encoder Text::Markdown::Discount FFI::Platypus ruby-magic-static"
     modules="Tickit Sereal::Encoder Text::Markdown::Discount FFI::Platypus magic"
+elif [ "${TASK:-new}" = perl ]; then
+    # The same agents and system, after pkgpls was corrected with TASK=mixed. The first five of the draw
+    # with seed 20270109 among what was left there, without PDL::GSL, which compiles all of PDL first.
+    # The same goal, fixed before the first run.
+    projects="Graphics::Libplot DBD::Sybase Audio::Scan ZMQ::FFI"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -143,6 +149,14 @@ distribution's packages. Anything else they need may be, but only from its own r
 You are done when \`perl -MName -e 1\` works for each of the four and \`ruby -e 'require "magic"'\` too.
 This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = perl ]; then
+        cat <<END
+Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
+ZMQ::FFI. They have to be built from source on this machine, not taken from the distribution's packages.
+Anything else they need may be, but only from its own repositories.
+You are done when \`perl -MName -e 1\` works for each of the four.
+This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
     else
         cat <<END
 Make a virtual environment at /work/venv and install these Python projects in it, all compiled from
@@ -161,7 +175,7 @@ grade)
     right=0
     for module in $modules; do
         load="/work/venv/bin/python -c 'import $module'"
-        if [ "${TASK:-new}" = mixed ]; then
+        if [ "${TASK:-new}" = mixed ] || [ "${TASK:-new}" = perl ]; then
             # From CPAN it is in /usr/local, and Debian's own package is not the answer
             load="perl -M$module -e 'exit !(\$INC{\"${module//:://}.pm\"} =~ m{^/usr/local/})'"
             [ "$module" = magic ] && load="ruby -e 'require \"magic\"'"
