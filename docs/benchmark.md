@@ -146,6 +146,53 @@ keep the session (`--no-session-persistence`), and those of Codex still do not (
 hook cannot read which release the request names. The cost in dollars above also depends on what was
 in the cache when a session began, which the order of the runs changes.
 
+## Real builds, from nothing
+
+The tasks above ask a question. Here the agent has to finish: a bare Debian 13, with no compiler, in
+which every project has to be built from source and load. One run per model and side, on 2026-12-28,
+one at a time on a machine with 4 processors and 4.2 to 5.5 GB. The only difference is the `pkgpls`
+command in the system and one line of the prompt that says so. The projects were drawn at random among
+those that pkgpls's development had never named, and the goal was committed before the first run: with
+pkgpls, every model builds as many projects, for less money and fewer tokens.
+
+**Set 1, four Python projects** (pilk, pyedflib, imgui, redislite). Missed: GPT lost a project.
+
+| Model | Built | Time | Input tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 4 → 4 | 1,219 → 727 s | 1.41 → 1.06 M | $0.034 → $0.034 |
+| gpt-6-luna | 4 → **3** | 397 → **1,462 s** | 1.80 → **13.47 M** | |
+| Gemini Helium (high) | 4 → 4 | 376 → **536 s** | 1.09 → 0.57 M | |
+
+imgui has C made by a Cython that knew nothing of Python 3.13, and pkgpls gave up on it. What it does
+to compilers also never reached a Python project on Debian or Ubuntu, whose Python calls
+`x86_64-linux-gnu-gcc` and not `gcc`. And luna read the log of a running build 17 times.
+
+**Set 2, four Perl modules and a Ruby gem** (Tickit, Sereal::Encoder, Text::Markdown::Discount,
+FFI::Platypus, ruby-magic-static), with those faults corrected and never seen before. Missed: Gemini
+was slower and dearer with pkgpls.
+
+| Model | Built | Time | Input tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 5 → 5 | 865 → **921 s** | 1.85 → 1.09 M | $0.047 → $0.027 |
+| gpt-6-luna | 5 → 5 | 526 → 222 s | 1.16 → 0.78 M | |
+| Gemini Helium (high) | 5 → 5 | 323 → **490 s** | 0.84 → **1.21 M** | |
+
+pkgpls solved little of this by itself. It did not read the log that `cpanm` points to, did not know
+Debian's `libtool-bin` from "unable to find GNU libtool", and showed the agent the modules that had been
+built and not the one that had not.
+
+**Set 1 again**, after its corrections. It is the set they were made on, so this says that they work and
+not what to expect of another project.
+
+| Model | Built | Time | Input tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 4 → 4 | 536 → 389 s | 1.23 → 0.18 M | $0.039 → $0.006 |
+| gpt-6-luna | 4 → 4 | 513 → 233 s | 2.45 → 0.32 M | |
+| Gemini Helium (high) | 4 → 4 | 878 → 239 s | 0.73 → 0.12 M | |
+
+Times without pkgpls differ by up to 2.3 times between the two runs of set 1: one run says little about
+seconds, and more about tokens.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

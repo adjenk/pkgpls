@@ -4409,7 +4409,17 @@ def test_the_log_that_cpanm_points_to_is_read_and_its_end_shown(tmp_path):
     assert any("installed cpan:dbd-pg, and not cpan:tickit" in line for line in report.advice)
 
 
+def test_the_tests_of_perl_run_at_the_same_time_until_one_fails(monkeypatch):
+    monkeypatch.delenv("HARNESS_OPTIONS", raising=False)
+    monkeypatch.setattr(runner, "_processors", lambda: [0, 1, 2, 3])
+    machine = Machine({"x": "Result: FAIL"})
+    assert machine.run(["cpanm", "X"]).rounds == 2
+    assert machine.calls == [["env", "HARNESS_OPTIONS=j4", "cpanm", "X"], ["cpanm", "X"]]
+    assert Machine({}).run(["make"]).code == 0
+
+
 def test_tests_that_want_a_terminal_get_the_name_of_one(monkeypatch):
+    monkeypatch.setattr(runner, "_processors", lambda: [0])
     monkeypatch.delenv("TERM", raising=False)
     machine = Machine({"x": "uninitialized value at lib/Tickit/Term.pm line 1\nResult: FAIL"})
     machine.run(["cpanm", "X"])

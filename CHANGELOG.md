@@ -50,6 +50,22 @@ enough for raygeo on Alpine with 3.6 GB: `pkgpls run` stopped its crate again, a
 up after 31 minutes, where it had taken 64. Cargo alone, with the same settings and the same 3.6 GB
 but without the memory guard of pkgpls, built that crate in 19 minutes.
 
+On Debian and Ubuntu, what `pkgpls run` does to the compiler now reaches Python projects: C made again
+from its `.pyx` files when it is of an older Cython, builds that take less memory, and ccache. Python
+calls `x86_64-linux-gnu-gcc` there, and pkgpls only stood in for `gcc`, so none of it had any effect.
+
+`pkgpls run --install` reads Perl and Ruby builds to their cause. It installs the program that it is told
+to run, if that is what is missing. It brings what Debian builds a Perl module with before the first try,
+and a gem's after it fails, reads the logs that `cpanm` and `mkmf` only point to, and shows their end
+instead of what went well. It runs the tests of CPAN modules at the same time, and one after another if one
+fails. On a Debian 13 without a compiler, one command now installs ruby-magic-static, and one installs
+Tickit, Sereal::Encoder, Text::Markdown::Discount and FFI::Platypus: neither ended without help before.
+
+The fixed text that the MCP server adds to each session is 24% shorter.
+
+Claude, GPT and Gemini were given whole builds to finish, on a bare Debian 13. pkgpls missed its goal in both
+sets that it had not seen, and `docs/benchmark.md` says where and why.
+
 `java` that is not found is answered on Fedora, RHEL, openSUSE and Amazon Linux too, where it is chosen
 among alternatives and no list of files has it.
 

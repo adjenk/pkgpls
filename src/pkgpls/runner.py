@@ -97,6 +97,7 @@ for word do
 done
 exec {} "$@"
 """
+_AT_ONCE, MAX_TESTS = "HARNESS_OPTIONS", 8  # how many files of tests Perl runs at the same time
 MAX_OF_RECIPE = 6  # a longer one is of a program that has a module besides, as pcp's with its Qt
 NOT_ALL = "this command installed {0}, and not {1}: only that is left to do"
 # What pip writes around the error of a build, and Python around the line that raised it
@@ -1191,6 +1192,11 @@ def run(
             return False
 
         extra: dict[str, str] = {}  # what the environment of this command is given
+        at_once = min(len(_processors()), MAX_TESTS)
+        of_cpan = bool(others) and others[0].startswith("cpan:")
+        if install and of_cpan and at_once > 1 and _AT_ONCE not in os.environ:
+            # Most of the time of a module is its tests: 68 s of Sereal::Decoder were 42 with this
+            extra[_AT_ONCE] = f"j{at_once}"
         shims: list[str] = []  # the folder with a pkg-config that takes two options in one word
 
         def of_its_parts(text: str) -> bool:
@@ -1217,6 +1223,9 @@ def run(
             if tests and not {"TERM"} & {*os.environ, *extra} and _OF_TERMINAL.search(text):
                 extra["TERM"] = "xterm"
                 _say(progress, "its tests want a terminal's name: again with TERM=xterm")
+                return True
+            if tests and extra.pop(_AT_ONCE, ""):
+                _say(progress, "tests failed: again, one after another")
                 return True
             return False
 
