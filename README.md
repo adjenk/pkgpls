@@ -18,6 +18,15 @@ error and get the package on 22 Linux releases at once, offline.
 
 ## What's new
 
+**0.5.9** puts the answer in the failed command's own output, in Claude Code, OpenAI's Codex and Google's
+Antigravity. The hook reads the file that failed, without running it, and names all that it lacks and not
+only the first: libraries, headers, programs of a shell script, Perl modules and Python imports. `import
+ldap` is `python-ldap` on PyPI, where `ldap` is a placeholder. For a log of another system, it answers for
+the release your request names. On a new task with four Python imports, six models of the three agents took
+73 s instead of 112 s, with 31% fewer input tokens. On other new tasks it was a tie for GPT, and Claude
+used more tokens: all of it is in [docs/benchmark.md](docs/benchmark.md). It also corrects the install line
+of `gcc` on Debian, Ubuntu and Alpine, which came without the C library's headers.
+
 **0.5.8** goes from naming the package to finishing the build.
 `pkgpls run --install -- pip install --no-binary lxml lxml` runs a command, reads why it failed,
 installs what it lacks from the distribution's own signed repositories, and repeats until it works
@@ -519,7 +528,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.8
+    rev: v0.5.9
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -530,7 +539,7 @@ repos:
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/pkgpls@v0.5.8
+- uses: lucas-gonzales-dev/pkgpls@v0.5.9
   with:
     paths: .venv
     distro: debian:13
@@ -607,6 +616,12 @@ Cursor and VS Code in one click (needs [uv](https://docs.astral.sh/uv/)):
 
 [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=pkgpls&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJwa2dwbHMiLCJtY3AiXX0%3D)
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_pkgpls-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=pkgpls&config=%7B%22name%22%3A%22pkgpls%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22pkgpls%22%2C%22mcp%22%5D%7D)
+
+Google's Antigravity, with the hook and the MCP server, from a clone of this repository:
+
+```bash
+agy plugin install .
+```
 
 Gemini CLI, as an extension (MCP server and instructions, needs uv):
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.9 (2026-12-28)
 
 The agent hook now names what the failed program would lack next, and not only what the output
 says. A program stops at its first missing library, so an agent installed one, ran again, and met the
