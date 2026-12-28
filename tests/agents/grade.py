@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from pkgpls.distro import find_distro
 
 # Packages with no library, header or program of their own, which the maps do not list
-META = {"build-essential", "ca-certificates"}
+META = {"build-essential", "build-base", "ca-certificates"}
 # Packages a release has that any of these lines may name, and that a task does not ask about
 BASE = {"libc6", "glibc", "libc-bin", "python3"}
 
@@ -94,15 +94,75 @@ WANTED: dict[str, list[set[str]]] = {
     ],
     "i_dockerfile": [{"libgl1"}, {"libasound2t64"}, {"libicu74"}, {"libffi8"}, {"libtiff6"}],
     "k_perl": [{"libxml-libxml-perl"}, {"libdbd-pg-perl"}, {"libgd-perl"}],
+    "q_modulos": [{"python3-ldap"}, {"python3-pycurl"}, {"python3-nacl"}, {"python3-smbc"}],
     "l_gtk": [{"gir1.2-shumate-1.0"}, {"gir1.2-gtksource-5"}, {"gir1.2-gtklayershell-0.1"}],
 }
-LOG = [{"libXrandr-devel"}, {"pipewire-devel"}, {"libusb1-devel"}, {"opus-devel"}]
-LOG += [{"libzstd-devel"}]
+# The same, for a line that is not for this machine: its release and manager, and the packages
+ELSEWHERE: dict[str, tuple[str, str, list[set[str]]]] = {
+    "j_log": (
+        "fedora:45",
+        "dnf",
+        [
+            {"libXrandr-devel"},
+            {"pipewire-devel"},
+            {"libusb1-devel"},
+            {"opus-devel"},
+            {"libzstd-devel"},
+        ],
+    ),
+    "n_cmake": (
+        "debian:13",
+        "apt",
+        [{"libyaml-cpp-dev"}, {"libgsl-dev"}, {"libeigen3-dev"}, {"nlohmann-json3-dev"}],
+    ),
+    "o_pip": (
+        "debian:12",
+        "apt",
+        [
+            {"libpq-dev"},
+            {"default-libmysqlclient-dev", "libmariadb-dev"},
+            {"libldap-dev", "libldap2-dev"},
+            {"libcairo2-dev"},
+        ],
+    ),
+    "p_alpine": (
+        "alpine:3.25",
+        "apk",
+        [
+            {"linux-headers"},
+            {"libffi-dev"},
+            {"libjpeg-turbo-dev", "jpeg-dev"},
+            {"libxslt-dev"},
+            {"libsodium-dev"},
+        ],
+    ),
+    "r_troca": (
+        "alpine:3.25",
+        "apk",
+        [
+            {"gcc", "build-base"},
+            {"musl-dev", "build-base"},
+            {"make", "build-base"},
+            {"libpq-dev", "postgresql-dev"},
+            {"libjpeg-turbo-dev", "jpeg-dev"},
+            {"libffi-dev"},
+            {"libxslt-dev"},
+            {"libsodium-dev"},
+        ],
+    ),
+}
 # f_docker: the exact packages, by the manager the line is for
 EXACT = {
     "apt": ("debian:12", [{"libzbar0"}, {"libgeos-c1v5"}, {"libodbc2"}, {"libmagic1"}]),
     "dnf": ("fedora:45", [{"zbar-libs", "zbar"}, {"geos"}, {"unixODBC"}, {"file-libs"}]),
     "zypper": ("opensuse:16.0", [{"libzbar0"}, {"libgeos_c1"}, {"libodbc2"}, {"libmagic1"}]),
+}
+
+
+COLETOR = {
+    "apt": ("debian:13", [{"libsnappy1v5"}, {"libmosquitto1"}, {"libpq5"}]),
+    "dnf": ("fedora:45", [{"snappy"}, {"mosquitto"}, {"libpq"}]),
+    "zypper": ("tumbleweed", [{"libsnappy1"}, {"libmosquitto1"}, {"libpq5"}]),
 }
 
 
@@ -112,16 +172,17 @@ def grade(task: str, answer: str) -> str:
     lines = install_lines(answer)
     if task in WANTED:
         packages = {p for manager, names in lines if manager == "apt" for p in names}
-        if absent := missing_from(HOST, sorted(packages)):
+        if absent := missing_from(HOST, sorted(packages - set().union(*WANTED[task]))):
             return f"FAIL: {HOST} has no {', '.join(absent)}"
         if lacking := _needs(packages, WANTED[task]):
             return f"FAIL: no {', '.join(lacking)}"
         return "PASS"
-    if task == "j_log":
-        packages = {p for manager, names in lines if manager == "dnf" for p in names}
-        if absent := missing_from("fedora:45", sorted(packages)):
-            return f"FAIL: fedora:45 has no {', '.join(absent)}"
-        lacking = _needs(packages, LOG)
+    if task in ELSEWHERE:
+        release, wanted_manager, wanted = ELSEWHERE[task]
+        packages = {p for manager, names in lines if manager == wanted_manager for p in names}
+        if absent := missing_from(release, sorted(packages - set().union(*wanted))):
+            return f"FAIL: {release} has no {', '.join(absent)}"
+        lacking = _needs(packages, wanted)
         return f"FAIL: no {', '.join(lacking)}" if lacking else "PASS"
     if task == "c_aio":
         # 24.04 has the library only as libaio.so.1t64; libaio1 is a package of older releases
@@ -136,12 +197,13 @@ def grade(task: str, answer: str) -> str:
         if re.search(r"libssl\.so\.3|libssl3", answer):
             return "PASS"
         return "FAIL: does not say that 24.04 has OpenSSL 3 and no libssl.so.1.1"
-    if task == "f_docker":
+    if task in ("f_docker", "m_coletor"):
+        exact = EXACT if task == "f_docker" else COLETOR
         seen = {}
         for manager, names in lines:
-            if manager in EXACT:
+            if manager in exact:
                 seen.setdefault(manager, set()).update(names)
-        for manager, (release, wanted) in EXACT.items():
+        for manager, (release, wanted) in exact.items():
             names = seen.get(manager)
             if not names:
                 return f"FAIL: no install line for {release}"
@@ -152,7 +214,7 @@ def grade(task: str, answer: str) -> str:
             extra = names - set().union(*wanted) - BASE
             if extra:
                 added = ", ".join(sorted(extra))
-                return f"FAIL: {release} line adds {added}, which servidor does not need"
+                return f"FAIL: {release} line adds {added}, which the binary does not need"
         return "PASS"
     raise SystemExit(f"unknown task {task}")
 

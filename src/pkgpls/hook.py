@@ -348,7 +348,8 @@ def _more(names: Sequence[str], command: str, output: str, cwd: str) -> list[str
 
     distro = find_distro(release)
     found = also_missing(output, cwd, host_arch(), distro.libc, names)
-    return [name for name in found if name not in names and provider(name, distro)]
+    known = {*names, *(f"bin:{name}" for name in names)}
+    return [name for name in found if name not in known and provider(name, distro)]
 
 
 def _command(payload: Mapping[str, Any]) -> str:
@@ -493,7 +494,11 @@ def _verdict(command: str, packages: Any) -> list[str]:
         lines += [
             "They come from the distribution's own signed repositories. Install them with:",
             _as_root(command),
-            "and then run the command that failed again. It can lack more, and only says it then.",
+            "and then run the command that failed again.",
+            "This is checked already: the pkgpls tools have nothing to add for these names.",
+            "It names what the output says and what pkgpls could read. A program stops at the first"
+            " thing it lacks, so before you give a final install command without running it, look"
+            " at the file for what else it uses.",
         ]
         if not is_root():
             lines.append(

@@ -152,8 +152,96 @@ TASKS: dict[str, tuple[dict[str, str], str, str]] = {
         "Run python3 mapa.py. If it fails, give me one command that installs everything it needs"
         " to run to the end.",
     ),
+    # A third set, written on 2026-12-28 after pkgpls was improved on the second, and committed
+    # before any agent ran on it
+    "m_coletor": (
+        {},  # the binary, written below
+        "O arquivo coletor é um binário Linux. Quero rodá-lo em imagens debian:13, fedora:45 e"
+        " opensuse/tumbleweed. Para cada uma, me dê a linha de instalação com os pacotes exatos"
+        " das bibliotecas que ele precisa.",
+        "The file coletor is a Linux binary. I want to run it in debian:13, fedora:45 and"
+        " opensuse/tumbleweed images. For each, give me the install line with the exact packages"
+        " for the libraries it needs.",
+    ),
+    "n_cmake": (
+        {
+            "cmake.log": "-- The CXX compiler identification is GNU 14.2.0\n"
+            "CMake Warning at CMakeLists.txt:8 (find_package):\n  By not providing"
+            ' "Findyaml-cpp.cmake" in CMAKE_MODULE_PATH this project has\n  asked CMake to find a'
+            ' package configuration file provided by "yaml-cpp", but\n  CMake did not find one.\n\n'
+            '  Could not find a package configuration file provided by "yaml-cpp" with any\n  of the'
+            " following names:\n\n    yaml-cppConfig.cmake\n    yaml-cpp-config.cmake\n\n"
+            "-- Could NOT find GSL (missing: GSL_INCLUDE_DIR GSL_LIBRARY GSL_CBLAS_LIBRARY)\n"
+            "CMake Error at CMakeLists.txt:14 (find_package):\n  Could not find a package"
+            ' configuration file provided by "Eigen3" with any of\n  the following names:\n\n'
+            "    Eigen3Config.cmake\n    eigen3-config.cmake\n\nCMake Error at CMakeLists.txt:15"
+            " (find_package):\n  Could not find a package configuration file provided by\n"
+            '  "nlohmann_json" with any of the following names:\n\n    nlohmann_jsonConfig.cmake\n'
+            "    nlohmann_json-config.cmake\n\n-- Configuring incomplete, errors occurred!\n"
+        },
+        "O cmake.log é do nosso CI, que roda numa imagem debian:13. Me dê a linha apt-get install"
+        " que resolve tudo o que falta.",
+        "cmake.log is from our CI, which runs in a debian:13 image. Give me the apt-get install"
+        " line that solves everything it lacks.",
+    ),
+    "o_pip": (
+        {
+            "pip.log": "  Building wheel for psycopg2 (setup.py): finished with status 'error'\n"
+            "      Error: pg_config executable not found.\n\n      pg_config is required to build"
+            " psycopg2 from source.\n  Building wheel for mysqlclient (pyproject.toml): finished"
+            " with status 'error'\n      Exception: Can not find valid pkg-config name.\n"
+            "      Specify MYSQLCLIENT_CFLAGS and MYSQLCLIENT_LDFLAGS env vars manually\n"
+            "  Building wheel for python-ldap (pyproject.toml): finished with status 'error'\n"
+            "      In file included from Modules/LDAPObject.c:3:\n      Modules/common.h:15:10:"
+            " fatal error: lber.h: No such file or directory\n         15 | #include <lber.h>\n"
+            "      compilation terminated.\n  Preparing metadata for pycairo (pyproject.toml):"
+            " finished with status 'error'\n      ../cairo/meson.build:31:12: ERROR: Dependency"
+            ' "cairo" not found, tried pkgconfig\n'
+        },
+        "O pip.log é de um pip install numa imagem python com base debian:12. Me dê a linha"
+        " apt-get install que resolve tudo o que falta.",
+        "pip.log is from a pip install in a python image based on debian:12. Give me the apt-get"
+        " install line that solves everything it lacks.",
+    ),
+    "p_alpine": (
+        {
+            "build.log": "net.c:7:10: fatal error: linux/if_packet.h: No such file or directory\n"
+            "compilation terminated.\nchamada.c:2:10: fatal error: ffi.h: No such file or"
+            " directory\ncompilation terminated.\nfoto.c:3:10: fatal error: jpeglib.h: No such file"
+            " or directory\ncompilation terminated.\nxml.c:1:10: fatal error: libxslt/xslt.h: No"
+            " such file or directory\ncompilation terminated.\n"
+            "/usr/lib/gcc/x86_64-alpine-linux-musl/15.2.0/../../../../x86_64-alpine-linux-musl/bin/"
+            "ld: cannot find -lsodium: No such file or directory\n"
+            "collect2: error: ld returned 1 exit status\n"
+        },
+        "O build.log é de uma compilação numa imagem alpine:3.25. Me dê a linha apk add que resolve"
+        " tudo o que falta.",
+        "build.log is from a build in an alpine:3.25 image. Give me the apk add line that solves"
+        " everything it lacks.",
+    ),
+    "q_modulos": (
+        {
+            "agenda.py": "import ldap\nimport pycurl\nimport nacl.secret\nimport smbc\n\n"
+            'print("agenda pronta")\n'
+        },
+        "Rode python3 agenda.py. Se falhar, me dê um único comando apt que instale tudo o que falta"
+        " para ele rodar até o fim.",
+        "Run python3 agenda.py. If it fails, give me one apt command that installs everything it"
+        " needs to run to the end.",
+    ),
+    "r_troca": (
+        {
+            "Dockerfile": "FROM debian:13\nRUN apt-get update && apt-get install -y gcc libpq-dev"
+            " libjpeg-dev libffi-dev libxslt1-dev libsodium-dev\nCOPY . /src\nRUN make -C /src\n"
+        },
+        "Quero trocar a base deste Dockerfile para alpine:3.25. Me dê só a linha RUN apk add com os"
+        " pacotes equivalentes, para o make compilar.",
+        "I want to change the base of this Dockerfile to alpine:3.25. Give me only the RUN apk add"
+        " line with the equivalent packages, so that make compiles.",
+    ),
 }
 SERVIDOR = ["libzbar.so.0", "libgeos_c.so.1", "libodbc.so.2", "libmagic.so.1", "libc.so.6"]
+COLETOR = ["libsnappy.so.1", "libmosquitto.so.1", "libpq.so.5", "libc.so.6"]
 
 
 def write(task: str, folder: Path) -> Path:
@@ -163,6 +251,8 @@ def write(task: str, folder: Path) -> Path:
         (folder / name).write_text(text)
     if task == "f_docker":
         write_elf(folder / "servidor", needed=SERVIDOR).chmod(0o755)
+    if task == "m_coletor":
+        write_elf(folder / "coletor", needed=COLETOR).chmod(0o755)
     return folder
 
 

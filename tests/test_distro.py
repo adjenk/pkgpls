@@ -339,3 +339,19 @@ def test_a_release_as_people_and_models_write_it(asked, release):
 def test_a_release_without_a_map_is_still_refused(asked):
     with pytest.raises(UnknownDistro):
         find_distro(asked)
+
+
+@pytest.mark.parametrize(
+    ("release", "packages", "line"),
+    [
+        ("ubuntu:24.04", ["gcc", "make"], "gcc libc6-dev make"),
+        ("debian:13", ["gcc"], "gcc libc6-dev"),
+        ("alpine:3.25", ["gcc"], "gcc musl-dev"),
+        ("rhel:9", ["gcc"], "gcc"),
+        ("ubuntu:24.04", ["make"], "make"),
+    ],
+)
+def test_gcc_comes_with_the_headers_of_the_c_library(release, packages, line):
+    """Checked with apt-get -s on 24.04: gcc without recommended packages has no stdio.h."""
+    command = find_distro(release).install_command(packages, unattended=True)
+    assert command.endswith(f" {line}")

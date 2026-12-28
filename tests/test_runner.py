@@ -2123,7 +2123,7 @@ def test_what_a_project_says_in_its_own_words_is_tried():
 
     def execute(argv, log):
         if "apt-get" in argv and "install" in argv:
-            got.extend(word for word in argv if word.startswith("lib"))
+            got.extend(word for word in argv if re.match("lib(?!c6-dev)", word))
         if "old" in argv and "libcfitsio-dev" not in got:
             log.write(error.encode())
             log.flush()

@@ -183,7 +183,9 @@ def _instructions() -> str:
         "Install "
         "the ones it calls official with the install command, then run the command that "
         "failed again, and repeat until it passes. Never install a package that is not "
-        "official without asking the user. The tools only read: installing is your command, "
+        "official without asking the user. If the output already came with an answer of pkgpls's "
+        "hook, it is checked: use it, without calling these tools for the same names. The tools "
+        "only read: installing is your command, "
         "under the user's permission settings."
     )
 

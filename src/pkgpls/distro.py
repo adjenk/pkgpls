@@ -295,6 +295,10 @@ class Distro:
             words = [word for word in words if not word.startswith("{")]
         command = [word.strip("{}") for word in words]
         names = sorted({package.partition("@")[0] for package in packages})
+        # gcc does not depend on the C library's headers here, and builds nothing without stdio.h
+        headers = {"alpine": "musl-dev", "debian": "libc6-dev", "ubuntu": "libc6-dev"}
+        if "gcc" in names and self.name in headers:
+            names = sorted({*names, headers[self.name]})
         repositories = {package.partition("@")[2] for package in packages} - {""}
         if not repositories:
             return " ".join([*command, *names])

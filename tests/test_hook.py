@@ -514,7 +514,7 @@ def test_without_make_the_project_itself_is_read(three_libraries, tmp_path, caps
     context = context_of(error, three_libraries, capsys, "make")
     line = next(x for x in context.splitlines() if x.startswith("sudo apt-get"))
     assert {"make", "aa-dev", "bb-dev"} <= set(line.split()) and "cc-dev" not in line
-    assert "It can lack more" in context
+    assert "stops at the first" in context
 
 
 def test_a_library_with_a_new_name_is_said_with_it(three_libraries, tmp_path, capsys):
@@ -586,3 +586,75 @@ def test_antigravitys_hooks_file_always_answers_with_json(tmp_path):
             check=True,
         )
         assert json.loads(ran.stdout) == expected
+
+
+@pytest.fixture
+def programs(three_libraries, monkeypatch):
+    from pkgpls import beyond
+
+    names = {"pc:aa": "aa-dev", "aa.h": "aa-dev", "cc.h": "cc-dev"}
+    programs = {"aa": "aa-bin", "bb": "bb-bin", "cc3": "cc3-bin", "gcc": "gcc"}
+    programs = {f"bin:{name}": package for name, package in programs.items()}
+    programs["bin:pkg-config"] = "pkgconf"
+    modules = {"perl:Aa::B": "libaa-b-perl", "perl:Cc": "libcc-perl"}
+    modules |= {"typelib:Aa-1.0": "gir-aa", "typelib:Bb-2": "gir-bb"}
+    for folder, found in (("", names), ("programs", programs), ("modules", modules)):
+        (distro.DATA / folder).mkdir(exist_ok=True)
+        write_map(distro.DATA / folder / "ubuntu-24.04.txt.gz", found)
+    monkeypatch.setattr(beyond, "which", lambda name: None)
+    return three_libraries
+
+
+@pytest.mark.parametrize(
+    "said", ["run.sh: 3: aa: not found", "run.sh: line 3: aa: command not found"]
+)
+def test_all_that_a_shell_script_always_runs_is_answered_at_once(said, programs, capsys):
+    (programs / "run.sh").write_text(
+        "#!/bin/sh\nset -e\naa --version\nX=1 bb 'cc3 x' | cat  # cc3\n"
+        "if true; then\n  cc3 only here\nfi\n"
+    )
+    context = context_of(said, programs, capsys, "sh run.sh")
+    assert "--no-install-recommends aa-bin bb-bin\n" in context and "cc3-bin" not in context
+
+
+def test_what_a_script_looks_for_itself_or_only_writes_is_not_added(programs, capsys):
+    (programs / "run.sh").write_text(
+        "aa\ncommand -v bb >/dev/null && bb\ncat <<EOF\ncc3 text\nEOF\nf() {\n  cc3\n}\n"
+    )
+    context = context_of("run.sh: 1: aa: not found", programs, capsys, "sh run.sh")
+    assert "aa-bin\n" in context and "bb-bin" not in context and "cc3-bin" not in context
+
+
+def test_a_script_that_builds_is_read_with_its_modules_and_sources(programs, capsys):
+    (programs / "build.sh").write_text("flags=$(pkg-config --libs aa)\ngcc main.c $flags -o app\n")
+    (programs / "main.c").write_text("#include <cc.h>\n")
+    context = context_of("build.sh: 1: pkg-config: not found", programs, capsys, "sh build.sh")
+    line = next(line for line in context.splitlines() if "apt-get install" in line)
+    assert line.endswith("aa-dev cc-dev gcc libc6-dev pkgconf")
+
+
+def test_all_that_a_perl_script_uses_is_answered_at_once(programs, capsys):
+    script = programs / "r.pl"
+    script.write_text("use strict;\nuse Aa::B;\nuse Cc 1.2;\nuse Here;\n__END__\nuse Dd;\n")
+    (programs / "Here.pm").touch()
+    error = (
+        "Can't locate Aa/B.pm in @INC (you may need to install the Aa::B module) (@INC entries"
+        f" checked: {programs}) at {script} line 2.\n"
+        f"BEGIN failed--compilation aborted at {script} line 2."
+    )
+    context = context_of(error, programs, capsys, "perl r.pl")
+    assert "--no-install-recommends libaa-b-perl libcc-perl\n" in context
+
+
+def test_all_the_typelibs_a_program_asks_for_are_answered_at_once(programs, capsys):
+    app = programs / "app.py"
+    app.write_text('import gi\ngi.require_version("Aa", "1.0")\ngi.require_version("Bb", "2")\n')
+    error = f'Traceback (most recent call last):\n  File "{app}", line 2, in <module>\n'
+    context = context_of(error + "ValueError: Namespace Aa not available", programs, capsys)
+    assert "--no-install-recommends gir-aa gir-bb\n" in context
+
+
+def test_the_answer_says_that_it_is_checked_and_may_not_be_all(capsys):
+    _, out = call(failure(FUSE_ERROR), capsys)
+    context = out["hookSpecificOutput"]["additionalContext"]
+    assert "checked already" in context and "stops at the first" in context

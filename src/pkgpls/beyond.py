@@ -1,8 +1,8 @@
 """What a program also lacks, when its error names only the first thing that is missing.
 
-The loader, Python and a C compiler all stop at the first library or header that is not there. An
-agent then installs one package, runs the program again and meets the next, or answers with the
-first alone. So the file that failed is read here for the others: nothing of it is run.
+The loader, Python, Perl, a C compiler and a careful shell script all stop at the first thing that
+is not there. An agent then installs one package, runs the program again and meets the next, or
+answers with the first alone. So the file that failed is read here for the others, and not run.
 """
 
 from __future__ import annotations
@@ -41,6 +41,26 @@ _LINKED = re.compile(r"(?<!\S)-l([\w.+-]{1,80})(?!\S)")
 _COMPILER = re.compile(r"^\t\s*[@-]?(gcc|g\+\+|cc|c\+\+|clang|clang\+\+)\s", re.MULTILINE)
 MAX_SOURCES = 40
 
+# dash says "exporta.sh: 3: protoc: not found", and bash adds "line" and "command"
+_SHELL = re.compile(r"^([^\s:]{1,1000}): (?:line )?\d+: [^\n]{0,300}not found", re.MULTILINE)
+_OPENS = re.compile(r"\s*(?:if|case|\w[\w-]*\s*\(\)|function\s)")
+_CLOSES = re.compile(r"\s*(?:fi|esac|\})(?![\w-])")
+_HERE = re.compile(r"<<-?\s*[\"']?(\w+)")
+_ASKED = re.compile(r"\b(?:command\s+-[vV]|which|type|hash)\s+(?:-\w+\s+)*([\w.+-]+)")
+_BEGINS = re.compile(
+    r"(?:^|[;|&(`]|\$\()\s*(?:(?:do|then|else|time|exec|sudo|env|!)\s+|\w+=[^\s;|&()]*\s+)*"
+    r"([A-Za-z][\w.+-]*)(?=[\s;|&)`]|$)",
+    re.MULTILINE,
+)
+_PKG_CONFIG = re.compile(r"\b(?:pkg-config|pkgconf)((?:\s+[\w.+-]+)+)")
+_C_SOURCES = re.compile(r"(?<!\S)([\w./+-]+\.(?:c|cc|cpp|cxx))(?!\S)")
+_PERL = re.compile(r"^Can't locate [^\n]{1,300}@INC[^\n]*? (?:contains|checked): ([^)\n]*)\)", re.M)
+_PERL_FILE = re.compile(r"^BEGIN failed--compilation aborted at ([^\n]{1,1000}) line \d+\.$", re.M)
+_USED = re.compile(r"^(?:use|require)\s+([A-Z]\w*(?:::\w+)*)", re.MULTILINE)
+_TYPELIB = re.compile(
+    r"""^(?:gi\.)?require_version\(\s*["'](\w+)["']\s*,\s*["']([\w.]+)["']""", re.M
+)
+
 
 def also_missing(
     output: str, cwd: str, arch: str, libc: str, names_found: Iterable[str] = ()
@@ -51,11 +71,17 @@ def also_missing(
     with contextlib.suppress(OSError, ValueError, RecursionError):
         for path in _files(_TRACEBACK.findall(output), folder):
             if not _NOT_THE_USERS.search(str(path)):
-                names += _of_python(path, arch, libc)
+                names += _of_python(path, arch, libc) + _typelibs(path)
         for path in _files(_LOADER.findall(output), folder):
             names += _of_program(path, arch, libc)
         for path in _files(_COMPILED.findall(output), folder):
             names += _of_source(path)
+        for path in _files(_SHELL.findall(output), folder):
+            names += _of_script(path, folder)
+        if searched := _PERL.search(output):
+            for path in _files(_PERL_FILE.findall(output), folder):
+                if not _NOT_THE_USERS.search(str(path)):
+                    names += _of_perl(path, searched[1].split())
         if _BUILDERS & {*names_found}:
             names += _of_project(folder)
     return list(dict.fromkeys(names))
@@ -78,6 +104,62 @@ def _of_python(path: Path, arch: str, libc: str) -> list[str]:
     opened = scan([path], arch=arch, libc=libc).opened
     here = [*_directories(), path.parent]
     return [n for n in opened if _LIBRARY.fullmatch(n) and not is_installed(n, here)]
+
+
+def _text(path: Path) -> str:
+    with path.open(encoding="utf-8", errors="replace") as file:
+        return file.read(MAX_READ)
+
+
+def _typelibs(path: Path) -> list[str]:
+    folders = [d / "girepository-1.0" for d in [*_directories(), Path("/usr/lib")]]
+    return [
+        f"typelib:{name}-{version}"
+        for name, version in _TYPELIB.findall(_text(path))
+        if not any((d / f"{name}-{version}.typelib").is_file() for d in folders)
+    ]
+
+
+def _of_perl(path: Path, searched: list[str]) -> list[str]:
+    """The modules that the script itself uses, not in the folders where this Perl looked."""
+    text = re.split(r"^__(?:END|DATA)__$", _text(path), maxsplit=1, flags=re.MULTILINE)[0]
+    used = dict.fromkeys(_USED.findall(re.sub(r"^=\w.*?^=cut$", "", text, flags=re.M | re.S)))
+    files = {name: name.replace("::", "/") + ".pm" for name in used}
+    return [
+        f"perl:{n}" for n, f in files.items() if not any((Path(d) / f).exists() for d in searched)
+    ]
+
+
+def _of_script(path: Path, folder: Path) -> list[str]:
+    """The programs that a shell script runs whatever happens: not in an if, a case or a function.
+
+    One that the script itself looks for first (command -v) may be optional, and is left out.
+    """
+    whole, depth, until, lines = _text(path).replace("\\\n", " "), 0, "", []
+    for line in whole.splitlines():
+        if until:
+            until = "" if line.strip() == until else until
+            continue
+        if here := _HERE.search(line):
+            until = here[1]
+        if _CLOSES.match(line):
+            depth = max(0, depth - 1)
+        elif _OPENS.match(line):
+            depth += not re.search(r"(?:\bfi|\besac|\})\s*$", line)
+        elif not depth:
+            lines.append(re.sub(r"'[^']*'|(?:^|\s)#.*", " ", line))
+    text = "\n".join(lines)
+    run = dict.fromkeys(_BEGINS.findall(text))
+    names = [f"bin:{n}" for n in run if n not in _ASKED.findall(whole) and not which(n)]
+    if "bin:pkg-config" in names or "bin:pkgconf" in names:  # nothing told yet what it lacks
+        for words in _PKG_CONFIG.findall(text):
+            names += [
+                f"{w}.pc" for w in words.split() if not w.startswith("-") and not w[0].isdigit()
+            ]
+    if _BUILDERS & {*names}:
+        for source in _files(_C_SOURCES.findall(text), folder):
+            names += _of_source(source)
+    return names
 
 
 def _of_program(path: Path, arch: str, libc: str) -> list[str]:
