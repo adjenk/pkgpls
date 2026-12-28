@@ -169,8 +169,8 @@ TASKS: dict[str, tuple[dict[str, str], str, str]] = {
             "CMake Warning at CMakeLists.txt:8 (find_package):\n  By not providing"
             ' "Findyaml-cpp.cmake" in CMAKE_MODULE_PATH this project has\n  asked CMake to find a'
             ' package configuration file provided by "yaml-cpp", but\n  CMake did not find one.\n\n'
-            '  Could not find a package configuration file provided by "yaml-cpp" with any\n  of the'
-            " following names:\n\n    yaml-cppConfig.cmake\n    yaml-cpp-config.cmake\n\n"
+            '  Could not find a package configuration file provided by "yaml-cpp" with any\n  of'
+            " the following names:\n\n    yaml-cppConfig.cmake\n    yaml-cpp-config.cmake\n\n"
             "-- Could NOT find GSL (missing: GSL_INCLUDE_DIR GSL_LIBRARY GSL_CBLAS_LIBRARY)\n"
             "CMake Error at CMakeLists.txt:14 (find_package):\n  Could not find a package"
             ' configuration file provided by "Eigen3" with any of\n  the following names:\n\n'

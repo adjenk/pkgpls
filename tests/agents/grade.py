@@ -37,14 +37,14 @@ _COMMAND = re.compile(
 
 
 def commands(answer: str) -> str:
-    """The lines of code blocks, lines that start as a command, and commands in a table."""
+    """The lines of code blocks, lines that are a command, and commands in a table."""
     kept, fenced = [], False
     for line in answer.replace("\\\n", " ").splitlines():
         if line.lstrip().startswith("```"):
             fenced = not fenced
         elif fenced or _COMMAND.match(line):
             kept.append(line)
-        elif line.lstrip().startswith("|"):
+        elif line.lstrip().startswith("|") or re.fullmatch(r"\W*`[^`]+`\W*", line):
             kept += [code for code in re.findall(r"`([^`]+)`", line) if _COMMAND.match(code)]
     return "\n".join(kept)
 

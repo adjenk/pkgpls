@@ -62,10 +62,45 @@ Commands run: 64 without, 37 with.
 
 **These are the tasks the hook was improved on.** In the round before the last changes, luna got 5
 of 6 with pkgpls and 4 of 6 without. The hook then named only the first missing library, and luna
-stopped there. New tasks are needed before these numbers say anything about other failures.
+stopped there. The next section has tasks it was not improved on, and there most of the gain is gone.
 
 **Where pkgpls lost.** gpt-6.2-sol was slower with it on simple tasks: 26 s instead of 17 s for the
 Makefile. luna took 33 s instead of 12 s on `libaio.so.1`, though the 12 s answer was wrong.
+
+## Tasks that pkgpls had not seen
+
+Six new tasks (`g_` to `l_` in `tests/agents/cases.py`) were written and committed before any agent
+ran on them, then pkgpls was improved, then six more (`m_` to `r_`) were written the same way. One run
+per model and task, on 2026-12-28.
+
+| Tasks | Model | Right without | Right with | Time without | Time with | Input tokens without | Input tokens with |
+|---|---|---|---|---|---|---|---|
+| g to l | gpt-6-luna | 6 of 6 | **4 of 6** | 123 s | 117 s | 327k | 430k |
+| g to l | gpt-6.2-sol | 6 of 6 | 6 of 6 | 93 s | 93 s | 386k | 356k |
+| g to l | Gemini Helium (high) | 6 of 6 | 6 of 6 | 161 s | 169 s | 426k | 441k |
+| m to r, after the fixes | gpt-6-luna | 6 of 6 | 6 of 6 | 102 s | 105 s | 357k | 353k |
+| m to r, after the fixes | gpt-6.2-sol | 6 of 6 | 6 of 6 | 110 s | 108 s | 440k | 405k |
+
+**On new, simple tasks pkgpls is a tie.** These models already know most names, and check them with
+`apt`. In the first round it did harm: the hook named the first missing program of a shell script, and
+luna answered with that one alone. The hook now reads scripts too, and on those tasks again luna got
+6 of 6 with it (5 of 6 without), but it was improved on them.
+
+**The gain that held is on other distributions.** The task with a binary for Debian 13, Fedora 45 and
+Tumbleweed went from 40 s to 22 s with luna and from 31 s to 19 s with sol. Those are two runs.
+
+## Gemini, with the hook in Antigravity
+
+The first six tasks again, on 2026-12-28 with agy 1.6.4, which has hooks now. All answers were right.
+
+| Model | Time without | Time with | Input tokens without | Input tokens with |
+|---|---|---|---|---|
+| Gemini Helium (high) | 294 s | 154 s | 982k | 403k |
+| Gemini Hydrogen (high) | 281 s | 227 s | 676k | 407k |
+
+Most of Helium's gain is one task, the install lines for three distributions: 118 s to 27 s. Hydrogen's
+runs with pkgpls shared the machine with a test suite, so its times are not clean. The tasks `m_` to
+`r_` were not measured on Gemini: the account's quota ended.
 
 ## The tasks
 

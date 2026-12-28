@@ -11,8 +11,18 @@ installs them all. It also speaks when a library is here under another name: `li
 
 The hook was run in OpenAI's Codex for the first time (0.180.0), and works; the README says how to
 turn it on. On six tasks and three GPT models, 18 of 18 answers were right with pkgpls and 17 of 18
-without, with 34% fewer input tokens and 20% less time. The hook was improved on those same six
-tasks, so this is not yet a measure on new ones: see `docs/benchmark.md`.
+without, with 34% fewer input tokens and 20% less time. But the hook was improved on those same six
+tasks. On six that it had not seen, two GPT models did as well without it, in the same time: see
+`docs/benchmark.md`.
+
+The hook works in Google's Antigravity too (agy 1.6.4): `agy plugin install` brings it, in `hooks.json`.
+It gives the command's result back whole, with the answer after it.
+
+The hook also reads shell scripts, Perl scripts and `gi.require_version`, and says that its answer is
+checked, so that an agent does not ask the MCP tools for the same names again.
+
+The install line for `gcc` has `libc6-dev` on Debian and Ubuntu and `musl-dev` on Alpine. Without the
+recommended packages, `gcc` came with no `stdio.h` and could not build anything.
 
 The benchmark's grader accepted "1t64" anywhere as the right answer for `libaio.so.1`, and did not read
 commands inside tables. Both are corrected. The Claude and Gemini answers to that task were graded
