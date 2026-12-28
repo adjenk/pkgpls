@@ -49,19 +49,13 @@ TOOLS: list[dict[str, Any]] = [
         "name": "find_package",
         "title": "Package for a missing library, header, module or program",
         "description": (
-            "Name the Linux package that provides what an error says is missing. Use it instead "
-            "of guessing package names, apt-file, dnf provides or a web search, and before "
-            "writing apt-get, dnf, apk, pacman or zypper install lines. It reads loader, compiler "
-            "and linker errors ('libGL.so.1: cannot open shared object file', "
-            "'fatal error: openssl/ssl.h', '-lz'), pkg-config, Meson, Cargo, CMake and configure "
-            "output, and what languages load by name: Perl modules, PHP extensions, LaTeX styles, "
-            "GObject typelibs. Give it the whole output or build log in one call: it reads every "
-            "missing name at once. It answers from the official package indexes of 22 releases, "
-            "with the install command for each. When the library is installed with a version the "
-            "build does not take, it says so instead. It also takes package names the package "
-            "manager does not find, such as libasound2, and gives this release's name for the same "
-            "files. For a file you have, use scan_files or where_runs, not ldd output. Then "
-            "verify_packages, once."
+            "Name the Linux package behind an error, on 22 releases, from their official package "
+            "indexes, with the install command. Use it instead of guessing names, apt-file, dnf "
+            "provides or a web search, and before writing apt-get, dnf, apk, pacman or zypper "
+            "install lines. Give it the whole output or build log in one call: it reads every "
+            "missing library, header, pkg-config, CMake, Meson or Cargo dependency, program, "
+            "Perl module, PHP extension, LaTeX style and typelib in it, and package names that "
+            "the package manager does not find. Then verify_packages, once."
         ),
         "inputSchema": {
             "type": "object",
@@ -77,13 +71,10 @@ TOOLS: list[dict[str, Any]] = [
         "name": "verify_packages",
         "title": "Where packages would be installed from",
         "description": (
-            "Before installing packages on this machine, tell for each one which repository the "
-            "package manager would take it from and whether that repository's signatures are "
-            "checked: official (the distribution's own signed repositories), third-party (a "
-            "repository added here, signed with its own key), unsigned, or not found. Give it "
-            "the package names find_package returned. Install official packages; ask the user "
-            "before installing any other. It also says which are installed already (apt), so "
-            "there is no need to ask dpkg afterwards."
+            "Before installing packages on this machine, tell which repository each would come "
+            "from: official (the distribution's own, signed), third-party, unsigned, or not "
+            "found, and which are installed already. Give it all the names in one call. Install "
+            "official ones; ask the user before any other."
         ),
         "inputSchema": {
             "type": "object",
@@ -106,13 +97,9 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Packages projects need to be built, before they fail",
         "description": (
             "Before pip, cargo, gem, npm, go, R, cpan or cabal builds projects from source on a "
-            "bare system or in a Dockerfile, name the system packages they need, with one install "
-            "command, instead of finding them one failed build at a time. Give it manifests or "
-            "their folder (requirements.txt, pyproject.toml, uv.lock, Cargo.lock, Gemfile.lock, "
-            "package.json, go.mod, DESCRIPTION...) or names such as psycopg2 and "
-            "crate:openssl-sys. From the recipes Debian builds them with, optional parts "
-            "included; what it does not list may still need something, and then find_package reads "
-            "the error. Not for projects that install as ready wheels."
+            "bare system or in a Dockerfile, name the system packages they need, with one "
+            "install command, instead of finding them one failed build at a time. Not for "
+            "projects that install as ready wheels."
         ),
         "inputSchema": {
             "type": "object",
@@ -135,14 +122,11 @@ TOOLS: list[dict[str, Any]] = [
         "name": "scan_files",
         "title": "Packages that native files need",
         "description": (
-            "Read every native library and executable under the paths and list the system "
-            "packages a Linux release needs for all of them, with one install command. Use it "
-            "for a Dockerfile, after pip or npm install, or when a program fails one missing "
-            "library at a time. It also reports symbol versions (GLIBC_2.38, GLIBCXX_3.4.32, "
-            "CXXABI_1.3.15, GCC_14.0.0) the release is too old for. It reads only what the files "
-            "themselves ask for, which ldd does not: ldd adds what this machine's copies of those "
-            "libraries need, and that can differ on another release. For more than one release, "
-            "call where_runs once instead of scan_files for each."
+            "List the system packages that every native library and executable under the paths "
+            "needs on a Linux release, with one install command, and symbol versions "
+            "(GLIBC_2.38) that the release is too old for. Use it for a Dockerfile, after pip or "
+            "npm install, or when a program fails one missing library at a time, instead of ldd. "
+            "For several releases, use where_runs."
         ),
         "inputSchema": {
             "type": "object",
@@ -156,9 +140,8 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Releases where native files can run",
         "description": (
             "Tell, for each of 22 Linux releases, whether these native files can run there and "
-            "what to install, or why they cannot: a glibc that is too old, or musl. Use it to "
-            "choose a base image, before shipping a binary, or to write install lines for "
-            "several images at once. One call covers every release."
+            "what to install, or why they cannot (old glibc, musl). Use it to choose a base "
+            "image or before shipping a binary. One call covers every release."
         ),
         "inputSchema": {
             "type": "object",
@@ -172,22 +155,16 @@ TOOLS: list[dict[str, Any]] = [
 
 def _instructions() -> str:
     return (
-        "pkgpls answers from the official package indexes of these Linux releases: "
-        f"{', '.join(supported())}. Prefer it to guessing package names, which change between "
-        "releases and are renamed over time.\n"
-        "When a command you ran fails because a shared library, a header, a pkg-config module "
-        "or a Python module is missing, do not ask the user to paste the error: call "
-        "find_package with the command's output yourself, with the distro of the system the "
-        "command ran on (by default, this machine's), and with the whole output, not one call "
-        "per library. Then call verify_packages once with the packages for this machine. "
-        "Install "
-        "the ones it calls official with the install command, then run the command that "
-        "failed again, and repeat until it passes. Never install a package that is not "
-        "official without asking the user. If the output already came with an answer of pkgpls's "
-        "hook, it is checked: use it, without calling these tools for the same names. So run the "
-        "command or read the log first, and load these tools only if no such answer comes with it. "
-        "The tools only read: installing is your command, "
-        "under the user's permission settings."
+        "pkgpls names Linux packages from the official indexes of: "
+        f"{', '.join(supported())}.\n"
+        "Run the command or read the log first. An answer of pkgpls's hook that comes with the "
+        "output is checked: use it, without calling these tools for the same names. If a "
+        "library, header, program or module is missing and no such answer came, do not guess or "
+        "ask the user to paste the error: call find_package once with the whole output and the "
+        "distro of the system the command ran on (by default, this machine's), then "
+        "verify_packages once. Install what is official, run the command again, and repeat until "
+        "it passes. Never install a package that is not official without asking the user. The "
+        "tools only read: installing is your command, under the user's permission settings."
     )
 
 

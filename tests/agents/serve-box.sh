@@ -21,8 +21,11 @@ while [ ! -e "$desk/stop" ]; do
         [ -e "$ask" ] || continue
         id=${ask%.ask}
         mv "$ask" "$id.run"
-        bash "$here/box.sh" run "$box" "$(cat "$id.run")" >"$id.out" 2>&1
-        echo $? >"$id.part" && mv "$id.part" "$id.status"
+        # Several at once, as in any terminal: agents read the log of a build while it runs
+        {
+            bash "$here/box.sh" run "$box" "$(cat "$id.run")" >"$id.out" 2>&1
+            echo $? >"$id.part" && mv "$id.part" "$id.status"
+        } &
     done
     sleep 0.1
 done

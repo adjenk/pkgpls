@@ -39,9 +39,12 @@ one() {
         events=codex_events.py
         ;;
     gemini-*)
+        # Off in both modes: the only difference is the command in the box
+        agy plugin disable pkgpls >/dev/null
         timeout "${LIMIT:-1500}" agy -p "$prompt" --model "$model" --no-server --mode auto \
             --print-timeout "${LIMIT:-1500}s" --output-format stream-json \
             >"$dir/events.jsonl" 2>"$dir/err" </dev/null
+        agy plugin enable pkgpls >/dev/null
         events="agy_events.py --tools"
         ;;
     esac
