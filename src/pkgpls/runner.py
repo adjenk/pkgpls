@@ -11,6 +11,7 @@ import contextlib
 import functools
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -233,7 +234,9 @@ _NO_MEMORY = re.compile(
 _SMALLER = ("-g0", "-O1")
 # A project can add its own -O3 after the flags that it is given, as diode does, and the last one
 # counts: only what comes after all of them is sure
-_COMPILERS = ("gcc", "g++", "cc", "c++")
+_COMPILERS: tuple[str, ...] = ("gcc", "g++", "cc", "c++")
+# The Python of Debian and Ubuntu, and so setuptools, calls them by these names
+_COMPILERS += tuple(f"{platform.machine()}-linux-gnu-{name}" for name in ("gcc", "g++"))
 # One source without memory for it ends a build of minutes. It is compiled again when no other one
 # is, with less: the lock is shared by those that compile, and it waits to have it alone
 _PATIENT = """#!/bin/sh
@@ -248,6 +251,8 @@ if [ "${cython}" ]; then
             now=$(cython --version 2>&1 | sed -n 's/^Cython version //p')
         fi ;;
     esac
+    # The last one is asked first: 3.0 does not take imgui, and later ones not the names of Python 2
+    before=${cython}/before
     for word; do
         case $word in *.c) plus= ;; *.cc | *.cpp | *.cxx) plus=--cplus ;; *) continue ;; esac
         [ "$now" ] && [ -f "$word" ] && [ -f "${{word%.*}}.pyx" ] || continue
@@ -264,7 +269,9 @@ if [ "${cython}" ]; then
         cp "$word" "$word.old" || continue
         near=$(dirname "$word")
         cython $plus $level -I . -I "$near" -o "$word" "${{word%.*}}.pyx" >&2 ||
-            mv "$word.old" "$word"
+            {{ [ -x "$before/bin/cython" ] && PYTHONPATH="$before${{PYTHONPATH:+:$PYTHONPATH}}" \
+                "$before/bin/cython" $plus $level -I . -I "$near" -o "$word" \
+                "${{word%.*}}.pyx" >&2; }} || mv "$word.old" "$word"
     done
 fi
 killed() {{
@@ -1403,11 +1410,10 @@ def run(
             if "install" not in command[: at[0][1]]:
                 return "1"
             folder = tempfile.mkdtemp(prefix="pkgpls-cython-")
-            # 3.1 took the names of Python 2 out, and is the first one for Python 3.14
-            old = _version_of(_python_of(command)) in ("310", "311", "312", "313")
-            pip = command[: command.index("install")]
-            wanted = "Cython<3.1" if old else "Cython"
-            if execute([*pip, "install", "--quiet", "--target", folder, wanted], log):
+            pip = [*command[: command.index("install")], "install", "--quiet", "--target"]
+            if _version_of(_python_of(command)) in ("310", "311", "312", "313"):
+                execute([*pip, f"{folder}/before", "Cython<3.1"], log)  # 3.14 has none of these
+            if execute([*pip, folder, "Cython"], log):
                 shutil.rmtree(folder, ignore_errors=True)
                 return "1"
             cythons = folder

@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -3214,8 +3215,8 @@ _AS_BEFORE_3 = "-X legacy_implicit_noexcept=True -X cpow=True -I . -I . -o a.c a
 
 
 @pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
-@pytest.mark.parametrize("own", ["0.29.37", ""])
-def test_a_project_that_asks_for_an_old_cython_gets_its_c_from_a_later_one(tmp_path, own):
+@pytest.mark.parametrize(("own", "crashes"), [("0.29.37", 0), ("", 0), ("0.29.37", 1)])
+def test_a_project_that_asks_for_an_old_cython_gets_its_c_from_a_later_one(tmp_path, own, crashes):
     """imgui, whose build has the Cython that wrote the C that this Python does not take."""
     later = tmp_path / "later/bin"
     later.mkdir(parents=True)
@@ -3231,8 +3232,13 @@ printf 'new\\n' > imgui/core.cpp
     if own:
         (tmp_path / "cython").write_text(script.format(own, tmp_path))
         (tmp_path / "cython").chmod(0o755)
-    (later / "cython").write_text(script.format("3.0.12", tmp_path))
-    (later / "cython").chmod(0o755)
+    before = tmp_path / "later/before/bin"
+    before.mkdir(parents=True)
+    crash = script.replace("printf", "exit 1; printf") if crashes else script
+    (later / "cython").write_text(crash.format("3.3.2", tmp_path))
+    (before / "cython").write_text(script.format("3.0.12", tmp_path))
+    for one in (later, before):
+        (one / "cython").chmod(0o755)
     (tmp_path / "g++").write_text("#!/bin/sh\ntail -n 1 imgui/core.cpp\n")
     wrapper = tmp_path / "wrapper"
     words = {"cpp": "+", "first": "", "less": "", "last": ""}
@@ -3252,10 +3258,36 @@ printf 'new\\n' > imgui/core.cpp
     call = [wrapper, "-c", "imgui/core.cpp", "-o", "core.o"]
     done = subprocess.run(call, cwd=tmp_path, env=env, capture_output=True, text=True)
     assert (done.returncode, done.stdout) == (0, "new\n")
-    assert (tmp_path / "asked").read_text() == (
-        f"{later.parent}:/of/the/build --cplus -X language_level=2 -X legacy_implicit_noexcept=True"
-        " -X cpow=True -I . -I imgui -o imgui/core.cpp imgui/core.pyx\n"
+    rest = (
+        "--cplus -X language_level=2 -X legacy_implicit_noexcept=True"
+        " -X cpow=True -I . -I imgui -o imgui/core.cpp imgui/core.pyx"
     )
+    used = [later.parent, before.parent][: 1 + crashes]
+    asked = (tmp_path / "asked").read_text().splitlines()
+    assert asked == [f"{one}:/of/the/build {rest}" for one in used]
+
+
+def test_the_compiler_is_reached_by_the_name_that_debian_gives_it(monkeypatch, tmp_path):
+    """Its Python has CXX=x86_64-linux-gnu-g++, and nothing of this ever got to setuptools there."""
+    name = f"{platform.machine()}-linux-gnu-g++"
+    (tmp_path / name).write_text('#!/bin/sh\necho "$@"\n')
+    (tmp_path / name).chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    said = []
+
+    def execute(argv, log):
+        if "old" not in argv or "env" not in argv:
+            log.write(b"a.h:1:2: error: #error C++20 or later compatible compiler is required\n")
+            log.flush()
+            return int("old" in argv)
+        line = [*argv[: argv.index("pip")], name, "a"]
+        said.append(subprocess.run(line, capture_output=True, text=True).stdout.split())
+        return 0
+
+    machine = Machine({})
+    monkeypatch.setattr(machine, "execute", execute)
+    assert machine.run(["pip", "install", "--no-binary", "old", "old"]).code == 0
+    assert said == [["a", "-std=c++20"]]
 
 
 @pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
@@ -4296,7 +4328,7 @@ def test_c_of_a_cython_that_does_not_know_this_python_is_not_built_first(
         read=lambda command: {"pypi:imgui": [runner.OLD_CYTHON], "pypi:pilk": []},
     )
     assert report.code == 0
-    brought = [call for call in calls if "--target" in call and "Cython<3.1" in call]
-    assert len(brought) == again
+    brought = [call.split()[-1] for call in calls if "--target" in call and "ython" in call]
+    assert brought == (["Cython<3.1", "Cython"] if again else [])
     builds = [call for call in calls if call.endswith(" imgui") and "--target" not in call]
     assert all(f"{runner._CYTHON}=" in call for call in builds) and bool(builds) is again
