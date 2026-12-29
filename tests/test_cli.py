@@ -2,6 +2,7 @@ import json
 import re
 import subprocess
 import sys
+import textwrap
 
 import pytest
 from elfbuilder import write_elf
@@ -258,3 +259,17 @@ def test_the_issue_link_cannot_carry_a_hostile_name(capsys):
     _, out, _ = run(capsys, "find", "libx.so.1&template=evil\n", "--distro", "debian:13")
     links = [line for line in out.splitlines() if "issues/new" in line]
     assert all("&template=evil" not in link and "\n" not in link for link in links)
+
+
+def test_a_module_of_perl_can_be_copied_and_a_command_to_the_ci_cannot_be_given():
+    from pkgpls.cli import _safe
+
+    line = "cpanm --notest DBD::Sybase Text::Markdown::Discount"
+    assert _safe(line) == line
+    for text in ("::error::x", "  ::error::x", "a ::error::x", "A::::error::x", "\n::error::x"):
+        assert "::" not in _safe(text)
+    # Where a word is longer than a line, it is cut anywhere: then none of them is left whole
+    assert "::" not in _safe(f"{'a' * 90}A::error::x") and "::" not in _safe("A::" + "b" * 200)
+    for size in range(1, 100):
+        written = textwrap.fill(_safe(f"{'a' * size} Abc::error::x {'a' * size}A::error::x"), 96)
+        assert not any(row.strip().startswith("::") for row in written.splitlines())

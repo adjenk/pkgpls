@@ -4445,3 +4445,51 @@ def test_pkg_config_takes_two_options_that_ruby_gives_as_one(tmp_path, monkeypat
 
     report = Ruby({"x": "pkgconf: unknown option -- libs --static"}).run(["gem", "install", "x"])
     assert report.code == 0 and said == ["[--libs]\n[--static]\n[a b]\n"]
+
+
+def test_a_module_that_asks_for_the_folder_of_its_library_gets_the_systems(monkeypatch):
+    monkeypatch.setattr(runner, "_processors", lambda: [0])
+    monkeypatch.delenv("SYBASE", raising=False)
+    says = "Please set SYBASE in CONFIG, or set the $SYBASE environment variable at Makefile.PL"
+    machine = Machine({"x": says})
+    assert machine.run(["cpanm", "X"]).rounds == 2
+    assert machine.calls[-1] == ["env", "SYBASE=/usr", "cpanm", "X"]
+    assert machine.run(["make"]).rounds == 1
+    assert Machine({"x": "set the JAVA_HOME environment variable"}).run(["cpanm", "X"]).rounds == 1
+
+
+def test_a_module_whose_own_tests_fail_is_told_from_one_that_does_not_compile(tmp_path):
+    file = tmp_path / ".cpanm/work/17.5/build.log"
+    file.parent.mkdir(parents=True)
+    file.write_text(
+        "\nEntering Graphics-Libplot-2.2\nRunning make test\nPERL_DL_NONLAZY=1 perl test.pl\n"
+        "no screen here\n-> FAIL Installing Graphics::Libplot failed. See x\n"
+        "\nEntering A-B-1.0\na.c:1:2: error: no\n-> FAIL Installing A::B failed. See x\n"
+    )
+    says = "".join(
+        f"Building and testing {name} ... ! Installing {name} failed. See {file} for details.\n"
+        for name in ("Graphics::Libplot", "A::B")
+    )
+    report = Machine({"x": says}).run(["cpanm", "Graphics::Libplot", "A::B"])
+    [advice] = [line for line in report.advice if "only its own tests" in line]
+    assert "--notest Graphics::Libplot" in advice and "A::B" not in advice
+    end = "\n".join(runner.tail(report))
+    assert "no screen here" in end and "a.c:1:2" in end  # both, not only the last
+
+
+def test_a_build_hears_the_signals_that_a_shell_in_the_background_took_away():
+    code = (
+        "import signal, subprocess, sys; from pkgpls import runner\n"
+        "signal.signal(signal.SIGINT, signal.SIG_IGN); runner._heard()\n"
+        "see = 'import signal; print(signal.getsignal(signal.SIGINT) is not signal.SIG_IGN)'\n"
+        "print(subprocess.run([sys.executable, '-c', see], capture_output=True).stdout)"
+    )
+    said = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert "True" in said.stdout
+
+
+def test_who_waits_for_modules_of_perl_is_told_not_to_read_the_log(capsys):
+    Machine({}).run(["cpanm", "X"])
+    assert "without reading its log" in capsys.readouterr().err
+    Machine({}).run(["make"])
+    assert "without reading its log" not in capsys.readouterr().err

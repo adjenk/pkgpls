@@ -15,9 +15,11 @@ import platform
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -76,14 +78,22 @@ _PART_FAILED = (
         "cpan",
         re.compile(r"! (?:Configure failed for|Installing) ([\w-]+?)-v?\d[\w.]* ?(?:failed)?\."),
     ),
-    ("cpan", re.compile(r"! Installing ([\w-]+) failed\.")),
+    ("cpan", re.compile(r"! Installing ([\w:-]+) failed\.")),
     ("cpan", re.compile(r"! Bailing out the installation for ([\w-]+?)-v?\d")),
     ("gem", re.compile(r"Error installing ([\w-]+):")),
     ("gem", re.compile(r"An error occurred while installing ([\w-]+) \(")),
 )
 _NATIVE = re.compile(r"Failed to build gem native extension")
 _OF_BUNDLER = ("Gemfile.lock", "Gemfile")
-_TESTS_FAILED = re.compile(r"^(?:Result: FAIL|Failed \d+/\d+ test programs)", re.M)
+_TESTS_FAILED = re.compile(
+    r"^(?:Result: FAIL|Failed \d+/\d+ test programs|Bailout called\.)|\btest_dynamic\] Error", re.M
+)
+_CPANM_SAYS = re.compile(r"(?<!\S)! Installing ([\w:-]+) failed\.")
+_TESTS_RAN = re.compile(r"^PERL_DL_NONLAZY=|^t/\S+\.t \.{2,}|\btest_\w+\] Error", re.M)
+ONLY_TESTS = (
+    "{0} compiled, and only its own tests failed, see above. If they do not matter here, as those"
+    " that want a screen: cpanm --notest {1}"
+)
 _OF_TERMINAL = re.compile(r"\$?\bTERM\b|\bterminfo\b|\bTerm(?:cap|info)?\.pm\b|::Term\b")
 # Ruby gives pkg-config one word, "--libs --static", for the gems that build a library of their own
 _TWO_IN_ONE = re.compile(r"[Uu]nknown option (?:-- )?-{0,2}[\w-]+ --[\w-]+")
@@ -98,6 +108,11 @@ done
 exec {} "$@"
 """
 _AT_ONCE, MAX_TESTS = "HARNESS_OPTIONS", 8  # how many files of tests Perl runs at the same time
+# DBD::Sybase: "Please set SYBASE in CONFIG, or set the $SYBASE environment variable"
+_WANTS_FOLDER = re.compile(
+    r"\b[Ss]et (?:the |your )?\$?(SYBASE|[A-Z][A-Z0-9_]*_(?:HOME|DIR|ROOT|PREFIX))\b"
+    r"[^\n]{0,40}\benvironment variable"
+)
 MAX_OF_RECIPE = 6  # a longer one is of a program that has a module besides, as pcp's with its Qt
 NOT_ALL = "this command installed {0}, and not {1}: only that is left to do"
 # What pip writes around the error of a build, and Python around the line that raised it
@@ -626,6 +641,7 @@ class Report:
     wanted: list[str] = field(default_factory=list)  # official, and --install was not given
     unknown: list[str] = field(default_factory=list)  # missing, and in no package known here
     advice: list[str] = field(default_factory=list)
+    elsewhere: bool = False  # the end of the log has what other logs say of each part that failed
     stopped: str = ""
     worked: list[str] = field(default_factory=list)  # when projects were tried one by one
     wants: dict[str, str] = field(default_factory=dict)  # a Python module it does not declare
@@ -693,7 +709,7 @@ def others_of(command: Sequence[str]) -> list[str]:
 def told_elsewhere(text: str) -> tuple[str, str]:
     """What cpanm and Ruby's mkmf wrote to files of their own about what failed, and the end of it
     for who reads: they print that something failed and where that file is."""
-    every, ends = [], []
+    every: dict[str, str] = {}
     for name in dict.fromkeys(_OTHER_LOG.findall(text)):
         path = Path(name)
         try:
@@ -708,15 +724,31 @@ def told_elsewhere(text: str) -> tuple[str, str]:
         if path.name == "build.log":  # of all that this cpanm did
             parts = {}
             for failed in _CPANM_FAILED.finditer(said):
-                begins = said.rfind(f"\nEntering {failed[1]}", 0, failed.start())
+                folder = failed[1].replace("::", "-")
+                begins = said.rfind(f"\nEntering {folder}", 0, failed.start())
                 parts[failed[1]] = said[begins + 1 : failed.start()] if begins >= 0 else ""
         for part, words in parts.items():
-            if not (lines := [line for line in words.splitlines() if line.strip()]):
-                continue
-            every.append(words)
-            shown = "\n".join(line[:MAX_WIDTH] for line in lines[-ELSEWHERE:])
-            ends.append(f"\n# {part or name}, from {name}:\n{shown}\n")
-    return "\n".join(every), "".join(ends)
+            if words.strip():
+                every[f"{part or name}, from {name}"] = words
+    ends = []
+    for what, words in every.items():  # all of them are in the lines that are shown
+        lines = [line[:MAX_WIDTH] for line in words.splitlines() if line.strip()]
+        most = min(ELSEWHERE, max(3, (TAIL - 2) // len(every) - 1))
+        ends.append("\n".join(["", f"# {what}:", *lines[-most:], ""]))
+    return "\n".join(every.values()), "".join(ends)
+
+
+def only_tests_failed(text: str) -> list[str]:
+    """The modules of CPAN that were compiled, and whose own tests did not pass."""
+    parts = re.split(r"^Entering (\S+)$", text, flags=re.M)
+    said = dict(zip(parts[1::2], parts[2::2], strict=True))
+    failed = dict.fromkeys(name.replace("::", "-") for name in _CPANM_SAYS.findall(text))
+    return [
+        name
+        for name in failed
+        for part, words in said.items()
+        if re.match(rf"{re.escape(name)}-v?\d", part) and _TESTS_RAN.search(words)
+    ]
 
 
 def _one_by_one(command: Sequence[str]) -> dict[str, list[str]]:
@@ -1028,6 +1060,7 @@ def run(
     read: Callable[[Sequence[str]], dict[str, list[str]]] | None = None,
     progress: IO[str] | None = None,
 ) -> Report:
+    _heard()
     load = load or _load
     plainly = execute or _execute
     index = ""  # of the PyTorch for processors, from when one is needed
@@ -1226,6 +1259,11 @@ def run(
                 return True
             if tests and extra.pop(_AT_ONCE, ""):
                 _say(progress, "tests failed: again, one after another")
+                return True
+            asks = _WANTS_FOLDER.search(text) if others else None
+            if asks and asks[1] not in {*os.environ, *extra, "JAVA_HOME"}:
+                extra[asks[1]] = "/usr"  # where the distribution's own library is
+                _say(progress, f"it asks for a folder in {asks[1]}: again with /usr")
                 return True
             return False
 
@@ -1840,7 +1878,7 @@ def run(
             # Once even if the install failed: part of it, or what was here, may be enough
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
-                if report.rounds == 1 and projects:
+                if report.rounds == 1 and (projects or others):
                     _say(progress, WAIT_FOR_IT)
                 _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
                 log.flush()
@@ -2432,8 +2470,13 @@ def run(
             shutil.rmtree(folder, ignore_errors=True)
         # How to make it load is of no use to who has it loading
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in report.loads]
+        ending = _read(report.log, begins) if report.code and others else ""
+        elsewhere = told_elsewhere(ending)[0]
+        report.elsewhere = bool(elsewhere)
+        if untested := only_tests_failed(f"{ending}\n{elsewhere}"):
+            modules = " ".join(name.replace("-", "::") for name in untested)
+            report.advice.append(ONLY_TESTS.format(modules, modules))
         if report.code and len(others) > 1:
-            ending = _read(report.log, begins)
             done = [name for name in others if _was_installed(name, ending)]
             if done and len(done) < len(others):
                 rest = [name for name in others if name not in done]
@@ -2964,6 +3007,16 @@ def _was_installed(project: str, said: str) -> bool:
     )
 
 
+def _heard(signals: Iterable[int] = (signal.SIGINT, signal.SIGQUIT)) -> None:
+    """A shell without a terminal makes what it runs with & deaf to these, and so all that it
+    starts: the tests of AnyEvent then fail. One with a handler here is as usual for the builds."""
+    for one in signals:
+        if threading.current_thread() is threading.main_thread() and (
+            signal.getsignal(one) is signal.SIG_IGN
+        ):
+            signal.signal(one, lambda *_: None)
+
+
 def _install(line: str, execute: Callable[[Sequence[str], IO[bytes]], int], log: IO[bytes]) -> int:
     for step in line.split(" && "):
         if code := execute(_as_root(step.split()), log):
@@ -3012,7 +3065,8 @@ def _read(log: Path, start: int) -> str:
 
 def tail(report: Report) -> list[str]:
     """Less of it when the cause is known."""
-    return telling(_read(report.log, 0), TAIL_OF_EACH if report.advice else TAIL)
+    known = report.advice and not report.elsewhere
+    return telling(_read(report.log, 0), TAIL_OF_EACH if known else TAIL)
 
 
 def end_of(text: str) -> str:

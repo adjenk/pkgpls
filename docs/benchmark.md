@@ -190,8 +190,32 @@ not what to expect of another project.
 | gpt-6-luna | 4 → 4 | 513 → 233 s | 2.45 → 0.32 M | |
 | Gemini Helium (high) | 4 → 4 | 878 → 239 s | 0.73 → 0.12 M | |
 
-Times without pkgpls differ by up to 2.3 times between the two runs of set 1: one run says little about
-seconds, and more about tokens.
+**Set 2 again**, after its corrections: like set 1 again, it says that they work and not what to expect.
+
+| Model | Built | Time | Input tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 5 → 5 | 878 → 342 s | 1.21 → 0.59 M | $0.032 → $0.022 |
+| gpt-6-luna | 5 → 5 | 212 → **226 s** | 0.75 → **0.81 M** | |
+| Gemini Helium (high) | 5 → 5 | 479 → 200 s | 1.09 → 0.32 M | |
+
+luna was slightly behind with pkgpls: most of its commands read the log of a build that was still running.
+pkgpls asked it not to only for Python projects, and now asks for Perl and Ruby too. That is not measured.
+
+**Set 3, four Perl modules** (Graphics::Libplot, DBD::Sybase, Audio::Scan, ZMQ::FFI), after what set 2
+taught and never seen before. **Met, by all three**, though by little with Gemini: 10% in one run can be luck.
+
+| Model | Built | Time | Input tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 4 → 4 | 1,182 → 587 s | 1.18 → 0.41 M | $0.027 → $0.011 |
+| gpt-6-luna | 4 → 4 | 386 → 230 s | 0.75 → 0.26 M | |
+| Gemini Helium (high) | 4 → 4 | 451 → 410 s | 0.63 → 0.57 M | |
+
+Without pkgpls, Haiku chose to compile libzmq and OpenSSL too, which the prompt did not ask for, and that is
+part of its time. With it, all three had to find out alone that DBD::Sybase wants `SYBASE=/usr`. Only Gemini
+ran the modules' own tests; three failed, pkgpls showed one, and it took some ten commands to find the others.
+
+Without pkgpls, the same model on the same set took up to 2.5 times as long in one run as in the other: one
+run says little about seconds. Tokens differ less, but by up to 1.5 times too.
 
 ## The tasks
 

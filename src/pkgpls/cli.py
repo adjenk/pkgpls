@@ -6,6 +6,7 @@ import argparse
 import io
 import json
 import os
+import re
 import sys
 import textwrap
 from collections.abc import Mapping, Sequence
@@ -619,11 +620,21 @@ def _with_repository(package: str) -> str:
     return f"{name} ({repository})" if repository else name
 
 
+# DBD::Sybase, alone between spaces and shorter than any line that is written here: a command to
+# GitHub Actions begins its line with the colons, and those of such a name never do
+_MODULE = re.compile(r"(?<!\S)[A-Za-z]\w{0,19}(?:::[A-Za-z]\w{0,19}){1,3}(?![\w:])", re.ASCII)
+
+
 def _safe(text: str) -> str:
     """Names come from untrusted files: neutralise terminal escapes and CI log commands."""
     bad = "\N{REPLACEMENT CHARACTER}"
     text = "".join(char if char.isprintable() else bad for char in text)
-    return text.replace("::", f"{bad}:").replace("##[", f"{bad}#[")  # GitHub Actions commands
+    parts, at = [], 0
+    for module in _MODULE.finditer(text):
+        parts += [text[at : module.start()].replace("::", f"{bad}:"), module[0]]
+        at = module.end()
+    text = "".join(parts) + text[at:].replace("::", f"{bad}:")
+    return text.replace("##[", f"{bad}#[")
 
 
 def _version() -> str:
@@ -749,6 +760,10 @@ stop the others, and the end says which can be imported, with their compiled mod
 others failed:
 
   pkgpls run --install -- /venv/bin/pip install --no-binary lxml,psycopg2 lxml psycopg2
+  pkgpls run --install -- cpanm DBD::Pg XML::LibXML
+
+The program itself is installed too, if it is missing. What matters is printed when it ends: wait
+for that, without reading its log.
 """
 
 

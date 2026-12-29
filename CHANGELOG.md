@@ -61,10 +61,20 @@ instead of what went well. It runs the tests of CPAN modules at the same time, a
 fails. On a Debian 13 without a compiler, one command now installs ruby-magic-static, and one installs
 Tickit, Sereal::Encoder, Text::Markdown::Discount and FFI::Platypus: neither ended without help before.
 
+Names as `DBD::Sybase` are printed as they are. pkgpls put a mark in every `::`, so that a hostile file cannot
+give commands to GitHub Actions, and a name copied from its output did not work. The protection stays for
+all that is not such a name between spaces.
+
 The fixed text that the MCP server adds to each session is 24% shorter.
 
-Claude, GPT and Gemini were given whole builds to finish, on a bare Debian 13. pkgpls missed its goal in both
-sets that it had not seen, and `docs/benchmark.md` says where and why.
+When several modules of one `cpanm` fail, the end of each is shown, and not only of the last. One that compiled
+and only failed its own tests is told apart, with the command that installs it without them. A module that
+asks for the folder of its library in a variable, as DBD::Sybase in `SYBASE`, is given `/usr`. Builds started
+from a shell in the background hear the interrupt signal again: the tests of AnyEvent failed without it.
+
+Claude, GPT and Gemini were given whole builds to finish, on a bare Debian 13. pkgpls missed its goal in the
+first two sets of projects that it had not seen, and met it in the third, after what those two taught: 65% fewer
+input tokens with Claude and GPT, and 10% with Gemini. One run each: see `docs/benchmark.md`.
 
 `java` that is not found is answered on Fedora, RHEL, openSUSE and Amazon Linux too, where it is chosen
 among alternatives and no list of files has it.
