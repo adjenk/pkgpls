@@ -39,7 +39,7 @@ and with fewer input tokens in each of the six models. What was missed:
 | 24 | Set 10, first run of Haiku 5.5 with pkgpls: while `get` worked, from 19:04:30 to 19:08:24, we ran our tests and downloads on the same machine for about 75 s. It took 234 s and not some 150. Decided at 19:15, before any repetition: the run is made again at the end, the new one counts, and both are published | Only small reads while a set runs | No run is repeated for something that we did | Done: 242 s, and both are published |
 | 25 | Set 10: RDieHarder was built twice in the runs with pkgpls that we looked at. Its configure looks for `gsl-config`, and `get` did not read that, so libgsl-dev came after the first failure | Read the `*-config` programs that a configure looks for | It is built once on a clean system | Done on a clean system: the first correction did nothing, for one word alone brings no package |
 | 26 | Set 10: alone, gpt-6.3-astra took 165 s in the second round, by downloading the sources while Debian's packages were installed and compiling each language as soon as its tools were there. `get` waits for all of Debian's packages | Begin each build when what it needs is installed, and download the sources meanwhile | `get` takes less than astra alone on the same projects | To do |
-| 36 | Set 10, second round: Opus 5.6 alone looked into RDieHarder and believes that its own `unif_rand` hides R's, so that tests of R's generators give wrong numbers. We only say that its example ran | Check the claim by hand. If it is true, tell its author, and say in the result that Opus alone delivered more | The claim is confirmed or not, in writing | To do |
+| 36 | Set 10, second round: Opus 5.6 alone looked into RDieHarder and believes that its own `unif_rand` hides R's, so that tests of R's generators give wrong numbers. We only say that its example ran | Check the claim by hand. If it is true, tell its author, and say in the result that Opus alone delivered more | The claim is confirmed or not, in writing | Confirmed: three of three `R_*` generators that we tried give only NaN and p = 1. Its author was not told yet |
 | 37 | Set 10: in the sum of two rounds Sonnet 5.6 read 16% more input tokens with pkgpls than alone. In the second it opened logs of `get` and the files of the gem in outputs of up to 35 kB, after a gem that we said does not load, and `Error` in the log of the first try of RDieHarder | 20, 21, 22 and 25. And the end of `get` says that an error that was repaired is repaired | Fewer input tokens than alone in every model | 20, 21, 22 and 25 are written |
 | 39 | R compiled two files at a time in all, for we counted 800 MB for each. The largest of these took 469 MB | Count 520 MB, with the guard of memory behind it | The builds of set 10 take less than 91 s | 80 s on a clean system |
 | 17 | One `get` took 381 s, with each compilation three times as slow as in the other runs | Not known. The log says which stage, and not why | We can say what a slow machine was doing | To do |
@@ -94,7 +94,10 @@ limit was reached when all of these hold, and not before:
 
 - **Time of `get`.** The same projects on a clean system take at most 15% more than their floor: the
   download, plus the longest build that nothing can shorten. After the corrections of set 9 they took
-  150 s, with 30 s of download; the floor is to be measured.
+  150 s, with 30 s of download. For the projects of set 10 the floor is some 132 s: 29 of download, 45 of Debian's own
+  installation and 58 of R alone with four jobs. `get` took 169 s on the evening of the set, 28% more. gpt-6.3-astra
+  took 182 s alone, so that 30% less, 127 s, is under the floor: on projects like these only what is kept from an
+  earlier build (33) could reach it.
 - **Commands.** At most 1 after `get`, in all the models.
 - **Tokens.** Two sets in a row where the corrections made before them take less than 5% off what the
   runs with pkgpls use for each project.

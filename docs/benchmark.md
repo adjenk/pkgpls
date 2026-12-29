@@ -405,7 +405,9 @@ tokens than alone, by 8% and 16%, and only one run of twelve had at most one com
   see that RDieHarder asks for `gsl-config`, and built it twice.
 - **Alone, Opus delivered more in the second round.** It says that six generators of RDieHarder give wrong numbers with no
   error, found a function that has the name of one of R's, and corrected it. With pkgpls it used the same version and
-  noticed nothing. We have not checked that claim. Part of the time that it saved with pkgpls was work that it did not do.
+  noticed nothing. We checked it on a clean system: three of the `R_*` generators give only NaN, with p = 1, which reads as
+  a pass, and R and the package both export `unif_rand`. Part of the time that Opus saved with pkgpls was work that it did
+  not do.
 - astra alone downloads the sources and compiles while Debian's packages are being installed. `get` waits for them.
 - Haiku's first run with pkgpls was repeated, and the new one counts. We had run our own tests beside the first, and that was
   decided before the repetition: 322 s, 0.78 M tokens, 18 commands after `get`. With it Haiku would have 44% less time and
