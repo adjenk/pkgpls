@@ -98,6 +98,14 @@ elif [ "${TASK:-new}" = any ]; then
     # many projects with pkgpls, in less time and with fewer input tokens.
     projects="bigmemory fftwtools Imager Authen::Krb5 Punk::Queue pf2"
     modules=$projects
+elif [ "${TASK:-new}" = six ]; then
+    # Drawn on 2026-12-29 with seed 20270129 by the same rule: the first ones that Debian 13 has compiled
+    # (Rsymphony, Search::Xapian, Net::Libdnet; the draw had no such gem) and the first of each kind that it does not
+    # have (sacRebleu, QR::Code, ds9). Nobody looked at what they need. Frozen before pkgpls was tried with
+    # any of them. The goal: each of six models, three of Claude and three of GPT, gets as many projects with
+    # pkgpls, in less time and with fewer input tokens. The version under test does not change between runs.
+    projects="Rsymphony sacRebleu Search::Xapian Net::Libdnet QR::Code ds9"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -212,6 +220,14 @@ repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, 
 You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
 \`ruby -e 'require "pf2"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = six ]; then
+        cat <<END
+Get these working for the system's R, Perl and Ruby: the R packages Rsymphony and sacRebleu, the Perl modules
+Search::Xapian, Net::Libdnet and QR::Code, and the Ruby gem ds9. Any recent version will do, from the distribution's
+own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
+You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
+\`ruby -e 'require "ds9"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
 Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
@@ -229,7 +245,7 @@ You are done when every one of them imports. This is a bare system and you are r
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     fi
-    if [ "${TASK:-new}" = any ] && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
+    if { [ "${TASK:-new}" = any ] || [ "${TASK:-new}" = six ]; } && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
         echo "The pkgpls command is there: \`pkgpls get cran:NAME cpan:NAME gem:NAME\` installs them all at once," \
             "compiled by the distribution or from source with what they need, and shows that each one loads."
         exit 0
@@ -254,10 +270,10 @@ grade)
             *) load="Rscript -e 'library($module); q(status = grepl(\"^/usr/lib/\", find.package(\"$module\")))'" ;;
             esac
         fi
-        if [ "${TASK:-new}" = any ]; then
+        if [ "${TASK:-new}" = any ] || [ "${TASK:-new}" = six ]; then
             case $module in
-            pf2) load="ruby -e 'require \"pf2\"'" ;;
-            bigmemory | fftwtools) load="Rscript -e 'library($module)'" ;;
+            pf2 | ds9) load="ruby -e 'require \"$module\"'" ;;
+            bigmemory | fftwtools | Rsymphony | sacRebleu) load="Rscript -e 'library($module)'" ;;
             *) load="perl -M$module -e 1" ;;
             esac
         fi
