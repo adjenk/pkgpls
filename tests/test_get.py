@@ -152,6 +152,13 @@ def test_what_a_library_is_linked_with_comes_when_its_package_does_not_say_it(tm
     assert ["zlib1g-dev" in line for line in came] == [False, True]
 
 
+@pytest.mark.parametrize(("megabytes", "builds"), [(0, 1), (900, 1), (2200, 3), (90000, 4)])
+def test_the_memory_says_how_many_languages_are_built_at_once(monkeypatch, megabytes, builds):
+    monkeypatch.setattr(get, "free", lambda: megabytes * 1024 * 1024)
+    monkeypatch.setattr(get.os, "cpu_count", lambda: 4)
+    assert get.languages_at_once() == builds
+
+
 def test_the_newest_and_the_programs_of_another_place_do_not_take_what_is_ready(tmp_path):
     offers = {"ruby-fcgi": "gem:fcgi"}
     system = System(tmp_path, offers, builds=["gem:fcgi"])

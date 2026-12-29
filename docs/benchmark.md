@@ -289,6 +289,34 @@ with the recommended packages again, is most of the time: the other five took 23
 the six in one command and left Rsymphony to the agent. Debian's own does not load, and to build it the library
 SYMPHONY asks for zlib, which its package in Debian does not say.
 
+**Set 7, the same mix** (s2, nanonext, Net::Pcap, Graph::Nauty, File::Raw::Hash, geoip2_c), drawn and frozen before
+pkgpls was tried with any of them, after what set 6 taught: pkgpls asks pkg-config what each new library is linked
+with. The same six models and goal, for the sum of two rounds. **Missed by one of six**: astra was faster alone. In
+all 24 runs all six loaded, and in the 12 with pkgpls one command of it got the six.
+
+| Model | Time, round 1 | Time, round 2 | Input tokens, both | Cost, both |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 1,089 → 108 s | 1,075 → 115 s | 1.07 → 0.20 M | $0.028 → $0.007 |
+| Claude Sonnet 5.6 | 769 → 119 s | 141 → 120 s | 0.31 → 0.17 M | $0.233 → $0.094 |
+| Claude Opus 5.6 | 176 → 120 s | 160 → 121 s | 0.24 → 0.15 M | $0.411 → $0.207 |
+| gpt-6-luna | 612 → 118 s | 768 → 116 s | 5.46 → 0.39 M | |
+| gpt-6.2-sol | 131 → 118 s | 125 → **127 s** | 0.93 → 0.59 M | |
+| gpt-6.3-astra | 113 → **132 s** | 243 → **251 s** | 0.64 → 0.45 M | |
+| **All** | **2,890 → 715 s** | **2,512 → 850 s** | **8.66 → 1.95 M** | |
+
+71% less time and 78% fewer input tokens in all, and 54% less money for the Claude models. Read it with this:
+
+- Five of the twelve runs without pkgpls took ten minutes or more, and they are most of both sums. In the other seven
+  pairs pkgpls took 9% less time and 37% fewer input tokens.
+- Four of those five installed Debian's recommended packages, and luna in round 1 compiled s2, which Debian has
+  ready. It is not a rule: Sonnet did it in three of its four
+  runs of sets 5 to 7. In the other one it made no mistake, and pkgpls was 15% faster for a third of the money.
+- luna's 4.55 M tokens without pkgpls in round 1 are mostly one question, whether a build had ended, asked again and
+  again. In round 2 it used 0.90 M.
+- Both runs of astra in round 2 took twice as long as in round 1, also inside one command of pkgpls (101 and 223 s).
+  Why is not known.
+- The languages were not built at the same time here either, for the reason given in set 6.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

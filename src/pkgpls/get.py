@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import IO
 
 from .distro import Distro
+from .memory import free
 from .runner import (
     HEADERS_OF_R,
     MAX_LOAD,
@@ -35,7 +36,6 @@ from .runner import (
     run,
     say,
     tail,
-    width_of_machine,
 )
 from .sources import COMPILED
 from .survey import provider
@@ -57,6 +57,7 @@ _COMPILERS_OF = {
     "gem": ("ruby.h",),
     "pypi": ("Python.h",),
 }
+MEMORY_OF_A_LANGUAGE = 640 * 1024 * 1024
 AT_ONCE = 60  # packages in one question to the package manager
 MAX_READ = 40  # sources of what others bring
 _OF_SYSTEM = ("/usr/bin/", "/bin/", "/usr/sbin/")
@@ -362,7 +363,7 @@ def get(
                     )
             left = [one for one in left if one.kind != "pypi"]
         kinds = [kind for kind in KINDS if any(one.kind == kind for one in left)]
-        most = min(wide or width_of_machine(), len(kinds))
+        most = min(wide or languages_at_once(), len(kinds))
         if most > 1:
             together(left, most)
         else:
@@ -370,6 +371,12 @@ def get(
                 repaired(kind, [one for one in left if one.kind == kind])
     got.seconds = time.monotonic() - start
     return got
+
+
+def languages_at_once() -> int:
+    """A project of R, Perl or Ruby is mostly C, one file after another, and takes much less memory
+    than one of Python or Rust can. One that is stopped for lack of it is built again, alone."""
+    return max(1, min(os.cpu_count() or 1, free() // MEMORY_OF_A_LANGUAGE))
 
 
 def building(kind: str, names: Sequence[str], python: str = "") -> list[str]:
