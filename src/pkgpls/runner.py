@@ -1175,9 +1175,15 @@ HEADERS_OF_R = _R_HEADERS
 def forecast_of(needs: Mapping[str, str | None], asked: Sequence[str], distro: Distro) -> set[str]:
     """The packages to have before the first try, those of the programs that it runs too."""
     forecast = _forecast(needs, asked, distro)
-    return forecast.now | {
+    now = forecast.now | {
         package for name, package in forecast.programs.items() if name in _AUTOTOOLS
     }
+    # gsl-config says how to link with GSL: with one of its headers these are the two words
+    configs = [name for name in asked if re.fullmatch(r"bin:.+-config", name)]
+    headers = [name for name in asked if name.endswith((".h", ".hpp"))] if configs else []
+    of_headers = {provider(name, distro) for name in headers}
+    now |= {p for name in configs if (p := provider(name, distro)) and p in of_headers}
+    return now
 
 
 def run(

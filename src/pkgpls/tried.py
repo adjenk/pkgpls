@@ -19,7 +19,9 @@ from pathlib import Path
 
 MAX_TESTS = 4  # seconds: tests that take minutes are not for here
 MAX_SAID = 1 << 20
+MAX_LINES, MAX_WIDE = 12, 110  # of a manual
 _NAME = "PKGPLS_NAME"
+_CODE_OF: dict[str, list[str]] = {}  # of the example that ran, for each package of R
 
 # The help that has the name of the package comes first, and then the others until one runs. What
 # their authors do not run by default, \\dontrun and \\donttest, is not run here either
@@ -38,7 +40,11 @@ for (one in unique(c(intersect(p, names(db)), names(db)))) {
     capture.output(suppressWarnings(suppressMessages(source(code, new.env(globalenv())))))
     NULL }, error = conditionMessage)
   setTimeLimit()
-  if (is.null(failed)) { cat("\\npkgpls-ran its own example", one, "\\n"); quit(status = 0) }
+  if (is.null(failed)) {
+    code <- readLines(code, warn = FALSE); code <- code[!grepl("^(###|[[:space:]]*#|$)", code)]
+    cat("\\n", paste0("pkgpls-code ", head(code, 12), "\\n"), sep = "")
+    cat("\\npkgpls-ran its own example", one, "\\n"); quit(status = 0)
+  }
   if (is.null(why)) why <- paste0(one, ": ", failed)
 }
 if (!is.null(why)) cat("\\npkgpls-not", gsub("\\n", " ", why), "\\n")
@@ -50,6 +56,45 @@ my $m = $ENV{PKGPLS_NAME}; (my $f = "$m.pm") =~ s{::}{/}g; require $f;
 _RUBY_SAYS = """
 s = Gem::Specification.find_all_by_name(ENV["PKGPLS_NAME"]).max_by(&:version)
 print Dir[s.gem_dir + "/README*"].min if s
+"""
+
+# The file of a gem has its name, or one with / or _ for -, or else is one that its folder has, or
+# is deeper: rcee_packaged_tarball is rcee/packaged_tarball. The
+# gems of Debian are not in the folder that they say, so each name is tried
+RUBY_LOADS = """n = "{0}"
+s = Gem::Specification.find_all_by_name(n).max_by(&:version)
+abort "the gem #{{n}} is not installed" unless s
+own = s.full_require_paths.flat_map {{ |d| Dir[d + "/*.{{rb,so}}"] }}
+own = own.map {{ |f| File.basename(f, ".*") }}.sort
+deep = s.full_require_paths.flat_map {{ |d| Dir[d + "/*/**/*.rb"].map {{ |f| f[d.size + 1..-4] }} }}
+deep = deep.select {{ |f| f.tr("/-", "__") == n.tr("-", "_") }}
+names = [n, n.tr("-", "/"), n.tr("-", "_"), n.delete_prefix("ruby-"), *own, *deep].uniq
+why = nil
+found = names.find do |f|
+  require f
+  true
+rescue LoadError => e
+  why = e if why.nil? || e.path != f
+  raise if e.path != f
+end
+raise why unless found
+puts "version #{{s.version}}"
+"""
+# What it adds to Ruby, for a README that shows no use: the methods of its modules, four levels down
+_RUBY_HAS = """
+seen = []
+walk = lambda do |mod, deep|
+  return if deep > 4 || seen.size > 11
+  own = mod.singleton_methods(false).sort
+  seen << "#{mod}.#{own.first(6).join(", .")}" if own.any?
+  mod.constants(false).sort.each do |c|
+    one = mod.const_get(c) rescue next
+    walk.(one, deep + 1) if one.is_a?(Module) && one.name.to_s.start_with?("#{mod}::")
+  end
+end
+new = (Object.constants - before).sort.map { |c| Object.const_get(c) }
+new.each { |one| walk.(one, 1) if one.is_a?(Module) }
+puts "pkgpls-require #{found}", seen.map { |one| "pkgpls-has #{one}" }
 """
 
 
@@ -86,6 +131,7 @@ def tried(kind: str, name: str) -> str:
         with tempfile.TemporaryDirectory(prefix="pkgpls-try-") as folder:
             _, said = _said(["Rscript", "-e", _R_TRIES], name, folder)
         if ran := re.search(r"^pkgpls-ran (.{1,80}?) *$", said, re.M):
+            _CODE_OF[name] = re.findall(r"^ ?pkgpls-code (.*)$", said, re.M)
             return f"{ran[1]} ran"
         stops = re.search(r"^pkgpls-not (.{1,160})", said, re.M)
         # It wants another package, that it only suggests: this says nothing of it
@@ -100,7 +146,7 @@ def _tested(built: Path, name: str) -> str:
     """Those of its tests that end in a few seconds in all: Game::Brandubh has 37 files, and some
     of them take ten."""
     files = sorted(file.name for file in (built / "t").glob("*.t"))
-    passed, start = 0, time.monotonic()
+    passed, skipped, start = 0, 0, time.monotonic()
     for file in files:
         left = MAX_TESTS - (time.monotonic() - start)
         if left <= 0:
@@ -110,8 +156,16 @@ def _tested(built: Path, name: str) -> str:
             break
         if code:
             return f"t/{file} of its own tests fails"
-        passed += not re.search(r"^1\.\.0\b", said, re.M)  # it skips all that it has
-    return f"{passed} of the {len(files)} files of its own tests ran and pass" if passed else ""
+        skips = bool(re.search(r"^1\.\.0\b", said, re.M))  # all that it has
+        passed, skipped = passed + (not skips), skipped + skips
+    if not passed:
+        return ""
+    # Opus 5.6 read the log to know why 14 of 48 had not run
+    left = len(files) - passed - skipped
+    why = [f"{skipped} skip themselves"] * bool(skipped)
+    why += [f"{left} not run, for the limit of {MAX_TESTS} s"] * bool(left)
+    rest = f", none failed ({', '.join(why)})" if why else ""
+    return f"{passed} of the {len(files)} files of its own tests ran and pass{rest}"
 
 
 def _built_at(module: str) -> Path | None:
@@ -133,3 +187,50 @@ def manual(kind: str, name: str) -> str:
     code, said = _said(programs[kind], name, "/")
     path = said.strip()
     return path if not code and "\n" not in path and path[:1] == "/" else ""
+
+
+def usage(kind: str, name: str) -> list[str]:
+    """The first lines of code that its own manual shows, so that no agent opens it to find them:
+    after `get` gpt-6-luna read the manuals of two Perl modules in six commands, and Haiku 5.5 took
+    ten to learn three packages of R. Of those it is the example that ran."""
+    if kind == "cran" and (code := _CODE_OF.get(name)):
+        return _short([f"library({name})", *code])
+    if kind == "cpan" and (path := manual(kind, name)):
+        with contextlib.suppress(OSError):
+            return _short(_synopsis(Path(path).read_text(errors="replace")))
+    if kind == "gem":
+        if path := manual(kind, name):
+            with contextlib.suppress(OSError):
+                if shown := _example(Path(path).read_text(errors="replace")):
+                    return _short(shown)
+        script = "before = Object.constants\n" + RUBY_LOADS.format(name) + _RUBY_HAS
+        _, said = _said(["ruby", "-e", script], name, "/")
+        needs = re.findall(r"^pkgpls-require (\S+)$", said, re.M)
+        return _short([f'require "{needs[0]}"', *_has(said)]) if needs else []
+    return []
+
+
+def _has(said: str) -> list[str]:
+    return [f"# it has {one}" for one in re.findall(r"^pkgpls-has (.+)$", said, re.M)]
+
+
+def _synopsis(pod: str) -> list[str]:
+    found = re.search(r"^=head1 +SYNOPSIS\s*\n(.*?)(?=^=|\Z)", pod, re.M | re.S)
+    # Code is what is indented. The rest is text for people
+    return [line for line in found[1].splitlines() if line[:1] in " \t"] if found else []
+
+
+def _example(readme: str) -> list[str]:
+    """The first Ruby in it that requires something. What has no require is often its Gemfile."""
+    for block in re.findall(r"^``` *ruby *\n(.*?)^```", readme, re.M | re.S):
+        if re.search(r"^\s*require ", block, re.M):
+            return str(block).splitlines()
+    return []
+
+
+def _short(lines: Sequence[str]) -> list[str]:
+    """It is text of others that an agent will read: a few lines, and nothing but printable."""
+    clean = ["".join(c for c in line.expandtabs(4) if c.isprintable()) for line in lines]
+    kept = [line.rstrip()[:MAX_WIDE] for line in clean if line.strip()][:MAX_LINES]
+    margin = min((len(line) - len(line.lstrip()) for line in kept), default=0)
+    return [line[margin:] for line in kept]

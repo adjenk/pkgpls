@@ -1129,6 +1129,13 @@ def test_the_header_and_the_compiler_of_java_are_in_the_jdk(release, package):
     assert {survey.provider(name, distro) for name in names} == {package}
 
 
+def test_what_no_list_of_files_has_of_maven_and_erlang():
+    for release in ("debian:13", "ubuntu:24.04"):
+        distro = find_distro(release)
+        assert survey.provider("bin:mvn", distro) == "maven"
+        assert survey.provider("erl_nif.h", distro) == "erlang-dev"
+
+
 _COAL = """\
   Preparing metadata (pyproject.toml): finished with status 'error'
   error: subprocess-exited-with-error

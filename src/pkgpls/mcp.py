@@ -164,7 +164,10 @@ def _instructions() -> str:
         "distro of the system the command ran on (by default, this machine's), then "
         "verify_packages once. Install what is official, run the command again, and repeat until "
         "it passes. Never install a package that is not official without asking the user. The "
-        "tools only read: installing is your command, under the user's permission settings."
+        "tools only read: installing is your command, under the user's permission settings. "
+        "To install packages of R, Perl, Ruby or Python that have native code, one command does "
+        "all of it, where the pkgpls program is installed: pkgpls get cran:NAME cpan:NAME "
+        "gem:NAME. It installs, builds, repairs and tries each one. Wait for it to end."
     )
 
 

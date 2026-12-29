@@ -148,3 +148,10 @@ def test_a_connection_that_broke_is_tried_once_more(monkeypatch):
 
     assert "404" in upstream.read_all([("gem", "none")], absent)["gem", "none"].unread
     assert len(calls) == 1
+
+
+def test_a_config_program_and_a_header_of_one_library_bring_it():
+    debian = find_distro("debian:13")
+    asks = ["bin:gsl-config", "gsl/gsl_rng.h", "stdio.h"]
+    assert upstream.packages_for("cran", "x", upstream.Source(asks), debian) == {"libgsl-dev"}
+    assert upstream.packages_for("cran", "x", upstream.Source(asks[:1]), debian) == set()

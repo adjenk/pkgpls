@@ -40,7 +40,7 @@ from .runner import (
 )
 from .sources import COMPILED
 from .survey import names_in, one_of_each, provider
-from .tried import manual, tried
+from .tried import RUBY_LOADS, manual, tried, usage
 from .upstream import CRAN, Source, packages_for, read_all
 from .verify import OFFICIAL, Check, verify
 
@@ -60,7 +60,9 @@ _COMPILERS_OF = {
     "pypi": ("Python.h",),
 }
 MEMORY_OF_A_LANGUAGE = 640 * 1024 * 1024
-MEMORY_OF_A_FILE = 800 * 1024 * 1024
+# A file of C++ with Eigen took 469 MB without debugging symbols, and one of C 114. What does not fit
+# is stopped by the guard and built again alone
+MEMORY_OF_A_FILE = 520 * 1024 * 1024
 TRIES_AT_ONCE = 3
 AT_ONCE = 60  # packages in one question to the package manager
 MAX_READ = 40  # sources of what others bring
@@ -82,25 +84,6 @@ _LIKE = {"ubuntu": "debian", "rhel": "fedora", "amazonlinux": "fedora", "tumblew
 
 _R_LOADS = 'library({0}); cat("version", as.character(packageVersion("{0}")), "\\n")'
 _PERL_LOADS = 'print "version ", {0}->VERSION // "", "\\n"'
-# The file of a gem has its name, or one with / or _ for -, or else is one that its folder has. The
-# gems of Debian are not in the folder that they say, so each name is tried
-_RUBY_LOADS = """n = "{0}"
-s = Gem::Specification.find_all_by_name(n).max_by(&:version)
-abort "the gem #{{n}} is not installed" unless s
-own = s.full_require_paths.flat_map {{ |d| Dir[d + "/*.{{rb,so}}"] }}
-own = own.map {{ |f| File.basename(f, ".*") }}.sort
-names = [n, n.tr("-", "/"), n.tr("-", "_"), n.delete_prefix("ruby-"), *own].uniq
-why = nil
-found = names.find do |f|
-  require f
-  true
-rescue LoadError => e
-  why = e if why.nil? || e.path != f
-  raise if e.path != f
-end
-raise why unless found
-puts "version #{{s.version}}"
-"""
 # A user that cannot write in the library of the system has one, that R makes only when it can ask
 _R_GETS = (
     "if (file.access(.libPaths()[1], 2)) {{ l <- Sys.getenv('R_LIBS_USER');"
@@ -125,6 +108,7 @@ class Wanted:
     error: str = ""  # why it does not load, and nothing if it does
     lacks: str = ""  # it loads, and says itself that a part of it is not there
     tried: str = ""  # what of its own was run, and how it ended
+    usage: list[str] = field(default_factory=list)  # a few lines of its own manual
     manual: str = ""  # the file that says how it is used, of one that brings nothing to run
 
     def __str__(self) -> str:
@@ -187,7 +171,7 @@ def loading(wanted: Wanted, python: str = "") -> list[str]:
     if wanted.kind == "cpan":
         return ["perl", f"-M{wanted.name}", "-e", _PERL_LOADS.format(wanted.name)]
     if wanted.kind == "gem":
-        return ["ruby", "-e", _RUBY_LOADS.format(wanted.name)]
+        return ["ruby", "-e", RUBY_LOADS.format(wanted.name)]
     return [python or "python3", "-c", _PYTHON_VERSION, wanted.name]
 
 
@@ -245,6 +229,7 @@ def get(
     unsaid: Callable[[float], Mapping[str, str]] = links_unsaid,
     use: Callable[[str, str], str] = tried,
     learn: Callable[[str, str], str] = manual,
+    show: Callable[[str, str], list[str]] = usage,
     progress: IO[str] | None = None,
     wide: int = 0,  # builds at the same time, or as many as this machine takes
 ) -> Got:
@@ -463,6 +448,7 @@ def get(
             def tries(one: Wanted) -> None:
                 one.tried = "" if one.lacks else use(one.kind, one.name)
                 one.manual = "" if one.tried else learn(one.kind, one.name)
+                one.usage = [] if one.lacks else show(one.kind, one.name)
 
             list(pool.map(tries, [one for one in wanted if not one.error]))
         for package in dict.fromkeys(got.installed):
@@ -542,6 +528,9 @@ def told(got: Got) -> list[str]:
     right = sum(not one.error for one in got.wanted)
     count = f"all {right}" if right == len(got.wanted) else f"{right} of {len(got.wanted)}"
     lines.append(f"{count} loaded just now, {got.seconds:.0f} s, log {got.log}")
+    for one in got.wanted:
+        if one.usage:
+            lines += [f"{one}, from its own manual:", *(f"  | {line}" for line in one.usage)]
     lines += [f"{one} is incomplete, it says: {one.lacks}" for one in got.wanted if one.lacks]
     if got.installed:
         lines.append(f"installed: {' '.join(dict.fromkeys(got.installed))}")

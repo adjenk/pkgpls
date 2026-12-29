@@ -281,3 +281,12 @@ def test_the_recipe_of_the_library_that_a_gem_builds_is_read():
     names = sources.names_of_source(_tar({"ext/k1/extconf.rb": "", "ext/k1/k1_recipe.rb": recipe}))
     assert {"bin:autoreconf", "bin:automake", "bin:libtoolize"} <= set(names)
     assert not sources.names_of_source(_tar({"ext/k1/extconf.rb": "", "lib/k1_recipe.rb": recipe}))
+
+
+def test_the_config_program_that_a_configure_looks_for_is_told():
+    find = sources._CONFIG_PROGRAM.findall
+    assert find("AC_PATH_PROG([GSL_CONFIG], [gsl-config])") == ["gsl-config"]
+    assert find("AC_CHECK_PROGS(XML, xml2-config)") == ["xml2-config"]
+    assert find("set dummy gsl-config; ac_word=$2") == ["gsl-config"]
+    assert find("AC_PATH_TOOL([PKG_CONFIG], [pkg-config])\nset dummy pkg-config;") == []
+    assert find("set dummy curl-config; ac_word=$2") == []

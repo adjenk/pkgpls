@@ -212,3 +212,33 @@ def test_the_plugin_starts_python_only_for_installs(tmp_path):
     assert run('{"command": "ls -la"}') == ""
     text = '{"command": "apt-get install \\"a\\\\nb\\" $HOME `id`"}'
     assert run(text) == f"called\n{text}"
+
+
+def test_an_install_of_many_recommended_packages_is_stopped_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(before, "package_manager", lambda: "apt")
+    asked = []
+
+    def run(argv):
+        if argv[0] != "apt-get":
+            return index("bash", "r-base")(argv)
+        asked.append(argv)
+        assert "-s" in argv  # apt only counts
+        return "Inst x (1 Debian)\n" * (180 if "--no-install-recommends" in argv else 1536)
+
+    def ask(command):
+        payload = {"session_id": "s", "tool_input": {"command": command}}
+        return before.answer(payload, "debian:13", run=run, folder=tmp_path / "seen")
+
+    out = ask("apt-get install -y r-base")["hookSpecificOutput"]
+    assert out["permissionDecision"] == "deny"
+    assert "1536 packages, and 1356 of them" in out["permissionDecisionReason"]
+    assert "it brings 180" in out["permissionDecisionReason"]
+    assert ask("apt-get install -y r-base") is None  # sent again, they are wanted
+    asked.clear()
+    assert ask("apt-get install -y --no-install-recommends r-base") is None and not asked
+
+
+def test_an_install_of_a_few_packages_is_not_stopped_for_the_recommended_ones():
+    few = "Inst x (1 Debian)\n" * 40
+    assert before.recommended("apt install gcc", ["gcc"], "apt", lambda argv: few) == ""
+    assert before.recommended("dnf install gcc", ["gcc"], "dnf", lambda argv: few * 9) == ""

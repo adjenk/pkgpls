@@ -29,9 +29,13 @@ def test_the_example_of_a_project_of_r_says_how_it_ended(monkeypatch, said, told
     [
         (
             [(0, "1..2\nok"), (0, "1..0 # SKIP"), (0, "ok")],
-            "2 of the 3 files of its own tests ran and pass",
+            "2 of the 3 files of its own tests ran and pass, none failed (1 skip themselves)",
         ),
-        ([(0, "ok"), (124, "")], "1 of the 3 files of its own tests ran and pass"),
+        (
+            [(0, "ok"), (124, "")],
+            "1 of the 3 files of its own tests ran and pass, none failed"
+            " (2 not run, for the limit of 4 s)",
+        ),
         ([(0, "ok"), (1, "not ok")], "t/2.t of its own tests fails"),
         ([(124, "")], ""),
     ],
@@ -67,3 +71,30 @@ def test_the_manual_of_a_perl_module_is_found():
         pytest.skip("this perl has no modules")
     assert "File/Spec.p" in tried.manual("cpan", "File::Spec")
     assert tried.manual("cpan", "No::Such::Module") == ""
+
+
+def test_the_manual_is_shown_in_a_few_lines(monkeypatch, tmp_path):
+    pod = tmp_path / "Simple.pm"
+    many = "".join(f"  line({n});\n" for n in range(30))
+    pod.write_text(f"=head1 SYNOPSIS\n\nText.\n\n  use X;\n\n    f(\x1b[1);\n{many}\n=head1 MORE\n")
+    monkeypatch.setattr(tried, "manual", lambda kind, name: str(pod))
+    shown = tried.usage("cpan", "X")
+    assert shown[:3] == ["use X;", "  f([1);", "line(0);"] and len(shown) == tried.MAX_LINES
+    pod.write_text("``` ruby\ngem 'x'\n```\n\n```ruby\nrequire 'x'\nX.go\n```\n")
+    assert tried.usage("gem", "x") == ["require 'x'", "X.go"]
+    pod.write_text("No code")
+    said = "pkgpls-require a/b\npkgpls-has A::B.go\n"
+    monkeypatch.setattr(tried, "_said", lambda argv, name, folder: (0, said))
+    assert tried.usage("gem", "a_b") == ['require "a/b"', "# it has A::B.go"]
+    assert tried.usage("cran", "x") == []
+
+
+def test_the_example_of_r_that_ran_is_shown(monkeypatch):
+    code = "\n pkgpls-code Tz <- Toeplitz$new(acf = acf)\npkgpls-code dim(Tz)\n"
+    said = f"{code}pkgpls-ran its own example T \n"
+    monkeypatch.setattr(tried, "_said", lambda argv, name, folder: (0, said))
+    monkeypatch.setattr(tried, "_CODE_OF", {})
+    assert tried.usage("cran", "SuperGauss") == []
+    assert tried.tried("cran", "SuperGauss") == "its own example T ran"
+    lines = ["library(SuperGauss)", "Tz <- Toeplitz$new(acf = acf)", "dim(Tz)"]
+    assert tried.usage("cran", "SuperGauss") == lines

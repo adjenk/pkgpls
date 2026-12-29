@@ -182,6 +182,13 @@ for, in that build only: the header it forgot, or as a warning what other system
 
 What a build gets for itself alone, and is told about in the report, now also covers:
 
+- `get` shows how to use each project that it installed, in a few lines: the example of R that ran, or the
+  first code of the manual of a Perl module or a gem.
+- `get` loads a gem whose file is in a folder, as `rcee/packaged_tarball`, and brings the library behind a
+  `gsl-config` before the first build. Each of the two cost a second build in every run of set 10.
+- The hook stops once an install by apt that brings 150 or more packages that are only recommended, and says
+  how many are needed. The same command sent again goes through.
+- `mvn` and `erl_nif.h` have a package on Debian and Ubuntu.
 - An older tool that the source was written for: setuptools, pybind11 or Cython below the release
   that broke it, and the policy that CMake 4 asks for.
 - Compiler flags, added to Python's own: a warning that a project's `-Werror` made an error, C as it

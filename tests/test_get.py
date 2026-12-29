@@ -68,6 +68,7 @@ class System:
                 "load": self.load,
                 "use": lambda kind, name: "",
                 "learn": lambda kind, name: "",
+                "show": lambda kind, name: [],
                 **more,
             },
         )

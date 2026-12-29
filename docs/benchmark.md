@@ -381,6 +381,37 @@ at most one command after `get`, which only luna's first run and astra's second 
   a browser beside the measurement. In the second we had started the box in a way that let no command in.
 - Two rounds for each model are few: luna alone took 1,077 s and then 418 s.
 
+**Set 10, the same mix** (git2r, RDieHarder, SuperGauss, B::Utils, Markdown::Simple, rcee_packaged_tarball), with the same
+rules. All six work in all 24 runs, on both sides.
+
+| Model | Time, round 1 | Time, round 2 | Time, both | Input tokens, both | Cost, both | Commands after `get` |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 405 → 242 s | 540 → 209 s | −52% | 1.36 → 0.86 M | $0.046 → $0.024 | 4, 16 |
+| Claude Sonnet 5.6 | 395 → 184 s | 358 → 248 s | −43% | 0.50 → **0.58 M** | $0.396 → $0.343 | 4, 10 |
+| Claude Opus 5.6 | 696 → 212 s | 1,491 → 216 s | −80% | 1.15 → 0.33 M | $1.589 → $0.641 | 5, 6 |
+| gpt-6-luna | 476 → 223 s | 950 → 176 s | −72% | 7.96 → 0.60 M | | 10, 7 |
+| gpt-6.2-sol | 189 → 181 s | 254 → 193 s | −16% | 2.65 → 0.61 M | | 8, 6 |
+| gpt-6.3-astra | 198 → 185 s | 165 → **178 s** | **0%** | 0.94 → **1.02 M** | | 1, 4 |
+| **All** | **2,359 → 1,227 s** | **3,758 → 1,220 s** | **−60%** | **14.56 → 3.99 M** | | |
+
+60% less time, 73% fewer input tokens and, for the Claude models, 50% less cost. **The goal was missed in three of its
+parts.** As many projects work as without pkgpls, but astra was not faster, where the goal was 30%, astra and Sonnet read more
+tokens than alone, by 8% and 16%, and only one run of twelve had at most one command after `get`. Read it with this:
+
+- In seven of the twelve runs without pkgpls the model installed Debian's recommended packages, for 113 to 686 s. In the five
+  pairs without them, pkgpls took 37% less time and 55% fewer input tokens.
+- `get` had two errors in every run. It said that rcee_packaged_tarball does not load, for its file is
+  `rcee/packaged_tarball`, and built it again, and most of what the models did afterwards was to look into that. And it did not
+  see that RDieHarder asks for `gsl-config`, and built it twice.
+- **Alone, Opus delivered more in the second round.** It says that six generators of RDieHarder give wrong numbers with no
+  error, found a function that has the name of one of R's, and corrected it. With pkgpls it used the same version and
+  noticed nothing. We have not checked that claim. Part of the time that it saved with pkgpls was work that it did not do.
+- astra alone downloads the sources and compiles while Debian's packages are being installed. `get` waits for them.
+- Haiku's first run with pkgpls was repeated, and the new one counts. We had run our own tests beside the first, and that was
+  decided before the repetition: 322 s, 0.78 M tokens, 18 commands after `get`. With it Haiku would have 44% less time and
+  3% more tokens.
+- Small checks of ours, of some 13 s, also ran beside Opus's first run without pkgpls, which took 696 s. It was not repeated.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

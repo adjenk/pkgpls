@@ -885,6 +885,7 @@ Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/p
 - **0.6:** maps refreshed every week again.
 - **0.7:** the dev container feature on ghcr.io.
 - Next, from what the benchmark showed that we do worse: [docs/improvements.md](docs/improvements.md).
+- Every language, and how far each one is: [docs/languages.md](docs/languages.md).
 - Further out, with what was measured so far: [docs/frontier.md](docs/frontier.md).
 
 New here? Four small first PRs, in shell only: run the build tests of

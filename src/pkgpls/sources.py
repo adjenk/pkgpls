@@ -62,6 +62,13 @@ _ASKED_BY_AUTOCONF = re.compile(r"\bPKG_CHECK_MODULES\(\[?\s*\w+\]?\s*,\s*\[?\s*
 _ASKED_BY_HAND = re.compile(
     r"\bPKG_CONFIG\b[}\"')]{0,3}((?:\s+--[\w-]+)*\s+--(?:cflags|libs|exists|modversion)\b[^\n;|&)`<>]{1,200})"
 )
+# RDieHarder asks for gsl-config and for nothing else of GSL. In a script that Autoconf made, the
+# name comes after "set dummy". pkg-config is not one of a library, and curl-config is in a package
+# of Debian that is not the one of -lcurl, and they conflict
+_CONFIG_PROGRAM = re.compile(
+    r"(?:\bAC_(?:PATH|CHECK)_(?:PROGS?|TOOL)\(\s*\[?\w+\]?\s*,\s*\[?|\bset dummy )"
+    r"(?!curl-|\S*pkg-?config)([a-z][\w.+-]{0,40}-config)\b"
+)
 _OF_PKG_CONFIG = re.compile(r"[A-Za-z][\w+.-]{0,59}")
 # rbsecp256k1 builds a library of its own, and the recipe of that is beside its extconf.rb
 _RUNS_AUTOTOOLS = re.compile(r"(?<![\w-])(?:autogen\.sh|autoreconf)(?![\w-])")
@@ -315,6 +322,7 @@ def names_of_source(archive: bytes) -> list[str]:
             names |= {f"-l{a or b}": None for a, b in _LINKED_BY_OTHERS.findall(text)}
             names |= {f"pc:{name}": None for name in _ASKED_BY_AUTOCONF.findall(text)}
             names |= {f"pc:{next(filter(None, m.groups()))}": None for m in _MODULE.finditer(text)}
+            names |= {f"bin:{name}": None for name in _CONFIG_PROGRAM.findall(text)}
             for question in _ASKED_BY_HAND.findall(text):
                 words = [word.strip("\\\"'") for word in question.split()]
                 modules = [word for word in words if _OF_PKG_CONFIG.fullmatch(word)]

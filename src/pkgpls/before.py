@@ -62,6 +62,10 @@ _PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]*[A-Za-z0-9+]")
 _WRAPPERS = {"sudo", "env", "nice", "time", "command", "exec", "doas"}
 MAX_NAMES, MAX_COMMAND = 60, 20_000
 MAX_ASKED = 8  # zypper takes seconds for each
+# Packages that are only recommended, from which on an install is stopped once to say so. In set
+# 5 of our benchmark three models waited 11 minutes for them, one of them for 1,536 packages, where
+# the three that left the recommended ones out waited one minute, one of them for 180
+MANY_RECOMMENDED = 150
 
 
 def to_install(command: str) -> tuple[str, list[str]]:
@@ -200,7 +204,10 @@ def answer(
     if not names or not release or manager != package_manager():
         return None
     absent = missing(names, manager, run)
-    if not absent or not _first_time(session, command, folder):
+    if not absent:
+        heavy = recommended(command, names, manager, run)
+        return _stop(heavy) if heavy and _first_time(session, command, folder) else None
+    if not _first_time(session, command, folder):
         return None
     distro = find_distro(release)
     reason = "\n".join(
@@ -213,6 +220,31 @@ def answer(
         ]
     )
     return _stop(reason)
+
+
+def recommended(command: str, names: Sequence[str], manager: str, run: Run = _run) -> str:
+    """What to say of an install by apt that brings many packages that nothing needs, or nothing.
+    apt itself counts them, and installs nothing for it."""
+    if manager != "apt" or "recommends" in command.lower():
+        return ""
+    simulate = ["apt-get", "install", "-s", "-q"]
+    whole = _installed_by(run([*simulate, *names]))
+    if whole < MANY_RECOMMENDED:
+        return ""
+    lean = _installed_by(run([*simulate, "--no-install-recommends", *names]))
+    if not lean or whole - lean < MANY_RECOMMENDED:
+        return ""
+    return (
+        f"pkgpls stopped this install before it ran: it brings {whole} packages, and"
+        f" {whole - lean} of them are only recommended, not needed. With --no-install-recommends"
+        f" it brings {lean} and takes much less time. Add that, with ca-certificates if something"
+        " is downloaded later. If the recommended ones are wanted, the same command sent again is"
+        " not stopped."
+    )
+
+
+def _installed_by(simulated: str) -> int:
+    return len(re.findall(r"^Inst ", simulated, re.MULTILINE))
 
 
 def _stop(reason: str) -> dict[str, Any]:

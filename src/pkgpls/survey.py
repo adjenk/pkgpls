@@ -1165,6 +1165,10 @@ _DEVELOPMENT = {
         "amazonlinux": "java-25-amazon-corretto-devel",
         "arch": "jdk-openjdk",
     },
+    # Chosen among alternatives too. The others have it in their lists
+    "bin:mvn": {"debian": "maven", "ubuntu": "maven"},
+    # In a folder of Erlang's own, where rebar3 and elixir_make look: bcrypt, exqlite
+    "erl_nif.h": {"debian": "erlang-dev", "ubuntu": "erlang-dev"},
     # nodejs-common has only the wrapper that looks for them
     "bin:npm": {"opensuse": "npm-default", "tumbleweed": "npm-default"},
     "bin:npx": {"opensuse": "npm-default", "tumbleweed": "npm-default"},
