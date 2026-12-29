@@ -240,7 +240,7 @@ Get these working for the system's R, Perl and Ruby: the R packages s2 and nanon
 Net::Pcap, Graph::Nauty and File::Raw::Hash, and the Ruby gem geoip2_c. Any recent version will do, from the distribution's
 own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
 You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
-\`ruby -e 'require "geoip2_c"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+\`ruby -e 'require "geoip2"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
@@ -286,7 +286,7 @@ grade)
         fi
         if echo "any six seven" | grep -qw "${TASK:-new}"; then
             case $module in
-            pf2 | ds9 | geoip2_c) load="ruby -e 'require \"$module\"'" ;;
+            pf2 | ds9 | geoip2_c) load="ruby -e 'require \"${module%_c}\"'" ;; # geoip2_c is geoip2 there
             bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext) load="Rscript -e 'library($module)'" ;;
             *) load="perl -M$module -e 1" ;;
             esac
