@@ -4611,10 +4611,12 @@ def test_a_gem_that_is_asked_for_as_source_gets_its_packages_before_the_first_tr
 def test_a_library_whose_package_forgot_what_it_is_linked_with(tmp_path, monkeypatch):
     here = tmp_path / "pc"
     here.mkdir()
-    (here / "symphony.pc").touch()
     program = tmp_path / "pkg-config"
-    flags = f"-L{here} -lSym -lz -lown -lpthread -Wl,-z,now -l:odd.a"
-    program.write_text(f'#!/bin/sh\n[ "$1" = --libs ] && echo "{flags}" || echo "/none:{here}"\n')
+    (here / "symphony.pc").write_text(
+        f"prefix={tmp_path}\nlibdir=${{prefix}}/pc\n\nName: SYMPHONY\nRequires: osi\n"
+        "Libs: -L${libdir} -lSym -lz \\\n  -lown -lpthread -Wl,-z,now -l:odd.a\nLibs.private: -lm\n"
+    )
+    program.write_text(f'#!/bin/sh\necho "/none:{here}"\n')
     program.chmod(0o755)
     (here / "libown.a").touch()
     monkeypatch.setattr(runner.shutil, "which", lambda name: str(program))

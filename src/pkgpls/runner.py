@@ -3019,39 +3019,46 @@ def links_unsaid(since: float) -> list[str]:
     """What the libraries that came since then are linked with, and is not here.
 
     Debian's coinor-libsymphony-dev asks for -lz and does not depend on it. The project then says
-    that it cannot find SYMPHONY, and nothing of zlib.
+    that it cannot find SYMPHONY, and nothing of zlib. The files are read, for gRPC brings 200 and
+    pkg-config takes half a minute to say it of each one.
     """
     if not (program := shutil.which("pkg-config")):
         return []
+    try:
+        done = subprocess.run(  # noqa: S603  # fixed words
+            [program, "--variable", "pc_path", "pkg-config"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=9,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    flags: dict[str, None] = {}
+    for folder in filter(None, done.stdout.strip().split(":")):
+        for file in sorted(Path(folder).glob("*.pc")):
+            with contextlib.suppress(OSError):
+                if file.stat().st_ctime >= since:  # when it came here, not when it was made
+                    flags |= dict.fromkeys(_linked_by(file.read_text(errors="replace")))
+    places = [Path(flag[2:]) for flag in flags if flag.startswith("-L")]
+    lacking = []
+    for flag in flags:
+        name = flag[2:]
+        if not re.fullmatch(r"-l[\w.+-]+", flag) or _has_library(name):
+            continue
+        if not any((at / f"lib{name}{end}").exists() for at in places for end in (".so", ".a")):
+            lacking.append(flag)
+    return lacking
 
-    def ask(*words: str) -> list[str]:
-        try:
-            done = subprocess.run(  # noqa: S603  # fixed words, and the names of files that are here
-                [program, *words],
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=9,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            return []
-        return done.stdout.split()
 
-    folders = "".join(ask("--variable", "pc_path", "pkg-config")).split(":")
-    lacking: dict[str, None] = {}
-    for file in sorted(file for folder in folders if folder for file in Path(folder).glob("*.pc")):
-        with contextlib.suppress(OSError):
-            if file.stat().st_ctime < since:  # when it came here, not when it was made
-                continue
-        flags = ask("--libs", file.stem)
-        places = [Path(flag[2:]) for flag in flags if flag.startswith("-L")]
-        for flag in flags:
-            name = flag[2:]
-            if not re.fullmatch(r"-l[\w.+-]+", flag) or _has_library(name):
-                continue
-            if not any((at / f"lib{name}{end}").exists() for at in places for end in (".so", ".a")):
-                lacking[flag] = None
-    return list(lacking)
+def _linked_by(module: str) -> list[str]:
+    """The flags of the Libs of a file of pkg-config, with its own variables in their place."""
+    said: dict[str, str] = {}
+    for line in module.replace("\\\n", " ").splitlines():
+        if match := re.match(r"\s*([\w.]+)\s*(=|:)\s*(.*)", line):
+            value = re.sub(r"\$\{([\w.]+)\}", lambda one: said.get(one[1], ""), match[3])
+            said[match[1] if match[2] == "=" else f"{match[1]}:"] = value
+    return said.get("Libs:", "").split()
 
 
 def _version_of(python: str) -> str:
