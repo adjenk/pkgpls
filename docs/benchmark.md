@@ -269,8 +269,9 @@ pkgpls does. pkgpls does not compile faster than an agent that knows this. With 
 `sleep 600` beside a command that had ended after two, and every model had to install `patch` by hand.
 
 **Set 6, the same mix** (Rsymphony, sacRebleu, Search::Xapian, Net::Libdnet, QR::Code, ds9), drawn and frozen
-before pkgpls was tried with any of them, after what set 5 taught: the languages are built at the same time, and
-the help says how long it takes. The same six models and goal, one run each. **Missed by one of six**: astra was
+before pkgpls was tried with any of them, after what set 5 taught: `patch` comes from the start, and the help says
+how long it takes. It can also build the languages at the same time now, but in these runs it did not: it asks
+for 1.5 GB for each build, and the box has 2.3 GB in all. The same six models and goal, one run each. **Missed by one of six**: astra was
 faster alone. In all twelve runs all six loaded.
 
 | Model | Time | Input tokens | Output tokens | Cost |
