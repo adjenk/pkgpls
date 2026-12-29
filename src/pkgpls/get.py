@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -259,33 +260,41 @@ def get(
             got.refused += report.refused
             return report
 
-        def try_together(ones: Sequence[Wanted]) -> None:
-            """The languages do not wait for each other: R, Perl and Ruby compile at the same time,
-            each once and as it is. What does not load then is built alone, and repaired."""
-            kinds = [kind for kind in KINDS if any(one.kind == kind for one in ones)]
-            most = min(wide or width_of_machine(), len(kinds))
-            if most < 2:
-                return
+        def repaired(kind: str, ones: Sequence[Wanted]) -> None:
+            say(progress, f"from {KINDS[kind]}: {' '.join(one.name for one in ones)}")
+            report = make(building(kind, [one.name for one in ones], python))
+            if look(ones, KINDS[kind]):
+                got.reports.append(report)
 
-            def one_try(kind: str) -> bytes:
-                names = [one.name for one in ones if one.kind == kind]
+        def together(ones: Sequence[Wanted], most: int) -> None:
+            """The languages do not wait for each other: R, Perl and Ruby compile at the same time,
+            first as they are. What does not load then is built with repairs while the others go
+            on, one language at a time, for only these use the package manager."""
+            turn = threading.Lock()
+
+            def one_language(kind: str) -> bytes:
+                mine = [one for one in ones if one.kind == kind]
                 with tempfile.TemporaryFile() as part:
-                    execute(building(kind, names, python), part)
+                    execute(building(kind, [one.name for one in mine], python), part)
                     part.seek(0)
-                    return part.read()
+                    said = part.read()
+                if failed := look(mine, KINDS[kind]):
+                    with turn:
+                        repaired(kind, failed)
+                return said
 
             say(progress, f"{most} builds at the same time: {' '.join(map(str, ones))}")
             with ThreadPoolExecutor(most) as pool:
-                for said in pool.map(one_try, kinds):
+                for said in pool.map(one_language, dict.fromkeys(one.kind for one in ones)):
                     log.write(said)
-            for kind in kinds:
-                look([one for one in ones if one.kind == kind], KINDS[kind])
 
         def ahead(rest: Sequence[Wanted], needs: set[str]) -> set[str]:
             """The packages that their sources ask for, and what the distribution has of what they
             depend on. What their installers are goes to `needs`."""
             for one in rest:
                 needs.update(_INSTALLERS[one.kind])
+                if one.kind == "gem":  # mini_portile2 changes the library that it builds with it
+                    needs.add("bin:patch")
             sources = read([(one.kind, one.name) for one in rest])
             brought = {b for source in sources.values() for b in source.brings if is_named(b)}
             brought -= set(sources)
@@ -339,22 +348,21 @@ def get(
             make(loading(one, python))
             look([one], f"{distro.id}, ready")
         left = [one for one in left if one.error or not one.origin]
-        try_together([one for one in left if one.kind != "pypi" or python])
-        for kind in KINDS:
-            ones = [one for one in left if one.kind == kind and (one.error or not one.origin)]
-            if not ones:
-                continue
-            if kind == "pypi" and not python:
-                for one in ones:
+        if not python:
+            for one in left:
+                if one.kind == "pypi":
                     one.error = (
                         f"{distro.id} does not have it ready. For PyPI's, give the Python of a"
                         " virtual environment: pkgpls get --python /venv/bin/python ..."
                     )
-                continue
-            say(progress, f"from {KINDS[kind]}: {' '.join(one.name for one in ones)}")
-            report = make(building(kind, [one.name for one in ones], python))
-            if look(ones, KINDS[kind]):
-                got.reports.append(report)
+            left = [one for one in left if one.kind != "pypi"]
+        kinds = [kind for kind in KINDS if any(one.kind == kind for one in left)]
+        most = min(wide or width_of_machine(), len(kinds))
+        if most > 1:
+            together(left, most)
+        else:
+            for kind in kinds:
+                repaired(kind, [one for one in left if one.kind == kind])
     got.seconds = time.monotonic() - start
     return got
 

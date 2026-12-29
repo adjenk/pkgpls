@@ -6,7 +6,7 @@
 takes what the distribution has compiled, builds the rest from source, loads each one and says so. The six
 projects of the benchmark's fourth set take 51 s this way and about four minutes from source, with no agent.
 What has to be compiled for R, Perl and Ruby is built at the same time, where the memory and the
-processors allow it, and only what does not load then is built again alone, with repairs.
+processors allow it, and what does not load then is repaired while the others go on.
 
 A build that says "patch(1) or git(1) is required" is answered with the package of `patch`.
 
