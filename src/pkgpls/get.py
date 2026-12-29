@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
@@ -32,6 +33,7 @@ from .runner import (
     run,
     say,
     tail,
+    width_of_machine,
 )
 from .sources import COMPILED
 from .survey import provider
@@ -207,6 +209,7 @@ def get(
     read: Callable[[Sequence[tuple[str, str]]], dict[tuple[str, str], Source]] = read_all,
     where: Callable[[str], str | None] = shutil.which,
     progress: IO[str] | None = None,
+    wide: int = 0,  # builds at the same time, or as many as this machine takes
 ) -> Got:
     start = time.monotonic()
     descriptor, path = tempfile.mkstemp(prefix="pkgpls-get-", suffix=".log")
@@ -255,6 +258,28 @@ def get(
             got.installed += report.installed
             got.refused += report.refused
             return report
+
+        def try_together(ones: Sequence[Wanted]) -> None:
+            """The languages do not wait for each other: R, Perl and Ruby compile at the same time,
+            each once and as it is. What does not load then is built alone, and repaired."""
+            kinds = [kind for kind in KINDS if any(one.kind == kind for one in ones)]
+            most = min(wide or width_of_machine(), len(kinds))
+            if most < 2:
+                return
+
+            def one_try(kind: str) -> bytes:
+                names = [one.name for one in ones if one.kind == kind]
+                with tempfile.TemporaryFile() as part:
+                    execute(building(kind, names, python), part)
+                    part.seek(0)
+                    return part.read()
+
+            say(progress, f"{most} builds at the same time: {' '.join(map(str, ones))}")
+            with ThreadPoolExecutor(most) as pool:
+                for said in pool.map(one_try, kinds):
+                    log.write(said)
+            for kind in kinds:
+                look([one for one in ones if one.kind == kind], KINDS[kind])
 
         def ahead(rest: Sequence[Wanted], needs: set[str]) -> set[str]:
             """The packages that their sources ask for, and what the distribution has of what they
@@ -314,8 +339,9 @@ def get(
             make(loading(one, python))
             look([one], f"{distro.id}, ready")
         left = [one for one in left if one.error or not one.origin]
+        try_together([one for one in left if one.kind != "pypi" or python])
         for kind in KINDS:
-            ones = [one for one in left if one.kind == kind]
+            ones = [one for one in left if one.kind == kind and (one.error or not one.origin)]
             if not ones:
                 continue
             if kind == "pypi" and not python:

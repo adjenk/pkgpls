@@ -1,4 +1,5 @@
 import io
+import threading
 from pathlib import Path
 
 import pytest
@@ -63,7 +64,7 @@ class System:
             read=lambda ones: {one: self.sources.get(one, Source(["compiled"])) for one in ones},
             where=self.programs.get,
             progress=io.StringIO(),
-            **more,
+            **{"wide": 1, **more},
         )
 
 
@@ -123,6 +124,24 @@ def test_a_ready_package_that_does_not_load_is_repaired_and_then_compiled(tmp_pa
 
     system.build = build
     assert origins(system.get("cran:x1")) == {"cran:x1": "CRAN"}
+
+
+def test_the_languages_are_built_at_the_same_time_and_what_fails_is_repaired_alone(tmp_path):
+    system = System(tmp_path, {}, builds=["gem:pf2"])
+    both, real = threading.Barrier(2, timeout=5), system.execute
+
+    def execute(argv, log):
+        if argv[0] in ("Rscript", "cpanm", "gem"):
+            both.wait()  # breaks if one waits for the end of the other
+            log.write(f"{argv[0]} was here\n".encode())
+            system.here |= {"cran:fw"} if argv[0] == "Rscript" else set()
+        return real(argv, log)
+
+    system.execute = execute
+    got = system.get("cran:fw", "gem:pf2", wide=2)
+    assert origins(got) == {"cran:fw": "CRAN", "gem:pf2": "rubygems.org"}
+    assert [command[0] for command in system.built] == ["gem"]
+    assert "Rscript was here\ngem was here" in got.log.read_text()
 
 
 def test_the_newest_and_the_programs_of_another_place_do_not_take_what_is_ready(tmp_path):

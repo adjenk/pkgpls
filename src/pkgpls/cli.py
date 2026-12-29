@@ -794,6 +794,9 @@ All in one command, whatever the language. Root, or sudo without a password, is 
 
 System packages come only from the distribution's own signed repositories. The end has one line for
 each: it was loaded just now, its version and where it came from. There is nothing left to check.
+
+It takes one to six minutes: run it in the foreground, with a limit of ten. It returns as soon as it
+ends, and a fixed sleep beside it waits for longer.
 """
 
 

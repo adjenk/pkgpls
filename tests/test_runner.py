@@ -76,7 +76,9 @@ CURL = {"libgsl-dev": "fatal error: gsl/gsl_math.h: No such file or directory"}
 def _root(monkeypatch):
     monkeypatch.setattr(runner, "is_root", lambda: True)
     monkeypatch.setattr(runner, "source_of", lambda name, version: b"")
-    monkeypatch.setattr(runner, "_width", lambda: 1)  # and two or more where a test is about it
+    monkeypatch.setattr(
+        runner, "width_of_machine", lambda: 1
+    )  # and two or more where a test is about it
     monkeypatch.setattr(runner, "_ccache", lambda: "")
     monkeypatch.setattr(runner, "_is_here", lambda program: True)
     monkeypatch.setattr(runner.processor, "small_index", lambda command: "")
@@ -570,7 +572,7 @@ class Undeclared(Machine):
 
 def test_pip_is_given_no_limits_for_a_build_that_is_not_isolated(monkeypatch):
     """It refuses them together: "--build-constraint cannot be used with --no-build-isolation"."""
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     here = []
 
     def settle(command, folder, execute):
@@ -717,7 +719,7 @@ NEED_GSL = ("libgsl-dev", "fatal error: gsl/gsl_math.h: No such file or director
 
 
 def test_projects_are_built_at_the_same_time_and_the_command_installs_them(monkeypatch, capsys):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     machine = Wide({"one": NEED_ZLIB, "two": NEED_GSL})
     report = machine.run(THREE)
     builds = [call for call in machine.calls if "wheel" in call]
@@ -731,7 +733,7 @@ def test_projects_are_built_at_the_same_time_and_the_command_installs_them(monke
 
 
 def test_what_cannot_be_built_does_not_hold_the_others(monkeypatch):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     machine = Wide({"one": NEED_ZLIB, "two": ("never", "error: this is not C")})
     report = machine.run(THREE)
     assert report.code == 1 and list(report.failed) == ["pypi:two"]
@@ -752,7 +754,7 @@ def _chosen(name, version, file, **more):
 
 
 def test_pip_chooses_the_versions_while_the_projects_are_built(monkeypatch):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     machine = Wide({})
     machine.chosen = {
         "install": [
@@ -773,7 +775,7 @@ def test_pip_chooses_the_versions_while_the_projects_are_built(monkeypatch):
 
 
 def test_nothing_is_built_ahead_when_pip_would_not_keep_it(monkeypatch):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     machine = Wide({})
     assert machine.run([*THREE, "--no-cache-dir"]).code == 0
     assert not any("wheel" in call for call in machine.calls)
@@ -781,7 +783,7 @@ def test_nothing_is_built_ahead_when_pip_would_not_keep_it(monkeypatch):
 
 def test_the_width_is_what_the_machine_has_room_for(monkeypatch):
     monkeypatch.undo()
-    assert 1 <= runner._width() <= runner.MAX_WIDE
+    assert 1 <= runner.width_of_machine() <= runner.MAX_WIDE
 
 
 @pytest.mark.parametrize("qt, package", [("5", "qtbase5-dev"), ("6", "qt6-base-dev")])
@@ -844,7 +846,7 @@ def test_no_more_builds_than_there_is_memory_for(monkeypatch):
     monkeypatch.setattr(runner, "_processors", lambda: list(range(16)))
     for builds, width in ((0, 1), (1, 1), (2, 2), (9, runner.MAX_WIDE)):
         monkeypatch.setattr(runner, "_free", lambda n=builds: n * runner.MEMORY_OF_A_BUILD)
-        assert runner._width() == width
+        assert runner.width_of_machine() == width
 
 
 def test_a_build_is_killed_before_the_programs_of_the_user(tmp_path):
@@ -1330,7 +1332,7 @@ def test_a_setup_py_older_than_setuptools_81_is_built_with_the_one_before(said):
 
 def test_a_long_build_is_not_repeated_when_nothing_was_found_for_it(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "LONG", -1)
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     built = {"big": 0, "small": 0}
 
     def execute(argv, log):
@@ -1519,7 +1521,7 @@ def test_a_source_from_before_the_newest_tools_gets_the_ones_before():
 
 
 def test_a_short_build_does_not_wait_for_a_long_one(monkeypatch):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     small_is_built = Event()
     tries = []
 
@@ -1548,7 +1550,7 @@ def test_a_short_build_does_not_wait_for_a_long_one(monkeypatch):
 
 
 def test_what_one_brings_is_for_another_that_had_nothing_left_to_try(monkeypatch):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     machine = Wide({"one": ("libgsl-dev", "error: some library is missing"), "two": NEED_GSL})
     assert machine.run(THREE).code == 0
 
@@ -1626,7 +1628,7 @@ def test_a_rust_project_gets_what_its_crates_need_before_its_first_build():
 
 
 def test_what_was_built_is_installed_before_the_longest_ends(monkeypatch, capsys):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     monkeypatch.setattr(runner, "PATIENCE", 0.1)
     monkeypatch.setattr(runner, "_settle", lambda *_: ("", b""))
     machine = Wide({})
@@ -1645,7 +1647,7 @@ def test_what_was_built_is_installed_before_the_longest_ends(monkeypatch, capsys
 
 
 def test_what_was_built_does_not_wait_for_the_versions_of_all(monkeypatch, capsys):
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     monkeypatch.setattr(runner, "PATIENCE", 0.1)
     ended = threading.Event()
     monkeypatch.setattr(runner, "_settle", lambda *_: (ended.wait(20), ("", b""))[1])
@@ -1796,7 +1798,7 @@ def test_a_compiler_without_memory_has_the_last_word_on_its_size(monkeypatch, tm
 
 def test_a_build_with_torch_has_the_release_that_will_be_installed(monkeypatch):
     monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     seen = {}
     ended = threading.Event()
 
@@ -1837,7 +1839,7 @@ def test_a_build_that_did_not_declare_torch_gets_the_release_that_will_be_instal
 ):
     """aihwkit: it has PyTorch among what it needs to run, and not among what its build needs."""
     monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     here, seen, calls = [], [], []
 
     def settle(command, folder, execute):
@@ -1876,7 +1878,7 @@ def test_a_build_that_did_not_declare_torch_gets_the_release_that_will_be_instal
 
 def test_what_a_project_forgot_to_declare_is_not_looked_for_among_packages(monkeypatch):
     """aihwkit's build was tried again each time that another project got a package."""
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     machine = Wide({"two": NEED_ZLIB, "three": NEED_GSL})
     plain, tried = machine.execute, []
     order, apart = [], threading.Event()
@@ -1902,7 +1904,7 @@ def test_what_a_project_forgot_to_declare_is_not_looked_for_among_packages(monke
 def test_the_others_are_built_while_torch_is_installed(monkeypatch):
     """It took 8 minutes, and a project that was ready to be tried again waited for it."""
     monkeypatch.delenv("CMAKE_TOOLCHAIN_FILE", raising=False)
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     here, order, others = [], [], threading.Event()
 
     def settle(command, folder, execute):
@@ -3544,7 +3546,7 @@ def test_what_was_compiled_alone_is_told(monkeypatch):
 
 def test_two_builds_in_one_folder_are_not_asked_of_a_project(monkeypatch):
     """pkgpls made setuptools run spt3g's CMake twice at the same time, in the same folder."""
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     machine = Wide({})
     machine.sources = {"pypi:two": [runner.ONE_BY_ONE]}
     report = runner.run(
@@ -3839,7 +3841,7 @@ def test_a_source_of_the_cython_before_3_gets_its_rules(monkeypatch, said, befor
     monkeypatch.setattr(runner, "_day_for", lambda *given: "2025-04-05")
     monkeypatch.setattr(runner, "_takes_a_day", lambda python: True)
     monkeypatch.setattr(runner, "_development_of", lambda *given: "")
-    monkeypatch.setattr(runner, "_width", lambda: 2)  # two are built side by side
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)  # two are built side by side
     tries, given = [], []
 
     def execute(argv, log):
@@ -3909,7 +3911,7 @@ def test_two_things_that_were_not_declared_are_said_one_after_the_other(monkeypa
     """Of a project that is built beside others, as sesame with scipy and then an old exec()."""
     monkeypatch.setattr(runner, "source_of", lambda name, version="": b"")
     monkeypatch.setattr(runner, "declared_by", lambda source: [])
-    monkeypatch.setattr(runner, "_width", lambda: 2)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 2)
     lacks = ["ModuleNotFoundError: No module named 'scipy'", "KeyError: '__version__'"]
     said = []
 
@@ -4318,7 +4320,7 @@ def test_c_of_a_cython_that_does_not_know_this_python_is_not_built_first(
         return 0
 
     monkeypatch.setattr(runner, "_version_of", lambda program: python)
-    monkeypatch.setattr(runner, "_width", lambda: 1)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 1)
     report = runner.run(
         ["/v/bin/pip", "install", "--no-binary", "imgui,pilk", "imgui", "pilk"],
         DEBIAN,
@@ -4538,7 +4540,7 @@ def test_r_that_ends_well_without_having_installed_is_a_failure():
 
 
 def test_r_installs_several_at_once_and_one_by_one_when_the_memory_ends(monkeypatch):
-    monkeypatch.setattr(runner, "_width", lambda: 3)
+    monkeypatch.setattr(runner, "width_of_machine", lambda: 3)
     monkeypatch.delenv("R_PROFILE_USER", raising=False)
     machine = Machine({"x": "g++: fatal error: Killed signal terminated program cc1plus"})
     machine.run(R)

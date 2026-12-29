@@ -964,7 +964,7 @@ def _processors() -> list[int]:
     return sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
 
 
-def _width() -> int:
+def width_of_machine() -> int:
     """How many builds this machine takes at the same time. Each starts several compilers."""
     return max(1, min(len(_processors()) // 2, _free() // MEMORY_OF_A_BUILD, MAX_WIDE))
 
@@ -1384,7 +1384,7 @@ def run(
         profiles: list[str] = []  # the folder with what R reads first
         if install and of_r:
             extra["LANGUAGE"] = "en"  # what failed is only in its words
-            if _R_USER not in os.environ and (width := _width()) > 1:
+            if _R_USER not in os.environ and (width := width_of_machine()) > 1:
                 profiles.append(tempfile.mkdtemp(prefix="pkgpls-r-"))
                 Path(profiles[0], "profile.R").write_text(_R_PROFILE.format(width))
                 extra[_R_USER] = str(Path(profiles[0], "profile.R"))
@@ -2097,7 +2097,7 @@ def run(
         def ahead(builds: Mapping[str, Sequence[str]]) -> bool:
             """Build the wheels at the same time, as pip does it one after another, and leave them
             in its cache. Whether the command itself has a chance now."""
-            width = _width() if install else 1
+            width = width_of_machine() if install else 1
             if len(builds) < 2 or width < 2:
                 return True
             waiting, said = list(builds), dict.fromkeys(builds, "")
