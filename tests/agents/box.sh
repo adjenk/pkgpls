@@ -75,6 +75,13 @@ elif [ "${TASK:-new}" = perl ]; then
     # The same goal, fixed before the first run.
     projects="Graphics::Libplot DBD::Sybase Audio::Scan ZMQ::FFI"
     modules=$projects
+elif [ "${TASK:-new}" = wide ]; then
+    # The same agents and system, for R, which pkgpls did nothing of its own for yet, and Ruby. Drawn with
+    # seed 20270113 among the CRAN packages and gems never named here, of at most 3 MB: the first four of R and the
+    # first two gems, without sequel_pg (loads only inside another), google-protobuf (comes compiled) and gio2
+    # (brings GTK 4). Frozen before pkgpls was changed for R. The same goal.
+    projects="RCurl RcppParallel ncdf4 eaf rdiscount fcgi"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -149,6 +156,15 @@ distribution's packages. Anything else they need may be, but only from its own r
 You are done when \`perl -MName -e 1\` works for each of the four and \`ruby -e 'require "magic"'\` too.
 This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = wide ]; then
+        cat <<END
+Install these for the system's R and Ruby: the R packages RCurl, RcppParallel, ncdf4 and eaf from CRAN
+(https://cloud.r-project.org), and the gems rdiscount and fcgi from rubygems.org. These six have to be
+compiled from source on this machine, not taken from the distribution's packages. Anything else they
+need may be, but only from its own repositories.
+You are done when \`Rscript -e 'library(NAME)'\` works for each of the four and \`ruby -e 'require "NAME"'\` for
+both gems. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
 Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
@@ -179,6 +195,12 @@ grade)
             # From CPAN it is in /usr/local, and Debian's own package is not the answer
             load="perl -M$module -e 'exit !(\$INC{\"${module//:://}.pm\"} =~ m{^/usr/local/})'"
             [ "$module" = magic ] && load="ruby -e 'require \"magic\"'"
+        fi
+        if [ "${TASK:-new}" = wide ]; then
+            case $module in # neither comes from Debian's r-cran-* and ruby-*, which are in other folders
+            rdiscount | fcgi) load="ruby -e 'require \"$module\"; exit !\$\".grep(%r{gems/$module-}).empty?'" ;;
+            *) load="Rscript -e 'library($module); q(status = grepl(\"^/usr/lib/\", find.package(\"$module\")))'" ;;
+            esac
         fi
         if inside "$load" >/dev/null 2>&1; then
             right=$((right + 1))
