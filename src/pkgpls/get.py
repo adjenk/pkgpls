@@ -219,6 +219,7 @@ def get(
     descriptor, path = tempfile.mkstemp(prefix="pkgpls-get-", suffix=".log")
     wanted = list({str(one): one for one in map(read_name, names)}.values())
     got = Got(wanted, Path(path))
+    fresh = False  # the index of the package manager
 
     def look(ones: Iterable[Wanted], origin: str) -> list[Wanted]:
         """Those that do not load."""
@@ -324,8 +325,15 @@ def get(
             return packages
 
         def look_up(names: Sequence[str]) -> list[Check]:
-            some = [names[i : i + AT_ONCE] for i in range(0, len(names), AT_ONCE)]
-            return [c for part in some for c in checked(part, distro, check, execute, log)]
+            """What the package manager says of them. Its index is brought once: a name that is
+            not there after that is not there."""
+            nonlocal fresh
+            checks: list[Check] = []
+            for i in range(0, len(names), AT_ONCE):
+                part = names[i : i + AT_ONCE]
+                checks += checked(part, distro, check, None if fresh else execute, log)
+                fresh = fresh or any(c.verdict != OFFICIAL for c in checks)
+            return checks
 
         say(progress, WAIT)
         left = look([one for one in wanted if where(_PROGRAMS[one.kind])], "already here")

@@ -159,6 +159,12 @@ def test_the_memory_says_how_many_languages_are_built_at_once(monkeypatch, megab
     assert get.languages_at_once() == builds
 
 
+def test_the_index_is_brought_once(tmp_path):
+    system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl"}, builds=["cran:fw", "gem:pf2"])
+    system.get("cran:RCurl", "cran:fw", "gem:pf2")
+    assert [line[-2:] for line in system.lines].count(["update", "-q"]) == 1
+
+
 def test_the_newest_and_the_programs_of_another_place_do_not_take_what_is_ready(tmp_path):
     offers = {"ruby-fcgi": "gem:fcgi"}
     system = System(tmp_path, offers, builds=["gem:fcgi"])

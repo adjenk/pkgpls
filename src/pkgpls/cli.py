@@ -795,6 +795,11 @@ All in one command, whatever the language. Root, or sudo without a password, is 
 System packages come only from the distribution's own signed repositories. The end has one line for
 each: it was loaded just now, its version and where it came from. There is nothing left to check.
 
+What it does, so that its source need not be read: it asks the package manager which of them the
+distribution has compiled, reads the sources of the others for the libraries and tools that they
+want, installs all of that in one transaction without recommended packages, compiles the rest, and
+loads each one. It removes nothing.
+
 It takes one to six minutes: run it in the foreground, with a limit of ten. It returns as soon as it
 ends, and a fixed sleep beside it waits for longer.
 """

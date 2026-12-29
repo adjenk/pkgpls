@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -115,11 +116,14 @@ _APT_INSECURE = re.compile(
 
 
 def _apt(names: list[str], run: Run, root: Path) -> list[Check]:
-    insecure = bool(_APT_INSECURE.search(run(["apt-config", "dump"])))
-    origins = _apt_origins(run(["apt-cache", "policy"]))
+    # Docker's images keep no cache of the index, and then each question reads all of it: a second
+    asks = (["apt-config", "dump"], ["apt-cache", "policy"], ["apt-cache", "policy", *names])
+    with ThreadPoolExecutor(len(asks)) as pool:
+        settings, archives, policy = pool.map(run, asks)
+    insecure = bool(_APT_INSECURE.search(settings))
+    origins = _apt_origins(archives)
     unchecked, keyrings = _apt_sources(root)
     checks = []
-    policy = run(["apt-cache", "policy", *names])
     installed = _apt_installed(policy)
     for name, (version, sources) in _apt_candidates(policy).items():
         if not version:
