@@ -4606,3 +4606,21 @@ def test_what_r_and_perl_say_that_they_lack(text, name):
 def test_a_gem_that_is_asked_for_as_source_gets_its_packages_before_the_first_try():
     report = Machine({}).run(["gem", "install", "--platform=ruby", "pg"])
     assert {"ruby-dev", "gcc", "make", "libpq-dev"} <= {*report.installed} and report.rounds == 1
+
+
+def test_a_library_whose_package_forgot_what_it_is_linked_with(tmp_path, monkeypatch):
+    here = tmp_path / "pc"
+    here.mkdir()
+    (here / "symphony.pc").touch()
+    program = tmp_path / "pkg-config"
+    flags = f"-L{here} -lSym -lz -lown -lpthread -Wl,-z,now -l:odd.a"
+    program.write_text(f'#!/bin/sh\n[ "$1" = --libs ] && echo "{flags}" || echo "/none:{here}"\n')
+    program.chmod(0o755)
+    (here / "libown.a").touch()
+    monkeypatch.setattr(runner.shutil, "which", lambda name: str(program))
+    monkeypatch.setattr(runner, "_has_library", lambda name: name in ("Sym", "pthread"))
+    start = time.time()
+    assert runner.links_unsaid(start - 60) == ["-lz"]
+    assert runner.links_unsaid(start + 60) == []  # it was here before
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    assert runner.links_unsaid(0) == []

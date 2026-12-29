@@ -144,6 +144,14 @@ def test_the_languages_are_built_at_the_same_time_and_what_fails_is_repaired_alo
     assert "Rscript was here\ngem was here" in got.log.read_text()
 
 
+def test_what_a_library_is_linked_with_comes_when_its_package_does_not_say_it(tmp_path):
+    system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl"})
+    said = iter([["-lz"], ["-lz"], ["-lz"]])  # as if it did not help: it is asked for once
+    system.get("cran:RCurl", unsaid=lambda since: next(said))
+    came = [line for line in system.lines if "install" in line]
+    assert ["zlib1g-dev" in line for line in came] == [False, True]
+
+
 def test_the_newest_and_the_programs_of_another_place_do_not_take_what_is_ready(tmp_path):
     offers = {"ruby-fcgi": "gem:fcgi"}
     system = System(tmp_path, offers, builds=["gem:fcgi"])

@@ -1222,6 +1222,7 @@ def run(
 
         def get(packages: Iterable[str]) -> bool:
             """Whether any of them was installed."""
+            since = time.time()
             packages = set(packages)
             packages |= {c for p in packages & set(_COMPANIONS) for c in _COMPANIONS[p]}
             new = sorted({package for package in packages if package not in tried})
@@ -1259,6 +1260,8 @@ def run(
             if not good and not report.installed:  # or else it works, and refused only these
                 report.stopped = "the package manager failed and installed nothing, see the log"
             report.installed += good
+            if good:
+                get(filter(None, (provider(name, distro) for name in links_unsaid(since))))
             return bool(good)
 
         def recipes(names: Iterable[str]) -> list[str]:
@@ -3002,6 +3005,45 @@ def _qmake_of(qt: str) -> str:
 def _has_library(name: str) -> bool:
     folders = (folder[1:] for folder in _LIBRARY_FOLDERS)
     return any(any(Path("/").glob(f"{folder}/lib{name}.so")) for folder in folders)
+
+
+def links_unsaid(since: float) -> list[str]:
+    """What the libraries that came since then are linked with, and is not here.
+
+    Debian's coinor-libsymphony-dev asks for -lz and does not depend on it. The project then says
+    that it cannot find SYMPHONY, and nothing of zlib.
+    """
+    if not (program := shutil.which("pkg-config")):
+        return []
+
+    def ask(*words: str) -> list[str]:
+        try:
+            done = subprocess.run(  # noqa: S603  # fixed words, and the names of files that are here
+                [program, *words],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=9,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        return done.stdout.split()
+
+    folders = "".join(ask("--variable", "pc_path", "pkg-config")).split(":")
+    lacking: dict[str, None] = {}
+    for file in sorted(file for folder in folders if folder for file in Path(folder).glob("*.pc")):
+        with contextlib.suppress(OSError):
+            if file.stat().st_ctime < since:  # when it came here, not when it was made
+                continue
+        flags = ask("--libs", file.stem)
+        places = [Path(flag[2:]) for flag in flags if flag.startswith("-L")]
+        for flag in flags:
+            name = flag[2:]
+            if not re.fullmatch(r"-l[\w.+-]+", flag) or _has_library(name):
+                continue
+            if not any((at / f"lib{name}{end}").exists() for at in places for end in (".so", ".a")):
+                lacking[flag] = None
+    return list(lacking)
 
 
 def _version_of(python: str) -> str:

@@ -30,6 +30,7 @@ from .runner import (
     checked,
     execute_in,
     install_line,
+    links_unsaid,
     load_of_python,
     run,
     say,
@@ -209,6 +210,7 @@ def get(
     build: Callable[..., Report] = run,
     read: Callable[[Sequence[tuple[str, str]]], dict[tuple[str, str], Source]] = read_all,
     where: Callable[[str], str | None] = shutil.which,
+    unsaid: Callable[[float], list[str]] = links_unsaid,
     progress: IO[str] | None = None,
     wide: int = 0,  # builds at the same time, or as many as this machine takes
 ) -> Got:
@@ -233,6 +235,7 @@ def get(
 
         def install(packages: Iterable[str | None]) -> set[str]:
             """Those of them that are here afterwards."""
+            since = time.time()
             asked = sorted({p for p in packages if p})
             if not asked:
                 return set()
@@ -251,6 +254,8 @@ def get(
             if not enters(offered):  # one that conflicts must not keep the others out
                 offered = [p for p in offered if len(offered) > 1 and enters([p])]
             got.installed += offered
+            if offered and (more := [provider(name, distro) for name in unsaid(since)]):
+                return here | set(offered) | install(p for p in more if p not in got.installed)
             return here | set(offered)
 
         def make(command: list[str]) -> Report:

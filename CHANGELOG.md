@@ -10,6 +10,10 @@ processors allow it, and what does not load then is repaired while the others go
 
 A build that says "patch(1) or git(1) is required" is answered with the package of `patch`.
 
+A library that was just installed can ask for another one that its package does not depend on: Debian's
+SYMPHONY is linked with zlib and does not bring it, and the project says only that it cannot find SYMPHONY.
+`get` and `run --install` now ask pkg-config what each new library is linked with, and bring what is not here.
+
 ## 0.5.9 (2026-12-29)
 
 The agent hook now names what the failed program would lack next, and not only what the output
