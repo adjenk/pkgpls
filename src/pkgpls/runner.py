@@ -80,10 +80,38 @@ _PART_FAILED = (
     ),
     ("cpan", re.compile(r"! Installing ([\w:-]+) failed\.")),
     ("cpan", re.compile(r"! Bailing out the installation for ([\w-]+?)-v?\d")),
+    ("cran", re.compile(r"ERROR: (?:configuration|compilation) failed for package .([\w.]+).")),
     ("gem", re.compile(r"Error installing ([\w-]+):")),
     ("gem", re.compile(r"An error occurred while installing ([\w-]+) \(")),
 )
 _NATIVE = re.compile(r"Failed to build gem native extension")
+_R_INSTALLS = re.compile(r"install\.packages\(\s*(?:pkgs\s*=\s*)?(c\([^()]*\)|[\"'][\w.]+[\"'])")
+_R_NAME = re.compile(r"[\"']([A-Za-z][\w.]*)[\"']")
+_R_FAILED = re.compile(
+    r"(?:installation of )?package .([\w.]+). (?:had non-zero exit status|is not available)"
+)
+_R_MANY_FAILED = re.compile(r"installation of \d+ packages failed:\s+(.[\w.]+.(?:,\s+.[\w.]+.)*)")
+_R_LOCKED = re.compile(
+    r"failed to lock directory .(/[^\n]+?). for modifying\s+Try removing .(/[^\n]+?).$", re.M
+)
+_R_DONE = re.compile(r"^\* DONE \(([\w.]+)\)$", re.M)
+MAX_SCRIPT = 1 << 16
+_R_CRAN = "https://cloud.r-project.org"
+_R_REPOSITORY = re.compile(r"repos\s*=\s*(?:c\([^()\"']*)?[\"'](https?://[^\"'\s]+)[\"']")
+# Which of these and of what they depend on are to be compiled here
+_R_ASKS = """a <- commandArgs(TRUE); db <- available.packages(repos = a[1]); a <- a[-1]
+d <- unique(c(a, unlist(tools::package_dependencies(a, db, recursive = TRUE))))
+d <- intersect(setdiff(d, setdiff(rownames(installed.packages()), a)), rownames(db))
+cat("to compile:", d[db[d, "NeedsCompilation"] %in% "yes"], fill = 1e6)"""
+# In the place of the user's own, that it reads first
+_R_PROFILE = """for (p in c(".Rprofile", "~/.Rprofile")) if (file.exists(p)) {{ source(p); break }}
+if (is.null(getOption("Ncpus"))) options(Ncpus = {})
+"""
+_R_USER = "R_PROFILE_USER"
+_FOR_R = ("bin:gcc", "bin:g++", "bin:gfortran", "bin:make", "-lblas", "-llapack")
+_R_HEADERS = {"alpine": "R-dev"} | dict.fromkeys(
+    ("fedora", "rhel", "amazonlinux", "opensuse", "tumbleweed"), "R-core-devel"
+)
 _OF_BUNDLER = ("Gemfile.lock", "Gemfile")
 _TESTS_FAILED = re.compile(
     r"^(?:Result: FAIL|Failed \d+/\d+ test programs|Bailout called\.)|\btest_dynamic\] Error", re.M
@@ -706,6 +734,40 @@ def others_of(command: Sequence[str]) -> list[str]:
     return [named(f"{kind}:{name[1].rstrip(':')}") for name in names if name]
 
 
+def r_packages(command: Sequence[str]) -> list[str]:
+    """What `install.packages` is told to install, in an expression or a script given to R."""
+    words = list(command[_program_of(command) :])
+    if not words or Path(words[0]).name not in ("R", "Rscript"):
+        return []
+    says = [word for word in words[1:] if "install.packages" in word]
+    for word in words[1:]:
+        with contextlib.suppress(OSError):
+            if word.endswith((".R", ".r")) and Path(word).stat().st_size < MAX_SCRIPT:
+                says.append(Path(word).read_text(errors="replace"))
+    lists = [names for said in says for names in _R_INSTALLS.findall(said)]
+    return list(dict.fromkeys(name for names in lists for name in _R_NAME.findall(names)))
+
+
+def r_failed(text: str) -> list[str]:
+    """What R did not install. It says so in a warning, and ends as if all had gone well."""
+    failed = _R_FAILED.findall(text)
+    for names in _R_MANY_FAILED.findall(text):
+        failed += re.findall(r"[\w.]+", names)
+    return list(dict.fromkeys(failed))
+
+
+def _without(command: Sequence[str], done: Iterable[str]) -> list[str]:
+    """The same install.packages for the others: it compiles again all that it is told."""
+    words = list(command)
+    for i, word in enumerate(words):
+        if len(_R_INSTALLS.findall(word)) == 1:
+            for name in done:
+                word = re.sub(rf"([(,\s])([\"']){re.escape(name)}\2\s*(?:,\s*|(?=\)))", r"\1", word)
+            word = re.sub(r",\s*\)", ")", word)
+            words[i] = word if _R_NAME.search("".join(_R_INSTALLS.findall(word))) else words[i]
+    return words
+
+
 def told_elsewhere(text: str) -> tuple[str, str]:
     """What cpanm and Ruby's mkmf wrote to files of their own about what failed, and the end of it
     for who reads: they print that something failed and where that file is."""
@@ -730,12 +792,50 @@ def told_elsewhere(text: str) -> tuple[str, str]:
         for part, words in parts.items():
             if words.strip():
                 every[f"{part or name}, from {name}"] = words
+    return "\n".join(every.values()), _ends_of(every)
+
+
+def _ends_of(parts: Mapping[str, str]) -> str:
+    """The end of each, all of them in the lines that are shown."""
     ends = []
-    for what, words in every.items():  # all of them are in the lines that are shown
+    for what, words in parts.items():
         lines = [line[:MAX_WIDTH] for line in words.splitlines() if line.strip()]
-        most = min(ELSEWHERE, max(3, (TAIL - 2) // len(every) - 1))
+        most = min(ELSEWHERE, max(3, (TAIL - 2) // len(parts) - 1))
         ends.append("\n".join(["", f"# {what}:", *lines[-most:], ""]))
-    return "\n".join(every.values()), "".join(ends)
+    return "".join(ends)
+
+
+def r_said_of(text: str, failed: Iterable[str]) -> dict[str, str]:
+    """What was said of the packages that failed, and not what those that went well looked for."""
+    parts = re.split(r"^\* installing \*source\* package .([\w.]+). \.\.\.$", text, flags=re.M)
+    said = dict(zip(parts[1::2], parts[2::2], strict=True))
+    ends = r"^\* removing .*$|^The downloaded source packages"
+    return {name: re.split(ends, said[name], flags=re.M)[0] for name in failed if name in said}
+
+
+def _unlocked(text: str) -> list[str]:
+    """The locks of installs of R that were stopped, moved out of its library: it installs nothing
+    more there while they are in it. They can hold the release from before, so they are kept."""
+    moved: list[str] = []
+    for library, lock in _R_LOCKED.findall(text):
+        path = Path(lock)
+        if path.parent != Path(library) or not path.name.startswith("00LOCK") or path.is_symlink():
+            continue
+        if path.is_dir() and not _r_is_installing():
+            with contextlib.suppress(OSError):
+                aside = Path(tempfile.mkdtemp(prefix="pkgpls-lock-"), path.name)
+                shutil.move(path, aside)
+                moved.append(str(aside))
+    return moved
+
+
+def _r_is_installing() -> bool:
+    for process in Path("/proc").glob("[0-9]*/cmdline"):
+        with contextlib.suppress(OSError):
+            words = process.read_bytes().split(b"\0")
+            if b"INSTALL" in words or any(b"tools:::.install_packages" in word for word in words):
+                return True
+    return False
 
 
 def only_tests_failed(text: str) -> list[str]:
@@ -1152,6 +1252,30 @@ def run(
         if of_perl := recipes(name for name in others if name.startswith("cpan:")):
             tools = [provider(name, distro) for name in ("bin:gcc", "bin:make")]
             get(filter(None, [*tools, *of_perl]))
+        of_r = r_packages(command)
+        others += [named(f"cran:{name}") for name in of_r]
+
+        def compiled_by_r() -> list[str]:
+            """What R will compile for these, of what they depend on too."""
+            log.flush()
+            start = log.tell()
+            said = " ".join(command)
+            chosen = _R_REPOSITORY.search(said)
+            asks = ["Rscript", "--vanilla", "-e", _R_ASKS, chosen[1] if chosen else _R_CRAN]
+            if execute([*asks, *of_r], log):
+                return of_r
+            log.flush()
+            names = re.search(r"^to compile:(.*)$", _read(report.log, start), re.M)
+            return names[1].split() if names else of_r
+
+        if install and of_r and (to_compile := compiled_by_r()):
+            tools = [provider(name, distro) for name in _FOR_R]
+            headers_of_r = _R_HEADERS.get(distro.name)
+            get(
+                filter(
+                    None, [*tools, headers_of_r, *recipes(named(f"cran:{n}") for n in to_compile)]
+                )
+            )
         projects = projects_of(command)
         found = needs_of(projects, distro)
         asked = (read or read_sources)(command) if projects else {}
@@ -1230,6 +1354,13 @@ def run(
         if install and of_cpan and at_once > 1 and _AT_ONCE not in os.environ:
             # Most of the time of a module is its tests: 68 s of Sereal::Decoder were 42 with this
             extra[_AT_ONCE] = f"j{at_once}"
+        profiles: list[str] = []  # the folder with what R reads first
+        if install and of_r:
+            extra["LANGUAGE"] = "en"  # what failed is only in its words
+            if _R_USER not in os.environ and (width := _width()) > 1:
+                profiles.append(tempfile.mkdtemp(prefix="pkgpls-r-"))
+                Path(profiles[0], "profile.R").write_text(_R_PROFILE.format(width))
+                extra[_R_USER] = str(Path(profiles[0], "profile.R"))
         shims: list[str] = []  # the folder with a pkg-config that takes two options in one word
 
         def of_its_parts(text: str) -> bool:
@@ -1251,6 +1382,12 @@ def run(
                     wrapper.write_text(_PKG_CONFIG.format(shlex.quote(program)))
                     wrapper.chmod(0o755)
                 _say(progress, "pkg-config takes two options in one word, for this build only")
+                return True
+            if _NO_MEMORY.search(text) and extra.pop(_R_USER, ""):
+                _say(progress, "no memory for several packages of R at once: one after another")
+                return True
+            if of_r and (locks := _unlocked(text)):
+                _say(progress, f"R left a lock when it was stopped, now in {' '.join(locks)}")
                 return True
             tests = _TESTS_FAILED.search(text)
             if tests and not {"TERM"} & {*os.environ, *extra} and _OF_TERMINAL.search(text):
@@ -1687,7 +1824,7 @@ def run(
                 # It was compiling: what it looked for and did not find, it can do without. With
                 # the system's Kokkos in the place of its own, pennylane-lightning does not build.
                 # And when nothing is left to ask of the compiler, no package gives it memory
-                return flags_help
+                return flags_help or (bool(of_r) and around(text))
             parts_help = of_its_parts(text)  # besides what it says: the next failure is theirs
             helped = (
                 as_python(text)
@@ -1888,9 +2025,21 @@ def run(
                 if "--no-build-isolation" in command:
                     given = [word for word in given if word.partition("=")[0] not in _LIMITED]
                 code = execute([*given, *command], log)
+                said_by_r: dict[str, str] = {}
+                if of_r and (failed := r_failed(all_said := _read(report.log, begins))):
+                    code = code or 1
+                    done = set(_R_DONE.findall(all_said)) - set(failed)
+                    command = _without(command, done)
+                    said_by_r = r_said_of(all_said, failed)
                 if code == 0:
                     break
                 text = _read(report.log, begins)
+                if said_by_r:
+                    log.write(_ends_of(said_by_r).encode())
+                    log.flush()
+                    locks = [lock[0] for lock in _R_LOCKED.finditer(text)]  # said before any part
+                    text = "\n".join([*said_by_r.values(), *locks])
+                    report.elsewhere = True
                 more, shown_of_it = told_elsewhere(text)
                 if more:
                     log.write(shown_of_it.encode())
@@ -2464,6 +2613,7 @@ def run(
                 *keep[:1],
                 *plain,
                 *shims,
+                *profiles,
                 *folders,
             ),
         ):
@@ -2472,12 +2622,13 @@ def run(
         report.advice += [BESIDE[p] for p in found if p in BESIDE and p not in report.loads]
         ending = _read(report.log, begins) if report.code and others else ""
         elsewhere = told_elsewhere(ending)[0]
-        report.elsewhere = bool(elsewhere)
+        report.elsewhere = report.elsewhere or bool(elsewhere)
         if untested := only_tests_failed(f"{ending}\n{elsewhere}"):
             modules = " ".join(name.replace("-", "::") for name in untested)
             report.advice.append(ONLY_TESTS.format(modules, modules))
         if report.code and len(others) > 1:
-            done = [name for name in others if _was_installed(name, ending)]
+            whole_log = _read(report.log, 0) if of_r else ending
+            done = [name for name in others if _was_installed(name, whole_log)]
             if done and len(done) < len(others):
                 rest = [name for name in others if name not in done]
                 report.advice.append(NOT_ALL.format(" ".join(done), " ".join(rest)))
@@ -3000,11 +3151,10 @@ def _is_here(program: str) -> bool:
 
 
 def _was_installed(project: str, said: str) -> bool:
-    """Whether cpanm or gem says so of cpan:dbd-pg: the names that it writes are DBD-Pg, DBD::Pg."""
+    """Whether cpanm, gem or R says so of cpan:dbd-pg: it is written DBD-Pg, or DBD::Pg."""
     name = re.escape(project.partition(":")[2]).replace(r"\-", "(?:[-_.]|::)")
-    return bool(
-        re.search(rf"^Successfully installed {name}-v?\d|^{name} is up to date", said, re.M | re.I)
-    )
+    words = rf"^Successfully installed {name}-v?\d|^{name} is up to date|^\* DONE \({name}\)$"
+    return bool(re.search(words, said, re.M | re.I))
 
 
 def _heard(signals: Iterable[int] = (signal.SIGINT, signal.SIGQUIT)) -> None:

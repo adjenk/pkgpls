@@ -4493,3 +4493,82 @@ def test_who_waits_for_modules_of_perl_is_told_not_to_read_the_log(capsys):
     assert "without reading its log" in capsys.readouterr().err
     Machine({}).run(["make"])
     assert "without reading its log" not in capsys.readouterr().err
+
+
+R = ["Rscript", "-e", 'install.packages(c("RODBC", "minpack.lm"), repos="https://x.org")']
+R_SAYS = "* DONE (minpack.lm)\nERROR: configuration failed for package \u2018RODBC\u2019\n"
+
+
+def test_what_r_installs_is_read_from_its_expression_or_script(tmp_path):
+    assert runner.r_packages(R) == ["RODBC", "minpack.lm"]
+    assert runner.r_packages(["R", "-q", "-e", "install.packages('curl')"]) == ["curl"]
+    script = tmp_path / "all.R"
+    script.write_text("install.packages(c('a.b',\n  'c'))\nlibrary(x)\ninstall.packages(\"d\")\n")
+    assert runner.r_packages(["Rscript", str(script)]) == ["a.b", "c", "d"]
+    assert runner.r_packages(["Rscript", "-e", "library('x')"]) == []
+    assert runner.r_packages(["echo", "install.packages('x')"]) == []
+
+
+def test_only_what_r_did_not_install_is_told_to_it_again():
+    assert runner._without(R, ["minpack.lm"])[2].startswith('install.packages(c("RODBC"), repos')
+    assert runner._without(R, ["RODBC"])[2].startswith('install.packages(c("minpack.lm"), repos')
+    assert runner._without(R, ["RODBC", "minpack.lm"]) == R
+
+
+def test_r_that_ends_well_without_having_installed_is_a_failure():
+    says = R_SAYS + "installation of package \u2018RODBC\u2019 had non-zero exit status"
+
+    class Quiet(Machine):
+        def execute(self, argv, log):
+            code = super().execute(argv, log)
+            return code if "apt-get" in argv else 0
+
+    machine = Quiet({"unixodbc-dev": says})
+    report = machine.run(R)
+    assert report.code == 0 and "unixodbc-dev" in report.installed
+    report = Quiet({"nothing": says}).run(R)
+    assert report.code == 1
+    assert any("cran:minpack-lm, and not cran:rodbc" in line for line in report.advice)
+    many = "  installation of 2 packages failed:  \u2018a.b\u2019, \u2018c\u2019"
+    assert runner.r_failed(many) == ["a.b", "c"]
+
+
+def test_r_installs_several_at_once_and_one_by_one_when_the_memory_ends(monkeypatch):
+    monkeypatch.setattr(runner, "_width", lambda: 3)
+    monkeypatch.delenv("R_PROFILE_USER", raising=False)
+    machine = Machine({"x": "g++: fatal error: Killed signal terminated program cc1plus"})
+    machine.run(R)
+    [first, second] = [call for call in machine.calls if "LANGUAGE=en" in call]
+    assert any(word.startswith("R_PROFILE_USER=") for word in first)
+    assert not any(word.startswith("R_PROFILE_USER=") for word in second)
+
+
+def test_only_what_failed_in_r_is_read_and_shown():
+    text = (
+        "* installing *source* package \u2018a\u2019 ...\nchecking for mpi.h... no\n* DONE (a)\n"
+        "* installing *source* package \u2018b\u2019 ...\nsql.h not found\n"
+        "* removing \u2018/l/b\u2019\n"
+        "* installing *source* package \u2018c\u2019 ...\nno zlib\n\n"
+        "The downloaded source packages are\n"
+    )
+    said = runner.r_said_of(text, ["b", "c", "never-began"])
+    assert {name: words.strip() for name, words in said.items()} == {
+        "b": "sql.h not found",
+        "c": "no zlib",
+    }
+
+
+def test_the_lock_of_an_install_of_r_that_was_stopped_is_moved_and_kept(tmp_path, monkeypatch):
+    lock = tmp_path / "00LOCK-x"
+    (lock / "x").mkdir(parents=True)
+    (lock / "x" / "before").write_text("the release from before")
+    says = "failed to lock directory \u2018{0}\u2019 for modifying\nTry removing \u2018{1}\u2019\n"
+    monkeypatch.setattr(runner, "_r_is_installing", lambda: True)
+    assert runner._unlocked(says.format(tmp_path, lock)) == [] and lock.exists()
+    monkeypatch.setattr(runner, "_r_is_installing", lambda: False)
+    other = tmp_path / "mine"
+    other.mkdir()
+    assert runner._unlocked(says.format(tmp_path, other)) == [] and other.exists()
+    assert runner._unlocked(says.format("/usr", lock)) == [] and lock.exists()
+    [kept] = runner._unlocked(says.format(tmp_path, lock))
+    assert not lock.exists() and Path(kept, "x", "before").read_text() == "the release from before"

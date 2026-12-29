@@ -761,6 +761,7 @@ others failed:
 
   pkgpls run --install -- /venv/bin/pip install --no-binary lxml,psycopg2 lxml psycopg2
   pkgpls run --install -- cpanm DBD::Pg XML::LibXML
+  pkgpls run --install -- Rscript -e 'install.packages(c("curl", "xml2"), repos=...)'
 
 The program itself is installed too, if it is missing. What matters is printed when it ends: wait
 for that, without reading its log.
