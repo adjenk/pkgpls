@@ -106,6 +106,12 @@ elif [ "${TASK:-new}" = six ]; then
     # pkgpls, in less time and with fewer input tokens. The version under test does not change between runs.
     projects="Rsymphony sacRebleu Search::Xapian Net::Libdnet QR::Code ds9"
     modules=$projects
+elif [ "${TASK:-new}" = seven ]; then
+    # The same rule and seed 20270207, after what the sixth set taught: s2, Net::Pcap and Graph::Nauty are in
+    # Debian 13, nanonext, File::Raw::Hash and geoip2_c are not. Frozen before pkgpls was tried with any of them.
+    # The same six models and goal, for the sum of two rounds with the same version.
+    projects="s2 nanonext Net::Pcap Graph::Nauty File::Raw::Hash geoip2_c"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -228,6 +234,14 @@ own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.o
 You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
 \`ruby -e 'require "ds9"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = seven ]; then
+        cat <<END
+Get these working for the system's R, Perl and Ruby: the R packages s2 and nanonext, the Perl modules
+Net::Pcap, Graph::Nauty and File::Raw::Hash, and the Ruby gem geoip2_c. Any recent version will do, from the distribution's
+own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
+You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
+\`ruby -e 'require "geoip2_c"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
 Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
@@ -245,7 +259,7 @@ You are done when every one of them imports. This is a bare system and you are r
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     fi
-    if { [ "${TASK:-new}" = any ] || [ "${TASK:-new}" = six ]; } && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
+    if echo "any six seven" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
         echo "The pkgpls command is there: \`pkgpls get cran:NAME cpan:NAME gem:NAME\` installs them all at once," \
             "compiled by the distribution or from source with what they need, and shows that each one loads."
         exit 0
@@ -270,10 +284,10 @@ grade)
             *) load="Rscript -e 'library($module); q(status = grepl(\"^/usr/lib/\", find.package(\"$module\")))'" ;;
             esac
         fi
-        if [ "${TASK:-new}" = any ] || [ "${TASK:-new}" = six ]; then
+        if echo "any six seven" | grep -qw "${TASK:-new}"; then
             case $module in
-            pf2 | ds9) load="ruby -e 'require \"$module\"'" ;;
-            bigmemory | fftwtools | Rsymphony | sacRebleu) load="Rscript -e 'library($module)'" ;;
+            pf2 | ds9 | geoip2_c) load="ruby -e 'require \"$module\"'" ;;
+            bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext) load="Rscript -e 'library($module)'" ;;
             *) load="perl -M$module -e 1" ;;
             esac
         fi
