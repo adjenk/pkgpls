@@ -3,7 +3,7 @@ import io
 import json
 import tarfile
 
-from pkgpls import upstream
+from pkgpls import sources, upstream
 from pkgpls.distro import find_distro
 
 DEBIAN = find_distro("debian:13")
@@ -101,3 +101,27 @@ def test_an_address_of_another_place_is_not_read():
     bad = json.dumps({"dependencies": {"runtime": []}, "gem_uri": "https://evil.example/x"})
     pages = {"https://rubygems.org/api/v1/gems/x.json": bad.encode()}
     assert upstream.read_all([("gem", "x")], pages.__getitem__)["gem", "x"].asks == []
+
+
+def test_a_configure_written_by_hand_says_the_modules_that_it_needs_together():
+    files = {
+        "x/configure": 'FLAGS=$("${PKG_CONFIG}" --cflags grpc++ protobuf)\n',
+        "x/src/a.cpp": "#include <grpcpp/grpcpp.h>\n",
+    }
+    source = upstream.Source(sources.names_of_source(packed(files)))
+    assert upstream.packages_for("cran", "rgrpc", source, DEBIAN) == {
+        "libgrpc++-dev",
+        "libprotobuf-dev",
+    }
+    # A module that nothing else speaks of can be of an optional part
+    alone = upstream.Source(sources.names_of_source(packed({"x/configure": files["x/configure"]})))
+    assert not upstream.packages_for("cran", "rgrpc", alone, DEBIAN)
+
+
+def test_the_gem_pkg_config_is_read_as_mkmf_is():
+    files = {
+        "gem/ext/zoom/extconf.rb": 'exit(false) unless PKGConfig.have_package("yaz")\n',
+        "gem/ext/zoom/z.c": "#include <yaz/zoom.h>\n",
+    }
+    source = upstream.Source(sources.names_of_source(packed(files)))
+    assert upstream.packages_for("gem", "alexandria-zoom", source, DEBIAN) == {"libyaz-dev"}

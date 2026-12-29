@@ -119,6 +119,7 @@ class Wanted:
     origin: str = ""
     version: str = ""
     error: str = ""  # why it does not load, and nothing if it does
+    lacks: str = ""  # it loads, and says itself that a part of it is not there
 
     def __str__(self) -> str:
         return f"{self.kind}:{self.name}"
@@ -176,6 +177,18 @@ def loading(wanted: Wanted, python: str = "") -> list[str]:
 _PYTHON_VERSION = "import sys, importlib.metadata as m; print('version', m.version(sys.argv[1]))"
 
 
+# rgrpc: "was installed without gRPC C++; its functions will error"
+_LACKS = re.compile(
+    r"^.*\b(?:without|will (?:error|fail)|stub|unavailable|disabled"
+    r"|not (?:available|supported|(?:built|compiled|installed) with)).*$",
+    re.M | re.I,
+)
+
+
+def lacks(said: str) -> str:
+    return found[0].strip()[:300] if (found := _LACKS.search(said)) else ""
+
+
 def _load(wanted: Wanted, python: str) -> tuple[str, str]:
     """Its version, and why it does not load."""
     try:
@@ -194,6 +207,7 @@ def _load(wanted: Wanted, python: str) -> tuple[str, str]:
     said = re.search(r"^version ?(\S*)", done.stdout, re.M)
     if done.returncode or not said:
         return "", (done.stderr.strip() or done.stdout.strip() or "it does not load")[-2000:]
+    wanted.lacks = lacks(done.stderr)
     if wanted.kind == "pypi" and (why := load_of_python(python or "python3", wanted.name)):
         return said[1], why
     return said[1], ""
@@ -224,6 +238,7 @@ def get(
     def look(ones: Iterable[Wanted], origin: str) -> list[Wanted]:
         """Those that do not load."""
         for one in ones:
+            one.lacks = ""
             one.version, one.error = load(one, python)
             one.origin = "" if one.error else origin
         return [one for one in ones if one.error]
@@ -411,6 +426,7 @@ def told(got: Got) -> list[str]:
     right = sum(not one.error for one in got.wanted)
     count = f"all {right}" if right == len(got.wanted) else f"{right} of {len(got.wanted)}"
     lines.append(f"{count} loaded just now, {got.seconds:.0f} s, log {got.log}")
+    lines += [f"{one} is incomplete, it says: {one.lacks}" for one in got.wanted if one.lacks]
     if got.installed:
         lines.append(f"installed: {' '.join(dict.fromkeys(got.installed))}")
     for one in got.wanted:

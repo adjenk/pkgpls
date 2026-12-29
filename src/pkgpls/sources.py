@@ -51,12 +51,19 @@ _BUILD.add("Cargo.lock")
 _OF_OTHERS = {"Makevars", "Makevars.in", "configure", "configure.ac", "extconf.rb"}
 _OF_OTHERS |= {"Makefile.PL", "Build.PL"}
 _ASKED_BY_RUBY = re.compile(
-    r"\b(?:have|find)_library\(?\s*['\"]([\w+.-]{1,40})['\"]|\bpkg_config\(?\s*['\"]([\w+.-]{1,40})"
+    r"\b(?:have|find)_library\(?\s*['\"]([\w+.-]{1,40})['\"]"
+    r"|\b(?:pkg_config|PKGConfig\.\w+)\(?\s*['\"]([\w+.-]{1,40})"
 )
 _LINKED_BY_OTHERS = re.compile(
     r"(?<![\w-])-l([A-Za-z][\w+.-]{0,39})|\bAC_(?:CHECK_LIB|SEARCH_LIBS)\(\[?\s*([\w+.-]{1,40})"
 )
 _ASKED_BY_AUTOCONF = re.compile(r"\bPKG_CHECK_MODULES\(\[?\s*\w+\]?\s*,\s*\[?\s*([\w+.-]{1,60})")
+# A configure written by hand: "${PKG_CONFIG}" --cflags grpc++ protobuf
+_ASKED_BY_HAND = re.compile(
+    r"\bPKG_CONFIG\b[}\"')]{0,3}((?:\s+--[\w-]+)*\s+--(?:cflags|libs|exists|modversion)\b[^\n;|&)`<>]{1,200})"
+)
+_OF_PKG_CONFIG = re.compile(r"[A-Za-z][\w+.-]{0,59}")
+TOGETHER = "together:"  # modules of one question: without one of them the others are not used
 # Not what an install compiles
 _ASIDE = re.compile(
     r"(?:^|/)(?:tests?|testing|docs?|examples?|samples?|benchmarks?|demos?|tutorials?|contrib)/",
@@ -306,6 +313,12 @@ def names_of_source(archive: bytes) -> list[str]:
             names |= {f"-l{a or b}": None for a, b in _LINKED_BY_OTHERS.findall(text)}
             names |= {f"pc:{name}": None for name in _ASKED_BY_AUTOCONF.findall(text)}
             names |= {f"pc:{next(filter(None, m.groups()))}": None for m in _MODULE.finditer(text)}
+            for question in _ASKED_BY_HAND.findall(text):
+                words = [word.strip("\\\"'") for word in question.split()]
+                modules = [word for word in words if _OF_PKG_CONFIG.fullmatch(word)]
+                names |= {f"pc:{module}": None for module in modules}
+                if len(modules) > 1:
+                    names[TOGETHER + " ".join(modules)] = None
             for library, module in _ASKED_BY_RUBY.findall(text):
                 names[f"-l{library}" if library else f"pc:{module}"] = None
             if not path.name.startswith("configure"):  # it speaks of all that Autoconf knows

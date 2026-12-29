@@ -249,3 +249,12 @@ def test_the_name_of_a_perl_module_is_shown_whole():
     assert cli._safe("cpan:DBD::Sybase  loads") == "cpan:DBD::Sybase  loads"
     for bad in ("::error::x", "cpan:::error::x", "xcpan:A::set-output name=a::b"):
         assert "\N{REPLACEMENT CHARACTER}" in cli._safe(bad)
+
+
+def test_what_loads_and_says_that_a_part_is_missing_is_not_called_complete(tmp_path):
+    said = "rgrpc was installed without gRPC C++; its functions will error. See ?grpc_available."
+    assert get.lacks(f"Loading required package: x\n{said}\n") == said
+    assert not get.lacks("Loading required package: methods\nThe following object is masked\n")
+    one = get.Wanted("cran", "rgrpc", "CRAN", "0.1.3", lacks=said)
+    told = get.told(get.Got([one], tmp_path / "x"))
+    assert f"cran:rgrpc is incomplete, it says: {said}" in told

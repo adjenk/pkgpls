@@ -97,3 +97,8 @@ def test_setuptools_rust_asks_for_a_compiler_in_words(release: str) -> None:
     log = "running build_rust\nerror: can't find Rust compiler\n\nIf you are using an outdated pip"
     assert names_in(log) == ["bin:cargo"]
     assert "cargo" in str(packages(log, release)) or "rust" in str(packages(log, release))
+
+
+def test_the_gem_pkg_config_names_a_module_with_no_version() -> None:
+    log = "have_package: checking for yaz... -------------------- no (nonexistent)\n"
+    assert packages(log, "debian:13") == {"libyaz-dev"}

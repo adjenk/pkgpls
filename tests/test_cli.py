@@ -16,7 +16,7 @@ def fake_system(tmp_path_factory, monkeypatch):
     data = tmp_path_factory.mktemp("data")
     for name, package in (("debian-13", "libgl1"), ("alpine-3.25", "mesa-gl")):
         index = {"libGL.so.1": package, "libnsl.so.1": "libc6", "libX.so.1": package}
-        index |= {"libcairo.so.2": "cairo"}
+        index |= {"libcairo.so.2": "cairo", "pc:yaz": "libyaz-dev"}
         write_map(data / f"{name}.txt.gz", index)
     write_map(data / "rhel-9.txt.gz", {"libzmq.so.5": "zeromq@EPEL"})
     monkeypatch.setattr(distro, "DATA", data)
@@ -273,3 +273,10 @@ def test_a_module_of_perl_can_be_copied_and_a_command_to_the_ci_cannot_be_given(
     for size in range(1, 100):
         written = textwrap.fill(_safe(f"{'a' * size} Abc::error::x {'a' * size}A::error::x"), 96)
         assert not any(row.strip().startswith("::") for row in written.splitlines())
+
+
+def test_find_takes_the_plain_name_of_a_library(capsys):
+    # gpt-6-luna asked `pkgpls find yaz` and was told that it names nothing
+    code, out, _ = run(capsys, "find", "yaz", "--distro", "debian:13", "--format", "packages")
+    assert code == 0 and "libyaz-dev" in out
+    assert run(capsys, "find", "nothingofthisname", "--distro", "debian:13")[0] == 2

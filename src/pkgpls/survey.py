@@ -327,7 +327,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"Could not find a recent (CMake) to build", "bin:cmake"),  # horovod
         # ruby-gnome's gems (cairo): "checking for cairo version (>= 1.2.0)... no (nonexistent)"
         (
-            rf"checking for ({_MODULE}) version \(>= [\w.]{{1,20}}\)\.\.\. no \(nonexistent\)",
+            rf"checking for ({_MODULE})(?: version \(>= [\w.]{{1,20}}\))?"
+            r"\.\.\. (?:-+ )?no \(nonexistent\)",
             "{}.pc",
         ),
         # ffmpeg-sys-next asks pkg-config for one library at a time and needs them all

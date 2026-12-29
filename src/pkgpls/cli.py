@@ -98,6 +98,11 @@ def _read_stdin() -> str:
 def _find(args: argparse.Namespace) -> int:
     text = _read_stdin() if args.text == ["-"] else " ".join(args.text)
     names, wrong = names_in(text), wrong_versions(text)
+    if not names and not wrong and re.fullmatch(r"[A-Za-z][\w+.-]{1,59}", text.strip()):
+        # Only a word, as `pkgpls find yaz`: a module or a library with that name, if there is one
+        both = f"{text.strip()}.pc", f"-l{text.strip().removeprefix('lib')}"
+        distros = [find_distro(one) for one in ([args.distro] if args.distro else supported())]
+        names = [name for name in both if any(provider(name, one) for one in distros)][:1]
     if not names and not wrong:
         print(
             "pkgpls: nothing there names a library, a header or a pkg-config module",
@@ -793,7 +798,8 @@ All in one command, whatever the language. Root, or sudo without a password, is 
   pkgpls get --python /venv/bin/python pypi:lxml pypi:psycopg2
 
 System packages come only from the distribution's own signed repositories. The end has one line for
-each: it was loaded just now, its version and where it came from. There is nothing left to check.
+each: it was loaded just now, its version and where it came from, so it need not be loaded again.
+When one loads and says itself that a part of it is not there, a line repeats it.
 
 What it does, so that its source need not be read: it asks the package manager which of them the
 distribution has compiled, reads the sources of the others for the libraries and tools that they

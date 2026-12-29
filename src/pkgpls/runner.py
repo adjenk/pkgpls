@@ -48,6 +48,7 @@ from .sources import (
     QMAKE,
     REQUIREMENT,
     RUNS,
+    TOGETHER,
     WITH_TORCH,
     declared_by,
     names_of_source,
@@ -1100,7 +1101,7 @@ def _forecast(
         return _Forecast({p for p in needs.values() if p}, absent=absent)
     crates = needs_of([word for word in asked if word.startswith("crate:")], distro)
     others = ("crate:", "bin:", QMAKE, RUNS, COMPILED, IN_WHEEL, MANY_FILES, WITH_TORCH, OLD_CYTHON)
-    words = [word for word in asked if not word.startswith(others)]
+    words = [word for word in asked if not word.startswith((*others, TOGETHER))]
     proofs: dict[str, set[bool]] = {}
     for word in words:
         if package := provider(word, distro):
@@ -1122,6 +1123,11 @@ def _forecast(
         forecast.now |= of_crates
     # No recipe has it, and the source both includes it and links with it
     forecast.now |= {package for package, kinds in proofs.items() if len(kinds) == 2}
+    for word in asked:
+        if word.startswith(TOGETHER):
+            modules = word[len(TOGETHER) :].split()
+            all_of_it = {p for name in modules if (p := provider(f"pc:{name}", distro))}
+            forecast.now |= all_of_it if all_of_it & forecast.now else set()
     for name, package in needs.items():
         word = "" if name in _TOOLS else _stem(name)
         if word and package and package not in forecast.now:
