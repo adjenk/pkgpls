@@ -16,16 +16,4 @@ cat "$desk/$id.out"
 exit "$(cat "$desk/$id.status")"
 END
 chmod 755 "$2/box"
-while [ ! -e "$desk/stop" ]; do
-    for ask in "$desk"/*.ask; do
-        [ -e "$ask" ] || continue
-        id=${ask%.ask}
-        mv "$ask" "$id.run"
-        # Several at once, as in any terminal: agents read the log of a build while it runs
-        {
-            bash "$here/box.sh" run "$box" "$(cat "$id.run")" >"$id.out" 2>&1
-            echo $? >"$id.part" && mv "$id.part" "$id.status"
-        } &
-    done
-    sleep 0.1
-done
+exec bash "$here/box.sh" serve "$box" "$desk"

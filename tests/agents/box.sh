@@ -2,6 +2,7 @@
 # A bare Linux for an agent to get a project working in, and the record of what it took.
 #   box.sh new BOX DISTRO      make it (an image of .local-ci, see tools/local_ci.py)
 #   box.sh run BOX COMMAND     run a command as root in it; what it writes to disk stays
+#   box.sh serve BOX DESK      run in it the commands left in DESK (see serve-box.sh), all in one system
 #   box.sh prompt BOX          the task, to give to any agent
 #   box.sh grade BOX           which modules load, and the commands, failures and seconds
 # With PKGPLS=1 at `new`, the box has the pkgpls command. BOXES says where boxes are kept.
@@ -90,6 +91,11 @@ elif [ "${TASK:-new}" = any ]; then
     # ffi-yajl, whose places went to the next of the draw before and to the next Perl one) and red-arrow, whose
     # library Debian lacks. Frozen before `pkgpls get` was written. The goal: no project lost by any model, and
     # half of the time and half of the input tokens for the three together, in two rounds.
+    # First run on 2026-12-29 in a box where each command was a system apart: it did not see the processes of
+    # the others, and "the lock is held by process 0" stopped one run without pkgpls at nothing. So those
+    # runs prove nothing. It is run again in one system for all commands, with the same pkgpls (6d6f714) and
+    # three levels of model for Claude and GPT. The goal, fixed before the first run: each model gets as
+    # many projects with pkgpls, in less time and with fewer input tokens.
     projects="bigmemory fftwtools Imager Authen::Krb5 Punk::Queue pf2"
     modules=$projects
 else
@@ -103,7 +109,7 @@ inside() {
         # BOX_GROUP: the memory group that the box runs in, seen in it as a container sees its own
         exec bwrap --bind "$box/root" / --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
             --dev /dev --proc /proc --bind "$box/tmp" /tmp --unshare-all --share-net --uid 0 --gid 0 \
-            ${BOX_GROUP:+--ro-bind "$BOX_GROUP" /sys/fs/cgroup} --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
+            ${desk:+--bind "$desk" /run/desk} ${BOX_GROUP:+--ro-bind "$BOX_GROUP" /sys/fs/cgroup} --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
             --setenv PATH /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             --setenv DEBIAN_FRONTEND noninteractive --setenv MAKEFLAGS -j2 -- sh -c "$1"
     )
@@ -136,7 +142,7 @@ new)
         cp "$OWN" "$box/root/usr/lib/own.so" && echo /usr/lib/own.so >"$box/root/etc/ld.so.preload"
     fi
     # Both kinds of box get Python, so that pkgpls does not bring it to only one of them
-    inside 'if command -v apt-get; then apt-get update -q && apt-get install -qy python3 python3-venv
+    inside 'if command -v apt-get; then apt-get update -q && apt-get install -qy python3 python3-venv procps
         elif command -v dnf; then dnf install -qy python3
         elif command -v pacman; then pacman -Sy --noconfirm python
         else zypper -qn refresh; zypper -qn install python3; fi' >"$box/setup.log" 2>&1 ||
@@ -155,6 +161,29 @@ run)
     status=$?
     printf '%s\t%s\t%s\t%s\n' "$start" "$(date +%s.%N)" "$status" "${3//[$'\n\t']/ }" >>"$box/calls.tsv"
     exit $status
+    ;;
+serve)
+    # One system for all the commands, as a machine is: each sees the processes of the others, and what
+    # one leaves running goes on. Several at once, for agents read the log of a build while it runs
+    desk=$3
+    inside 'cd /run/desk
+        while [ ! -e stop ]; do
+            for ask in *.ask; do
+                [ -e "$ask" ] || continue
+                id=${ask%.ask}
+                mv "$ask" "$id.run"
+                {
+                    start=$(date +%s.%N)
+                    (cd / && sh -c "$(cat "/run/desk/$id.run")") </dev/null >"$id.out" 2>&1
+                    status=$?
+                    printf "%s\t%s\t%s\t%s\n" "$start" "$(date +%s.%N)" "$status" \
+                        "$(tr "\n\t" "  " <"$id.run")" >>calls.tsv
+                    echo $status >"$id.part" && mv "$id.part" "$id.status"
+                } &
+            done
+            sleep 0.1
+        done'
+    [ ! -e "$desk/calls.tsv" ] || sort -n "$desk/calls.tsv" >"$box/calls.tsv"
     ;;
 prompt)
     if [ "${TASK:-new}" = mixed ]; then

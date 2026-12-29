@@ -180,6 +180,7 @@ SIGNS = (
     "mkmf.log",
     "unable to find GNU",
     "Libtool library used",
+    "(1) is required",
     " utility, but it doesn",
     "header files are required",
     "required version is",

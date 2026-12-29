@@ -4583,6 +4583,11 @@ def test_the_lock_of_an_install_of_r_that_was_stopped_is_moved_and_kept(tmp_path
     [
         ("error: RcppParallel requires cmake (>= 3.5); cmake was not found", "bin:cmake"),
         ("OS unsupported - unable to find GNU libtool", "bin:libtool"),
+        ("Makefile.am:7: error: Libtool library used but 'LIBTOOL' is undefined", "bin:libtoolize"),
+        (
+            "Failed to complete patch task; patch(1) or git(1) is required. (RuntimeError)",
+            "bin:patch",
+        ),
         (
             "*** ExtUtils::PkgConfig requires the pkg-config utility, but it doesn't",
             "bin:pkg-config",
