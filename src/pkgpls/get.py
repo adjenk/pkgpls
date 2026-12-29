@@ -8,6 +8,7 @@ RcppParallel of Debian 13, which runs dpkg-architecture and does not depend on i
 
 from __future__ import annotations
 
+import contextlib
 import io
 import os
 import re
@@ -16,7 +17,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,7 +39,7 @@ from .runner import (
     tail,
 )
 from .sources import COMPILED
-from .survey import provider
+from .survey import names_in, one_of_each, provider
 from .upstream import CRAN, Source, packages_for, read_all
 from .verify import OFFICIAL, Check, verify
 
@@ -133,6 +134,15 @@ class Got:
     installed: list[str] = field(default_factory=list)
     refused: list[Check] = field(default_factory=list)
     reports: list[Report] = field(default_factory=list)  # of what was compiled and failed
+    stages: dict[str, float] = field(default_factory=dict)  # seconds of each, for a slow run
+
+    @contextlib.contextmanager
+    def timed(self, stage: str) -> Iterator[None]:
+        start = time.monotonic()
+        try:
+            yield
+        finally:
+            self.stages[stage] = self.stages.get(stage, 0) + time.monotonic() - start
 
 
 def read_name(text: str) -> Wanted:
@@ -266,7 +276,8 @@ def get(
 
             def enters(some: Sequence[str]) -> bool:
                 line = distro.install_command(some, unattended=True)
-                return not install_line(line, execute, log)
+                with got.timed("installing packages"):
+                    return not install_line(line, execute, log)
 
             if not enters(offered):  # one that conflicts must not keep the others out
                 offered = [p for p in offered if len(offered) > 1 and enters([p])]
@@ -287,6 +298,22 @@ def get(
             report = make(building(kind, [one.name for one in ones], python))
             if look(ones, KINDS[kind]):
                 got.reports.append(report)
+            completed(kind, ones, report.log.read_text(errors="replace"))
+
+        def completed(kind: str, ones: Sequence[Wanted], said: str) -> None:
+            """What loads and says that a part of it is not there is built again with what its own
+            build named: agents trust `loads`, and three models of six stopped at an rgrpc whose
+            functions all fail."""
+            for one in ones:
+                if not one.lacks or kind == "pypi":
+                    continue
+                names = one_of_each(names_in(of_one(one, said)), distro)
+                before = len(got.installed)
+                install(provider(name, distro) for name in names)
+                if len(got.installed) > before:
+                    say(progress, f"{one} is incomplete, once more with what it named")
+                    execute(building(kind, [one.name], again=True), log)
+                    look([one], KINDS[kind])
 
         def together(ones: Sequence[Wanted], most: int) -> None:
             """The languages do not wait for each other: R, Perl and Ruby compile at the same time,
@@ -303,6 +330,9 @@ def get(
                 if failed := look(mine, KINDS[kind]):
                     with turn:
                         repaired(kind, failed)
+                if whole := [one for one in mine if one.lacks and one not in failed]:
+                    with turn:
+                        completed(kind, whole, said.decode(errors="replace"))
                 return said
 
             say(progress, f"{most} builds at the same time: {' '.join(map(str, ones))}")
@@ -317,7 +347,8 @@ def get(
                 needs.update(_INSTALLERS[one.kind])
                 if one.kind == "gem":  # mini_portile2 changes the library that it builds with it
                     needs.add("bin:patch")
-            sources = read([(one.kind, one.name) for one in rest])
+            with got.timed("reading sources"):
+                sources = read([(one.kind, one.name) for one in rest])
             brought = {b for source in sources.values() for b in source.brings if is_named(b)}
             brought -= set(sources)
             names = {}
@@ -328,7 +359,8 @@ def get(
             there = {c.package for c in checks if c.verdict == OFFICIAL}
             # What R brings itself is compiled too. Of the others only the first level is known
             more = [b for b in brought if b[0] == "cran" and names.get(b) not in there]
-            sources |= read(more[:MAX_READ]) if more else {}
+            with got.timed("reading sources"):
+                sources |= read(more[:MAX_READ]) if more else {}
             packages = {name for name in names.values() if name in there}
             for (kind, name), source in sources.items():
                 packages |= packages_for(kind, name, source, distro)
@@ -346,7 +378,8 @@ def get(
             checks: list[Check] = []
             for i in range(0, len(names), AT_ONCE):
                 part = names[i : i + AT_ONCE]
-                checks += checked(part, distro, check, None if fresh else execute, log)
+                with got.timed("asking the package manager"):
+                    checks += checked(part, distro, check, None if fresh else execute, log)
                 fresh = fresh or any(c.verdict != OFFICIAL for c in checks)
             return checks
 
@@ -387,11 +420,14 @@ def get(
             left = [one for one in left if one.kind != "pypi"]
         kinds = [kind for kind in KINDS if any(one.kind == kind for one in left)]
         most = min(wide or languages_at_once(), len(kinds))
-        if most > 1:
-            together(left, most)
-        else:
-            for kind in kinds:
-                repaired(kind, [one for one in left if one.kind == kind])
+        with got.timed("builds, with what they brought"):
+            if most > 1:
+                together(left, most)
+            else:
+                for kind in kinds:
+                    repaired(kind, [one for one in left if one.kind == kind])
+        spent = ", ".join(f"{stage} {seconds:.0f} s" for stage, seconds in got.stages.items())
+        log.write(f"\n# {spent}; all of it {time.monotonic() - start:.0f} s\n".encode())
     got.seconds = time.monotonic() - start
     return got
 
@@ -402,14 +438,23 @@ def languages_at_once() -> int:
     return max(1, min(os.cpu_count() or 1, free() // MEMORY_OF_A_LANGUAGE))
 
 
-def building(kind: str, names: Sequence[str], python: str = "") -> list[str]:
+def of_one(one: Wanted, said: str) -> str:
+    """The part of the output that is of this project, where R says which one it is."""
+    name = re.escape(one.name)
+    part = re.search(rf"^\* installing \*source\* package .{name}. .*?^\* DONE", said, re.M | re.S)
+    return part[0] if part else said
+
+
+def building(
+    kind: str, names: Sequence[str], python: str = "", *, again: bool = False
+) -> list[str]:
     if kind == "cran":
         listed = ", ".join(f'"{name}"' for name in names)
         return ["Rscript", "-e", _R_GETS.format(listed, CRAN)]
     if kind == "cpan":
         # Its tests can take longer than all the rest, and that it loads is seen afterwards
         root = [] if os.geteuid() == 0 else ["--sudo"]
-        return ["cpanm", "--notest", *root, *names]
+        return ["cpanm", "--notest", *["--reinstall"] * again, *root, *names]
     if kind == "gem":
         return ["gem", "install", "--no-document", *names]
     return [python, "-m", "pip", "install", *names]

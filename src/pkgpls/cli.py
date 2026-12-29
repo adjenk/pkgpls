@@ -98,11 +98,16 @@ def _read_stdin() -> str:
 def _find(args: argparse.Namespace) -> int:
     text = _read_stdin() if args.text == ["-"] else " ".join(args.text)
     names, wrong = names_in(text), wrong_versions(text)
-    if not names and not wrong and re.fullmatch(r"[A-Za-z][\w+.-]{1,59}", text.strip()):
-        # Only a word, as `pkgpls find yaz`: a module or a library with that name, if there is one
-        both = f"{text.strip()}.pc", f"-l{text.strip().removeprefix('lib')}"
+    word = text.strip()
+    loose = all(name == f"package:{word}" for name in names)
+    if loose and not wrong and re.fullmatch(r"[A-Za-z][\w+-]{1,59}", word):
+        # Only a word, as `pkgpls find yaz` or `find libyaz`: what a build needs of that library
+        stem = word.removeprefix("lib")
         distros = [find_distro(one) for one in ([args.distro] if args.distro else supported())]
-        names = [name for name in both if any(provider(name, one) for one in distros)][:1]
+        for name in (f"{word}.pc", f"{stem}.pc", f"-l{stem}"):
+            if any(provider(name, one) for one in distros):
+                names = [name]
+                break
     if not names and not wrong:
         print(
             "pkgpls: nothing there names a library, a header or a pkg-config module",

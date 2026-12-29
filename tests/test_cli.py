@@ -279,4 +279,6 @@ def test_find_takes_the_plain_name_of_a_library(capsys):
     # gpt-6-luna asked `pkgpls find yaz` and was told that it names nothing
     code, out, _ = run(capsys, "find", "yaz", "--distro", "debian:13", "--format", "packages")
     assert code == 0 and "libyaz-dev" in out
+    code, out, _ = run(capsys, "find", "libyaz", "--distro", "debian:13", "--format", "packages")
+    assert code == 0 and "libyaz-dev" in out  # and not libyaz5, which no build can use
     assert run(capsys, "find", "nothingofthisname", "--distro", "debian:13")[0] == 2

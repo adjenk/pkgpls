@@ -317,6 +317,37 @@ all 24 runs all six loaded, and in the 12 with pkgpls one command of it got the 
   Why is not known.
 - The languages were not built at the same time here either, for the reason given in set 6.
 
+**Set 8, the same mix** (rgrpc, kza, Sys::Virt, Compress::Raw::Bzip2, Enum::Declare, alexandria-zoom), with the
+languages built at the same time within the memory of the box. The same models and goal, for the sum of two rounds.
+**Missed, and in half of the runs pkgpls made the result worse.** All six load in all 24 runs, which is the rule that was
+frozen. But rgrpc without gRPC is a stub: it loads, and each of its functions fails.
+
+| Model | Time, round 1 | Time, round 2 | Input tokens, both | Cost, both | Complete rgrpc |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 446 → 106 s | 400 → 104 s | 0.74 → 0.33 M | $0.020 → $0.009 | 2 → **0** of 2 |
+| Claude Sonnet 5.6 | 424 → 137 s | 367 → 208 s | 0.29 → **0.40 M** | $0.253 → $0.245 | 2 → 2 |
+| Claude Opus 5.6 | 162 → **188 s** | 201 → 163 s | 0.28 → 0.20 M | $0.436 → $0.275 | 2 → 2 |
+| gpt-6-luna | 238 → 103 s | 208 → 110 s | 1.18 → 0.49 M | | 2 → **0** |
+| gpt-6.2-sol | 141 → 102 s | 144 → 97 s | 1.19 → 0.50 M | | 2 → **0** |
+| gpt-6.3-astra | 146 → **149 s** | 122 → **169 s** | 0.79 → 0.48 M | | 2 → 2 |
+| **All** | **1,557 → 785 s** | **1,442 → 851 s** | **4.46 → 2.40 M** | | **12 → 6 of 12** |
+
+45% less time and 46% fewer input tokens, but not for the same result. Read it with this:
+
+- Alone, each model saw that rgrpc was a stub and built it again, or read its source before and brought gRPC. With pkgpls,
+  sol, luna and Haiku took our word that it "loads". sol told the person both times, luna once and Haiku never.
+- What completing it costs is in the times of the other three, and not in the times of these. It was 26 to 85 s.
+- alexandria-zoom failed in each run with pkgpls, for want of `yaz`, and each model repaired that.
+- Haiku, Sonnet and luna installed Debian's recommended packages when alone, in both rounds. In the six pairs of the other
+  three, pkgpls took 5% less time and 48% fewer input tokens.
+- The first run of Opus without pkgpls is a repetition. We had run our own tests during the original one, which took 561 s,
+  and it would have been to our advantage. During Sonnet's second run without pkgpls we ran small ones, for some seconds.
+- The box gave the output of a command only when it ended, here and in the sets before, so that agents looked at
+  processes and logs, or slept, to know how it was going. That happened on both sides, and we do not know which one it cost
+  more. The next set has a box that shows it as it comes, and its times are not to be compared with these.
+
+What we do about it is in [improvements.md](improvements.md).
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

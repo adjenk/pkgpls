@@ -57,14 +57,12 @@ class System:
         return get.get(
             names,
             DEBIAN,
-            execute=self.execute,
             check=self.check,
-            load=self.load,
             build=self.build,
             read=lambda ones: {one: self.sources.get(one, Source(["compiled"])) for one in ones},
             where=self.programs.get,
             progress=io.StringIO(),
-            **{"wide": 1, **more},
+            **{"wide": 1, "execute": self.execute, "load": self.load, **more},
         )
 
 
@@ -258,3 +256,59 @@ def test_what_loads_and_says_that_a_part_is_missing_is_not_called_complete(tmp_p
     one = get.Wanted("cran", "rgrpc", "CRAN", "0.1.3", lacks=said)
     told = get.told(get.Got([one], tmp_path / "x"))
     assert f"cran:rgrpc is incomplete, it says: {said}" in told
+
+
+RGRPC = """* installing *source* package 'rgrpc' ...
+rgrpc: pkg-config cannot find 'grpc++'.
+  Installing WITHOUT gRPC: every call errors and
+  Ubuntu/Debian: sudo apt install libgrpc++-dev libprotobuf-dev
+* DONE (rgrpc)
+"""
+
+
+@pytest.mark.parametrize("wide", [1, 2])
+def test_what_says_that_it_is_incomplete_is_built_again_with_what_it_named(tmp_path, wide):
+    system = System(tmp_path, {}, builds=["cran:rgrpc", "gem:own"])
+    system.log.write_text(RGRPC)
+    whole = {"libgrpc++-dev", "libprotobuf-dev"}
+
+    def execute(argv, log):
+        system.lines.append(list(argv))
+        if "install" in argv:
+            system.packages |= set(argv)
+        elif any("rgrpc" in word for word in argv):
+            log.write(RGRPC.encode())
+            system.here.add("cran:rgrpc")
+        elif "gem" in argv:
+            system.here.add("gem:own")
+        return 0
+
+    def load(one, python):
+        if one.name == "rgrpc" and not whole <= system.packages:
+            one.lacks = "installed without gRPC C++"
+        return system.load(one, python)
+
+    got = system.get("cran:rgrpc", "gem:own", execute=execute, load=load, wide=wide)
+    [one] = [one for one in got.wanted if one.name == "rgrpc"]
+    assert not one.error and not one.lacks and whole <= set(got.installed)
+
+
+def test_what_stays_incomplete_is_said_and_not_built_for_ever(tmp_path):
+    system = System(tmp_path, {}, builds=["cran:rgrpc"])
+
+    def load(one, python):
+        one.lacks = "installed without its engine"
+        return system.load(one, python)
+
+    got = system.get("cran:rgrpc", load=load)
+    assert any("cran:rgrpc is incomplete" in line for line in get.told(got))
+    assert len(system.built) == 1
+
+
+def test_the_log_says_how_long_each_stage_took(tmp_path):
+    got = System(tmp_path, {"r-cran-rcurl": "cran:RCurl"}, builds=["gem:own"]).get(
+        "cran:RCurl", "gem:own"
+    )
+    last = got.log.read_text().splitlines()[-1]
+    for stage in ("asking the package manager", "installing packages", "reading sources", "builds"):
+        assert stage in last

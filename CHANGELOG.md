@@ -14,6 +14,12 @@ A library that was just installed can ask for another one that its package does 
 SYMPHONY is linked with zlib and does not bring it, and the project says only that it cannot find SYMPHONY.
 `get` and `run --install` now ask pkg-config what each new library is linked with, and bring what is not here.
 
+What loads is not always complete: rgrpc without gRPC is a stub whose functions all fail. `get` now reads what a
+`configure` written by hand and the gem pkg-config ask for, before the build. When a project still says as it loads
+that a part of it is missing, it is built again with what its build named, or else a line says so.
+
+`pkgpls find yaz` and `pkgpls find libyaz` answer with what a build needs of that library.
+
 ## 0.5.9 (2026-12-29)
 
 The agent hook now names what the failed program would lack next, and not only what the output

@@ -158,6 +158,8 @@ _NOISE = re.compile(
     r"|error: (?:subprocess-exited-with-error|metadata-generation-failed|failed-wheel-build)"
     r"|(?:ERROR: )?Failed (?:to build|building wheel)|Traceback \(most recent"
     r"|(?:\S*-)?(?:gcc|g\+\+|cc|c\+\+|clang|clang\+\+) -|error: Command '?\["
+    r"|--(?:with|without|srcdir|curdir|ruby)\b|-{5,}$|extconf failed, exit|Gem files will remain"
+    r"|Results logged to |To see why this extension failed|# [\d.]+ s$|# /\S+/mkmf\.log, from "
     r"|(?:Collecting|Downloading|Using cached) |.*(?:: started|finished with status '\w+')$)"
 )
 _ERROR = re.compile(r"\berror\b[^\w]*:|Error: |\*\*\* ", re.I)
