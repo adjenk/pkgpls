@@ -238,6 +238,56 @@ one command now installs the four R packages and one the two gems, with no agent
 Without pkgpls, the same model on the same set took up to 2.5 times as long in one run as in the other: one
 run says little about seconds. Tokens differ less, but by up to 1.5 times too.
 
+**A fault of the box, until here.** In sets 1 to 4 each command of the agent ran in a system of its own: it did
+not see the processes of the others, so an agent could not look at an install that it had left running. That
+is worse for whoever uses more commands, and those are the runs without pkgpls. In none of the 42 runs whose
+records were kept did a command find the package manager locked by one that it could not see. In the first runs
+of set 5 it happened: one of GPT without pkgpls stopped there with nothing installed, and another went on for
+23 minutes. Those runs are not counted, though they favoured pkgpls. From here on all the commands of a run
+share one system, as on any machine.
+
+**Set 5, two R packages, three Perl modules and a Ruby gem** (bigmemory, fftwtools, Imager, Authen::Krb5,
+Punk::Queue, pf2), from the distribution or from source as the agent prefers: three of them are in Debian,
+compiled. It was frozen before `pkgpls get`, which is made for this, was written. Six models of three levels, one
+run each, on 2026-12-29. The goal: each model gets as many projects, in less time and with fewer input tokens.
+**Missed**: the two strongest models were faster alone, and Sonnet used as many tokens. In all twelve runs all
+six loaded.
+
+| Model | Time | Input tokens | Output tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 896 → 735 s | 0.33 → 0.18 M | 4,112 → 2,744 | $0.008 → $0.005 |
+| Claude Sonnet 5.6 | 748 → 158 s | 0.12 → **0.12 M** | 1,923 → 1,075 | $0.115 → $0.058 |
+| Claude Opus 5.6 | 154 → **161 s** | 0.15 → 0.08 M | 2,641 → 991 | $0.274 → $0.120 |
+| gpt-6-luna | 792 → 179 s | 0.85 → 0.25 M | 3,756 → 1,814 | |
+| gpt-6.2-sol | 492 → 164 s | 1.58 → 0.27 M | 3,204 → 913 | |
+| gpt-6.3-astra | 136 → **164 s** | 0.36 → 0.24 M | 1,978 → 943 | |
+| **All** | **3,218 → 1,561 s** | **3.37 → 1.13 M** | **17,614 → 8,480** | |
+
+Most of the seconds are one choice. Haiku, Sonnet and luna alone let apt bring the packages that Debian only
+recommends: 1,536 packages with luna, and eleven minutes for each of the three. The other three asked for none, as
+pkgpls does. pkgpls does not compile faster than an agent that knows this. With it, Haiku lost eight minutes in a
+`sleep 600` beside a command that had ended after two, and every model had to install `patch` by hand.
+
+**Set 6, the same mix** (Rsymphony, sacRebleu, Search::Xapian, Net::Libdnet, QR::Code, ds9), drawn and frozen
+before pkgpls was tried with any of them, after what set 5 taught: the languages are built at the same time, and
+the help says how long it takes. The same six models and goal, one run each. **Missed by one of six**: astra was
+faster alone. In all twelve runs all six loaded.
+
+| Model | Time | Input tokens | Output tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 236 → 151 s | 0.33 → 0.27 M | 7,663 → 6,071 | $0.013 → $0.009 |
+| Claude Sonnet 5.6 | 840 → 160 s | 0.23 → 0.21 M | 3,736 → **3,894** | $0.182 → $0.127 |
+| Claude Opus 5.6 | 191 → 157 s | 0.23 → 0.14 M | 4,716 → 2,496 | $0.313 → $0.208 |
+| gpt-6-luna | 285 → 192 s | 0.53 → 0.38 M | 3,264 → **3,624** | |
+| gpt-6.2-sol | 178 → 147 s | 1.03 → 0.46 M | 3,421 → 1,932 | |
+| gpt-6.3-astra | 143 → **153 s** | 0.32 → 0.24 M | 1,663 → 1,140 | |
+| **All** | **1,873 → 960 s** | **2.67 → 1.69 M** | **24,463 → 19,157** | |
+
+49% less time and 37% fewer input tokens in all, and a third less money for the Claude models. But Sonnet alone,
+with the recommended packages again, is most of the time: the other five took 23% less. In each run pkgpls got five of
+the six in one command and left Rsymphony to the agent. Debian's own does not load, and to build it the library
+SYMPHONY asks for zlib, which its package in Debian does not say.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
