@@ -4622,7 +4622,7 @@ def test_a_library_whose_package_forgot_what_it_is_linked_with(tmp_path, monkeyp
     monkeypatch.setattr(runner.shutil, "which", lambda name: str(program))
     monkeypatch.setattr(runner, "_has_library", lambda name: name in ("Sym", "pthread"))
     start = time.time()
-    assert runner.links_unsaid(start - 60) == ["-lz"]
-    assert runner.links_unsaid(start + 60) == []  # it was here before
+    assert list(runner.links_unsaid(start - 60)) == ["-lz"]
+    assert runner.links_unsaid(start + 60) == {}  # it was here before
     monkeypatch.setattr(runner.shutil, "which", lambda name: None)
-    assert runner.links_unsaid(0) == []
+    assert runner.links_unsaid(0) == {}

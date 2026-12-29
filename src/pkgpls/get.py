@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,6 +40,7 @@ from .runner import (
 )
 from .sources import COMPILED
 from .survey import names_in, one_of_each, provider
+from .tried import manual, tried
 from .upstream import CRAN, Source, packages_for, read_all
 from .verify import OFFICIAL, Check, verify
 
@@ -59,6 +60,8 @@ _COMPILERS_OF = {
     "pypi": ("Python.h",),
 }
 MEMORY_OF_A_LANGUAGE = 640 * 1024 * 1024
+MEMORY_OF_A_FILE = 800 * 1024 * 1024
+TRIES_AT_ONCE = 3
 AT_ONCE = 60  # packages in one question to the package manager
 MAX_READ = 40  # sources of what others bring
 _OF_SYSTEM = ("/usr/bin/", "/bin/", "/usr/sbin/")
@@ -101,7 +104,7 @@ puts "version #{{s.version}}"
 # A user that cannot write in the library of the system has one, that R makes only when it can ask
 _R_GETS = (
     "if (file.access(.libPaths()[1], 2)) {{ l <- Sys.getenv('R_LIBS_USER');"
-    ' dir.create(l, FALSE, TRUE); .libPaths(l) }}; install.packages(c({}), repos="{}")'
+    ' dir.create(l, FALSE, TRUE); .libPaths(l) }}; install.packages(c({}), repos="{}"{})'
 )
 WAIT = (
     "this can take minutes. Wait for it to end, without reading its log or asking for its"
@@ -121,6 +124,8 @@ class Wanted:
     version: str = ""
     error: str = ""  # why it does not load, and nothing if it does
     lacks: str = ""  # it loads, and says itself that a part of it is not there
+    tried: str = ""  # what of its own was run, and how it ended
+    manual: str = ""  # the file that says how it is used, of one that brings nothing to run
 
     def __str__(self) -> str:
         return f"{self.kind}:{self.name}"
@@ -132,6 +137,8 @@ class Got:
     log: Path
     seconds: float = 0
     installed: list[str] = field(default_factory=list)
+    why: dict[str, str] = field(default_factory=dict)  # what asked for a package
+    unasked: set[str] = field(default_factory=set)  # that no project speaks of
     refused: list[Check] = field(default_factory=list)
     reports: list[Report] = field(default_factory=list)  # of what was compiled and failed
     stages: dict[str, float] = field(default_factory=dict)  # seconds of each, for a slow run
@@ -235,7 +242,9 @@ def get(
     build: Callable[..., Report] = run,
     read: Callable[[Sequence[tuple[str, str]]], dict[tuple[str, str], Source]] = read_all,
     where: Callable[[str], str | None] = shutil.which,
-    unsaid: Callable[[float], list[str]] = links_unsaid,
+    unsaid: Callable[[float], Mapping[str, str]] = links_unsaid,
+    use: Callable[[str, str], str] = tried,
+    learn: Callable[[str, str], str] = manual,
     progress: IO[str] | None = None,
     wide: int = 0,  # builds at the same time, or as many as this machine takes
 ) -> Got:
@@ -282,15 +291,22 @@ def get(
             if not enters(offered):  # one that conflicts must not keep the others out
                 offered = [p for p in offered if len(offered) > 1 and enters([p])]
             got.installed += offered
-            if offered and (more := [provider(name, distro) for name in unsaid(since)]):
-                return here | set(offered) | install(p for p in more if p not in got.installed)
-            return here | set(offered)
+            more = set()
+            for name, file in unsaid(since).items() if offered else ():
+                package = provider(name, distro)
+                if package and package not in got.installed:
+                    more.add(package)
+                    got.unasked.add(package)
+                    got.why[package] = f"{name}, asked by {file}"
+            return here | set(offered) | install(more)
 
         def make(command: list[str]) -> Report:
             """The build of these, as `pkgpls run --install` does it."""
             report = build(command, distro, install=True, progress=io.StringIO())
             got.installed += report.installed
             got.refused += report.refused
+            got.why |= report.why
+            got.unasked |= set(report.why)
             return report
 
         def repaired(kind: str, ones: Sequence[Wanted]) -> None:
@@ -309,7 +325,11 @@ def get(
                     continue
                 names = one_of_each(names_in(of_one(one, said)), distro)
                 before = len(got.installed)
-                install(provider(name, distro) for name in names)
+                named_by = {p: name for name in names if (p := provider(name, distro))}
+                install(named_by)
+                for package in set(named_by) & set(got.installed[before:]):
+                    got.unasked.add(package)
+                    got.why[package] = f"{named_by[package]}, named by the build of {one}"
                 if len(got.installed) > before:
                     say(progress, f"{one} is incomplete, once more with what it named")
                     execute(building(kind, [one.name], again=True), log)
@@ -320,11 +340,16 @@ def get(
             first as they are. What does not load then is built with repairs while the others go
             on, one language at a time, for only these use the package manager."""
             turn = threading.Lock()
+            jobs = wide or room()
 
             def one_language(kind: str) -> bytes:
                 mine = [one for one in ones if one.kind == kind]
-                with tempfile.TemporaryFile() as part:
-                    execute(building(kind, [one.name for one in mine], python), part)
+                with (
+                    tempfile.TemporaryFile() as part,
+                    tempfile.TemporaryDirectory(prefix="pkgpls-get-") as folder,
+                ):
+                    line = building(kind, [one.name for one in mine], python, jobs=jobs)
+                    execute([*quicker(kind, jobs, folder), *line], part)
                     part.seek(0)
                     said = part.read()
                 if failed := look(mine, KINDS[kind]):
@@ -362,8 +387,15 @@ def get(
             with got.timed("reading sources"):
                 sources |= read(more[:MAX_READ]) if more else {}
             packages = {name for name in names.values() if name in there}
+            got.why |= {name: f"{b[0]}:{b[1]}" for b, name in names.items() if name in there}
             for (kind, name), source in sources.items():
-                packages |= packages_for(kind, name, source, distro)
+                if source.unread:
+                    log.write(f"# {kind}:{name} was not read, {source.unread}\n".encode())
+                for package in packages_for(kind, name, source, distro):
+                    packages.add(package)
+                    words = [w for w in source.asks if provider(w, distro) == package]
+                    said = f"{words[0]}, in " if words else ""
+                    got.why.setdefault(package, f"{said}the source of {kind}:{name}")
                 if not source.ready and (COMPILED in source.asks or kind == "gem"):
                     needs.update(_COMPILERS)
                     needs.update(_COMPILERS_OF.get(kind, ()))
@@ -421,15 +453,50 @@ def get(
         kinds = [kind for kind in KINDS if any(one.kind == kind for one in left)]
         most = min(wide or languages_at_once(), len(kinds))
         with got.timed("builds, with what they brought"):
-            if most > 1:
+            if most > 1 or (left and not wide and room() > 1):
                 together(left, most)
             else:
                 for kind in kinds:
                     repaired(kind, [one for one in left if one.kind == kind])
+        with got.timed("trying them"), ThreadPoolExecutor(TRIES_AT_ONCE) as pool:
+
+            def tries(one: Wanted) -> None:
+                one.tried = "" if one.lacks else use(one.kind, one.name)
+                one.manual = "" if one.tried else learn(one.kind, one.name)
+
+            list(pool.map(tries, [one for one in wanted if not one.error]))
+        for package in dict.fromkeys(got.installed):
+            log.write(f"# {package}: {got.why.get(package, 'asked for, or a tool')}\n".encode())
         spent = ", ".join(f"{stage} {seconds:.0f} s" for stage, seconds in got.stages.items())
         log.write(f"\n# {spent}; all of it {time.monotonic() - start:.0f} s\n".encode())
     got.seconds = time.monotonic() - start
     return got
+
+
+def quicker(kind: str, most: int, folder: str) -> list[str]:
+    """What a build of many files begins with. R has most of the work, and with one file after
+    another it left three processors of four with nothing to do."""
+    if most < 2:
+        return []
+    said = [f"MAKEFLAGS=-j{most}"] if kind != "pypi" else []
+    own = "R_MAKEVARS_USER" in os.environ or (Path.home() / ".R/Makevars").exists()
+    if kind == "cran" and not own:
+        flags = Path(folder, "Makevars")
+        flags.write_text(_NO_DEBUG)
+        said.append(f"R_MAKEVARS_USER={flags}")
+    return ["env", *said] if said else []
+
+
+# R of Debian compiles with -g, and that is a third of the time and the memory of a file of C++
+_NO_DEBUG = "".join(
+    f"{flags} += -g0\n"
+    for flags in ("CFLAGS", "CXXFLAGS", *(f"CXX{year}FLAGS" for year in (11, 14, 17, 20, 23)))
+)
+
+
+def room() -> int:
+    """How many files of C++ this machine takes at the same time."""
+    return max(1, min(os.cpu_count() or 1, free() // MEMORY_OF_A_FILE))
 
 
 def languages_at_once() -> int:
@@ -446,11 +513,13 @@ def of_one(one: Wanted, said: str) -> str:
 
 
 def building(
-    kind: str, names: Sequence[str], python: str = "", *, again: bool = False
+    kind: str, names: Sequence[str], python: str = "", *, again: bool = False, jobs: int = 1
 ) -> list[str]:
     if kind == "cran":
+        # Its packages, and the files of each, then share so many places between them
+        many = f", Ncpus = {jobs}" if jobs > 1 else ""
         listed = ", ".join(f'"{name}"' for name in names)
-        return ["Rscript", "-e", _R_GETS.format(listed, CRAN)]
+        return ["Rscript", "-e", _R_GETS.format(listed, CRAN, many)]
     if kind == "cpan":
         # Its tests can take longer than all the rest, and that it loads is seen afterwards
         root = [] if os.geteuid() == 0 else ["--sudo"]
@@ -466,6 +535,8 @@ def told(got: Got) -> list[str]:
     lines = [
         f"{one!s:{wide}}  "
         + ("does not load" if one.error else f"loads, {one.version or 'no version'}, {one.origin}")
+        + (f"; {one.tried}" if one.tried else "")
+        + (f"; not tried, how to use it: {one.manual}" if one.manual else "")
         for one in got.wanted
     ]
     right = sum(not one.error for one in got.wanted)
@@ -474,6 +545,7 @@ def told(got: Got) -> list[str]:
     lines += [f"{one} is incomplete, it says: {one.lacks}" for one in got.wanted if one.lacks]
     if got.installed:
         lines.append(f"installed: {' '.join(dict.fromkeys(got.installed))}")
+    lines += [f"  {package}: {got.why[package]}" for package in sorted(got.unasked)]
     for one in got.wanted:
         if one.error:
             said = one.error.expandtabs(1).splitlines()

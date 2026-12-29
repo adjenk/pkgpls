@@ -675,6 +675,7 @@ class Report:
     rounds: int = 0
     seconds: float = 0
     installed: list[str] = field(default_factory=list)
+    why: dict[str, str] = field(default_factory=dict)  # of those that no project asked for
     refused: list[Check] = field(default_factory=list)  # not the distribution's own, or not found
     conflicts: list[str] = field(default_factory=list)  # the package manager did not take them
     wanted: list[str] = field(default_factory=list)  # official, and --install was not given
@@ -1269,7 +1270,9 @@ def run(
                 report.stopped = "the package manager failed and installed nothing, see the log"
             report.installed += good
             if good:
-                get(filter(None, (provider(name, distro) for name in links_unsaid(since))))
+                for name, file in links_unsaid(since).items():
+                    if (package := provider(name, distro)) and get([package]):
+                        report.why[package] = f"{name}, asked by {file}"
             return bool(good)
 
         def recipes(names: Iterable[str]) -> list[str]:
@@ -3015,15 +3018,16 @@ def _has_library(name: str) -> bool:
     return any(any(Path("/").glob(f"{folder}/lib{name}.so")) for folder in folders)
 
 
-def links_unsaid(since: float) -> list[str]:
-    """What the libraries that came since then are linked with, and is not here.
+def links_unsaid(since: float) -> dict[str, str]:
+    """What the libraries that came since then are linked with, and is not here, with the file that
+    asks for each.
 
     Debian's coinor-libsymphony-dev asks for -lz and does not depend on it. The project then says
     that it cannot find SYMPHONY, and nothing of zlib. The files are read, for gRPC brings 200 and
     pkg-config takes half a minute to say it of each one.
     """
     if not (program := shutil.which("pkg-config")):
-        return []
+        return {}
     try:
         done = subprocess.run(  # noqa: S603  # fixed words
             [program, "--variable", "pc_path", "pkg-config"],
@@ -3033,21 +3037,22 @@ def links_unsaid(since: float) -> list[str]:
             timeout=9,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return []
-    flags: dict[str, None] = {}
+        return {}
+    flags: dict[str, str] = {}
     for folder in filter(None, done.stdout.strip().split(":")):
         for file in sorted(Path(folder).glob("*.pc")):
             with contextlib.suppress(OSError):
                 if file.stat().st_ctime >= since:  # when it came here, not when it was made
-                    flags |= dict.fromkeys(_linked_by(file.read_text(errors="replace")))
+                    for flag in _linked_by(file.read_text(errors="replace")):
+                        flags.setdefault(flag, str(file))
     places = [Path(flag[2:]) for flag in flags if flag.startswith("-L")]
-    lacking = []
-    for flag in flags:
+    lacking = {}
+    for flag, file_of_it in flags.items():
         name = flag[2:]
         if not re.fullmatch(r"-l[\w.+-]+", flag) or _has_library(name):
             continue
         if not any((at / f"lib{name}{end}").exists() for at in places for end in (".so", ".a")):
-            lacking.append(flag)
+            lacking[flag] = file_of_it
     return lacking
 
 

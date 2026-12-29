@@ -62,7 +62,14 @@ class System:
             read=lambda ones: {one: self.sources.get(one, Source(["compiled"])) for one in ones},
             where=self.programs.get,
             progress=io.StringIO(),
-            **{"wide": 1, "execute": self.execute, "load": self.load, **more},
+            **{
+                "wide": 1,
+                "execute": self.execute,
+                "load": self.load,
+                "use": lambda kind, name: "",
+                "learn": lambda kind, name: "",
+                **more,
+            },
         )
 
 
@@ -129,6 +136,7 @@ def test_the_languages_are_built_at_the_same_time_and_what_fails_is_repaired_alo
     both, real = threading.Barrier(2, timeout=5), system.execute
 
     def execute(argv, log):
+        argv = argv[next(i for i, word in enumerate(argv) if word != "env" and "=" not in word) :]
         if argv[0] in ("Rscript", "cpanm", "gem"):
             both.wait()  # breaks if one waits for the end of the other
             log.write(f"{argv[0]} was here\n".encode())
@@ -144,8 +152,9 @@ def test_the_languages_are_built_at_the_same_time_and_what_fails_is_repaired_alo
 
 def test_what_a_library_is_linked_with_comes_when_its_package_does_not_say_it(tmp_path):
     system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl"})
-    said = iter([["-lz"], ["-lz"], ["-lz"]])  # as if it did not help: it is asked for once
-    system.get("cran:RCurl", unsaid=lambda since: next(said))
+    # As if it did not help: it is asked for once
+    got = system.get("cran:RCurl", unsaid=lambda since: {"-lz": "/usr/lib/pkgconfig/symphony.pc"})
+    assert "  zlib1g-dev: -lz, asked by /usr/lib/pkgconfig/symphony.pc" in get.told(got)
     came = [line for line in system.lines if "install" in line]
     assert ["zlib1g-dev" in line for line in came] == [False, True]
 
@@ -312,3 +321,40 @@ def test_the_log_says_how_long_each_stage_took(tmp_path):
     last = got.log.read_text().splitlines()[-1]
     for stage in ("asking the package manager", "installing packages", "reading sources", "builds"):
         assert stage in last
+
+
+def test_each_one_is_tried_and_its_line_says_how_it_went(tmp_path):
+    system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl", "ruby-fcgi": "gem:fcgi"})
+    got = system.get(
+        "cran:RCurl",
+        "gem:fcgi",
+        "cran:none",
+        use=lambda kind, name: "its own example url ran" if kind == "cran" else "",
+        learn=lambda kind, name: "/gems/fcgi/README.md",
+    )
+    first, second, third, *_ = get.told(got)
+    assert first.endswith("debian:13, ready; its own example url ran")
+    assert second.endswith("ready; not tried, how to use it: /gems/fcgi/README.md")
+    assert third.endswith("does not load")  # and nothing of it is run
+
+
+def test_the_log_has_the_reason_of_each_package(tmp_path):
+    system = System(tmp_path, {}, builds=["gem:pg"])
+    system.sources = {("gem", "pg"): Source(["compiled", "libpq-fe.h", "-lpq"])}
+    log = system.get("gem:pg").log.read_text()
+    assert "# libpq-dev: libpq-fe.h, in the source of gem:pg" in log
+
+
+def test_a_build_of_many_files_uses_the_processors(monkeypatch, tmp_path):
+    monkeypatch.setattr(get.Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("R_MAKEVARS_USER", raising=False)
+    env, jobs, flags = get.quicker("cran", 3, str(tmp_path))
+    assert (env, jobs) == ("env", "MAKEFLAGS=-j3")
+    assert "CXX17FLAGS += -g0" in Path(flags.partition("=")[2]).read_text()
+    assert get.quicker("gem", 3, str(tmp_path)) == ["env", "MAKEFLAGS=-j3"]
+    assert get.quicker("cran", 1, str(tmp_path)) == []
+    (tmp_path / ".R").mkdir()
+    (tmp_path / ".R/Makevars").write_text("CFLAGS = -O3")  # the user's own flags stay
+    assert get.quicker("cran", 3, str(tmp_path)) == ["env", "MAKEFLAGS=-j3"]
+    assert "Ncpus = 3)" in get.building("cran", ["fw"], jobs=3)[-1]
+    assert "Ncpus" not in get.building("cran", ["fw"])[-1]

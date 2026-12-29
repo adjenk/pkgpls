@@ -63,6 +63,8 @@ _ASKED_BY_HAND = re.compile(
     r"\bPKG_CONFIG\b[}\"')]{0,3}((?:\s+--[\w-]+)*\s+--(?:cflags|libs|exists|modversion)\b[^\n;|&)`<>]{1,200})"
 )
 _OF_PKG_CONFIG = re.compile(r"[A-Za-z][\w+.-]{0,59}")
+# rbsecp256k1 builds a library of its own, and the recipe of that is beside its extconf.rb
+_RUNS_AUTOTOOLS = re.compile(r"(?<![\w-])(?:autogen\.sh|autoreconf)(?![\w-])")
 TOGETHER = "together:"  # modules of one question: without one of them the others are not used
 # Not what an install compiles
 _ASIDE = re.compile(
@@ -323,6 +325,8 @@ def names_of_source(archive: bytes) -> list[str]:
                 names[f"-l{library}" if library else f"pc:{module}"] = None
             if not path.name.startswith("configure"):  # it speaks of all that Autoconf knows
                 names |= {f"bin:{name}": None for name in _PROGRAM.findall(text)}
+        if path.suffix == ".rb" and _RUNS_AUTOTOOLS.search(text):
+            names["bin:autoreconf"] = None
         if text.startswith(_BY_CYTHON_0) and path.with_suffix(".pyx") in files:
             names[OLD_CYTHON] = None
         if path.suffix in _CODE:
@@ -356,6 +360,7 @@ def _read(archive: bytes) -> tuple[list[tuple[PurePosixPath, str]], list[PurePos
         wanted = path.suffix in _CODE or path.name in _BUILD | _OF_OTHERS
         wanted = wanted or path.suffix == ".cmake"
         wanted = wanted or (path.suffix == ".py" and "setup" in path.name.lower())
+        wanted = wanted or (path.suffix == ".rb" and "ext" in path.parts)
         if wanted and not _ASIDE.search(inside):
             texts.append((path, read().decode(errors="replace")))
     return texts, there

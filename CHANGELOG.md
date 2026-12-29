@@ -18,6 +18,14 @@ What loads is not always complete: rgrpc without gRPC is a stub whose functions 
 `configure` written by hand and the gem pkg-config ask for, before the build. When a project still says as it loads
 that a part of it is missing, it is built again with what its build named, or else a line says so.
 
+`get` now also tries what it installed, where the project brings something made to be run: an example of the help of an R
+package, or the tests of a Perl module that was built here. Each line says how that went, and the others name the file
+that says how the project is used. A package that no project declares is shown with the file that asks for it, as
+"zlib1g-dev: -lz, asked by /usr/lib/x86_64-linux-gnu/pkgconfig/symphony.pc", and the log has the reason of each one.
+
+`get` compiles several files and several packages of R at the same time, as many as the memory allows, and without
+debugging symbols unless you have an R Makevars of your own.
+
 `pkgpls find yaz` and `pkgpls find libyaz` answer with what a build needs of that library.
 
 ## 0.5.9 (2026-12-29)

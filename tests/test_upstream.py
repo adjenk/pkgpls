@@ -89,7 +89,9 @@ def test_each_index_says_what_a_project_wants():
     assert read["cran", "fw"].brings == [("cran", "Rcpp"), ("cran", "deep")]
     assert read["gem", "md"].brings == [("gem", "ffi")]
     assert read["cpan", "A::B"].brings == [("cpan", "DBI")]
-    assert read["pypi", "pure"].ready and read["gem", "nothere"] == upstream.Source()
+    assert read["pypi", "pure"].ready
+    nothing = read["gem", "nothere"]  # it is said, and the tools to compile it come
+    assert "nothere.json" in nothing.unread and nothing.asks == [sources.COMPILED]
     wants = {one: upstream.packages_for(*one, read[one], DEBIAN) for one in ones}
     assert wants["cran", "fw"] == {"libfftw3-dev"}
     assert wants["gem", "md"] == {"libyaml-dev"}
@@ -125,3 +127,24 @@ def test_the_gem_pkg_config_is_read_as_mkmf_is():
     }
     source = upstream.Source(sources.names_of_source(packed(files)))
     assert upstream.packages_for("gem", "alexandria-zoom", source, DEBIAN) == {"libyaz-dev"}
+
+
+def test_a_connection_that_broke_is_tried_once_more(monkeypatch):
+    monkeypatch.setattr(upstream.time, "sleep", lambda seconds: None)
+    broken = {"n": 0}
+
+    def once(url):
+        broken["n"] += 1
+        if broken["n"] == 1:
+            raise upstream.HTTPException("IncompleteRead")
+        return get(url)
+
+    assert upstream.read_all([("cran", "fw")], once)["cran", "fw"].brings
+    calls = []
+
+    def absent(url):
+        calls.append(url)
+        raise upstream.HTTPError(url, 404, "Not Found", None, None)
+
+    assert "404" in upstream.read_all([("gem", "none")], absent)["gem", "none"].unread
+    assert len(calls) == 1

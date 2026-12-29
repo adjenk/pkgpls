@@ -804,7 +804,8 @@ All in one command, whatever the language. Root, or sudo without a password, is 
 
 System packages come only from the distribution's own signed repositories. The end has one line for
 each: it was loaded just now, its version and where it came from, so it need not be loaded again.
-When one loads and says itself that a part of it is not there, a line repeats it.
+When one loads and says itself that a part of it is not there, a line repeats it. An example of its
+own help, or its own tests, is run too if it brings one that is short: its line says how that went.
 
 What it does, so that its source need not be read: it asks the package manager which of them the
 distribution has compiled, reads the sources of the others for the libraries and tools that they

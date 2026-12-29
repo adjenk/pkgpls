@@ -348,6 +348,39 @@ frozen. But rgrpc without gRPC is a stub: it loads, and each of its functions fa
 
 What we do about it is in [improvements.md](improvements.md).
 
+**Set 9, the same mix** (rsvg, watcher, simStateSpace, Compress::Snappy, Game::Brandubh, rbsecp256k1). Here each project
+has to **work**, not only load: a small use of each one was written, tried on a system made by hand, and frozen before
+the first run, and the task tells the agent that they are going to be used. The box shows what a command says as it runs.
+All six work in all 24 runs, on both sides.
+
+| Model | Time, round 1 | Time, round 2 | Time, both | Input tokens, both | Cost, both | Commands after `get` |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 1,029 → 371 s | 1,027 → 473 s | −59% | 2.48 → 1.17 M | $0.063 → $0.033 | 13, 18 |
+| Claude Sonnet 5.6 | 1,142 → 190 s | 1,006 → 199 s | −82% | 0.44 → 0.33 M | $0.443 → $0.233 | 4, 3 |
+| Claude Opus 5.6 | 528 → 206 s | 517 → 210 s | −60% | 1.10 → 0.24 M | $1.610 → $0.424 | 5, 3 |
+| gpt-6-luna | 1,077 → 178 s | 418 → 294 s | −68% | 11.47 → 0.80 M | | 0, 19 |
+| gpt-6.2-sol | 254 → 221 s | 279 → 216 s | −18% | 3.03 → 0.82 M | | 6, 7 |
+| gpt-6.3-astra | 242 → **244 s** | 262 → 186 s | −15% | 1.70 → 1.25 M | | 2, 1 |
+| **All** | **4,272 → 1,410 s** | **3,509 → 1,578 s** | **−62%** | **20.23 → 4.60 M** | | |
+
+62% less time, 77% fewer input tokens and, for the Claude models, 67% less cost. The goal had four parts. Three were
+reached in each of the six models: as many projects that work, in less time, with fewer tokens. **The fourth was missed**:
+at most one command after `get`, which only luna's first run and astra's second one did. Read it with this:
+
+- Haiku and Sonnet installed Debian's recommended packages when alone, in both rounds, and luna in the first: 631 to 798 s
+  each time. In the seven pairs without them, pkgpls took 37% less time and 64% fewer input tokens.
+- What the models did after `get` was no repair. They read manuals to write a small use of each project, for up to 162 s, for
+  we only said that each one loads.
+- astra gains the least. It ran 21 and 25 commands while `get` worked, and sol 13 in one run, although the box now shows
+  its output.
+- rbsecp256k1 was built twice in all 12 runs, for `get` did not see that it wants autoconf, and simStateSpace in one. R
+  compiled one file after another, and that was most of the time of `get`.
+- In Haiku's second run `get` took 381 s, in the place of 154 to 220. Each compilation took three times as long, on
+  the same box, and we do not know why. The run stays in the sums.
+- Two runs of sol without pkgpls were thrown away and repeated. In the first our machine ran out of memory, for we had opened
+  a browser beside the measurement. In the second we had started the box in a way that let no command in.
+- Two rounds for each model are few: luna alone took 1,077 s and then 418 s.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

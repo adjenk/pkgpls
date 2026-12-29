@@ -13,10 +13,13 @@ import platform
 import re
 import sys
 import tarfile
+import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from http.client import HTTPException
 from typing import TypeVar
+from urllib.error import HTTPError
 
 from .distro import Distro
 from .needs import named, needs_of
@@ -43,6 +46,15 @@ class Source:
     asks: list[str] = field(default_factory=list)  # as sources.names_of_source says it
     brings: list[tuple[str, str]] = field(default_factory=list)  # (kind, name) that it depends on
     ready: bool = False  # its own index has it compiled
+    unread: str = ""  # why nothing is known of it
+
+
+def _unread(why: str) -> Source:
+    """It can have to be compiled, and the tools for that cost less than a second build."""
+    return Source([COMPILED], unread=why)
+
+
+_BROKEN = (OSError, EOFError, HTTPException)
 
 
 def read_all(ones: Sequence[tuple[str, str]], get: Get = fetched) -> dict[tuple[str, str], Source]:
@@ -50,21 +62,31 @@ def read_all(ones: Sequence[tuple[str, str]], get: Get = fetched) -> dict[tuple[
     readers = {"cran": _of_cran, "gem": _of_gem, "cpan": _of_cpan, "pypi": _of_pypi}
     shared: dict[str, dict[str, dict[str, str]]] = {}
     if any(kind == "cran" for kind, _ in ones):
-        shared["cran"] = _known(lambda: _index_of_cran(get), {})
+        shared["cran"] = _known(lambda: _index_of_cran(get), lambda why: {})
 
     def read(one: tuple[str, str]) -> Source:
         kind, name = one
-        return _known(lambda: readers[kind](name, get, shared.get(kind, {})), Source())
+        return _known(lambda: readers[kind](name, get, shared.get(kind, {})), _unread)
 
     with ThreadPoolExecutor(_WORDS) as pool:
         return dict(zip(ones, pool.map(read, ones), strict=True))
 
 
-def _known(find: Callable[[], T], nothing: T) -> T:
-    try:
-        return find()
-    except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError, IndexError):
-        return nothing
+def _known(find: Callable[[], T], unknown: Callable[[str], T]) -> T:
+    """What it finds. A connection that broke is tried once more: when CRAN's index did not come,
+    simStateSpace was built without gfortran, and then again, in 138 s and not 92."""
+    why = ""
+    for wait in (0.5, 0):
+        try:
+            return find()
+        except _BROKEN as error:
+            why = f"{type(error).__name__}: {error}"
+            if isinstance(error, HTTPError) and error.code < 500:
+                break  # the answer is that it does not have it
+            time.sleep(wait)
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+            return unknown(f"{type(error).__name__}: {error}")
+    return unknown(why)
 
 
 def _index_of_cran(get: Get) -> dict[str, dict[str, str]]:
