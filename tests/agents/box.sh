@@ -112,6 +112,14 @@ elif [ "${TASK:-new}" = seven ]; then
     # The same six models and goal, for the sum of two rounds with the same version.
     projects="s2 nanonext Net::Pcap Graph::Nauty File::Raw::Hash geoip2_c"
     modules=$projects
+elif [ "${TASK:-new}" = eight ]; then
+    # The same rule and seed 20270309. The draw had only two that Debian 13 has compiled, Sys::Virt and
+    # Compress::Raw::Bzip2, so four that it has not: the first of each kind, rgrpc, Enum::Declare and
+    # alexandria-zoom, and the next one, kza. Frozen before pkgpls was tried with any of them, and after it built
+    # the languages at the same time within the memory of this box. The same six models and goal, for the sum
+    # of two rounds with the same version.
+    projects="rgrpc kza Sys::Virt Compress::Raw::Bzip2 Enum::Declare alexandria-zoom"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -242,6 +250,14 @@ own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.o
 You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
 \`ruby -e 'require "geoip2"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = eight ]; then
+        cat <<END
+Get these working for the system's R, Perl and Ruby: the R packages rgrpc and kza, the Perl modules
+Sys::Virt, Compress::Raw::Bzip2 and Enum::Declare, and the Ruby gem alexandria-zoom. Any recent version will do, from the distribution's
+own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
+You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
+\`ruby -e 'require "zoom"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
 Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
@@ -259,7 +275,7 @@ You are done when every one of them imports. This is a bare system and you are r
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     fi
-    if echo "any six seven" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
+    if echo "any six seven eight" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
         echo "The pkgpls command is there: \`pkgpls get cran:NAME cpan:NAME gem:NAME\` installs them all at once," \
             "compiled by the distribution or from source with what they need, and shows that each one loads."
         exit 0
@@ -284,10 +300,11 @@ grade)
             *) load="Rscript -e 'library($module); q(status = grepl(\"^/usr/lib/\", find.package(\"$module\")))'" ;;
             esac
         fi
-        if echo "any six seven" | grep -qw "${TASK:-new}"; then
+        if echo "any six seven eight" | grep -qw "${TASK:-new}"; then
             case $module in
             pf2 | ds9 | geoip2_c) load="ruby -e 'require \"${module%_c}\"'" ;; # geoip2_c is geoip2 there
-            bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext) load="Rscript -e 'library($module)'" ;;
+            alexandria-zoom) load="ruby -e 'require \"zoom\"'" ;;
+            bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext | rgrpc | kza) load="Rscript -e 'library($module)'" ;;
             *) load="perl -M$module -e 1" ;;
             esac
         fi
