@@ -32,5 +32,28 @@ rbsecp256k1)
         signature = context.sign(pair.private_key, said)
         exit context.verify(signature, pair.public_key, said)'
     ;;
+git2r)
+    Rscript -e 'at <- tempfile(); dir.create(at); repo <- git2r::init(at); git2r::config(repo, user.name = "a", user.email = "a@b.c")
+        writeLines("one", file.path(at, "one")); git2r::add(repo, "one"); git2r::commit(repo, "first")
+        stopifnot(length(git2r::commits(repo)) == 1)'
+    ;;
+RDieHarder)
+    Rscript -e 'library(RDieHarder); p <- dieharder(rng = "mt19937", test = 15, psamples = 5, seed = 1)$p.value
+        stopifnot(is.finite(p), p >= 0, p <= 1)'
+    ;;
+SuperGauss)
+    Rscript -e 'library(SuperGauss); acf <- exp(-(1:5)); Tz <- Toeplitz$new(acf = acf); x <- 1:5
+        stopifnot(all.equal(as.vector(solve(Tz, x)), as.vector(solve(toeplitz(acf), x))))'
+    ;;
+B::Utils)
+    perl -MB::Utils=all_roots,walkallops_simple -e 'my $n = 0; walkallops_simple(sub { $n++ }); exit !($n > 9)'
+    ;;
+Markdown::Simple)
+    perl -MMarkdown::Simple -e 'exit !(markdown_to_html("**a**\n") =~ m{<p><strong>a</strong></p>})'
+    ;;
+rcee_packaged_tarball)
+    ruby -e 'require "rcee/packaged_tarball"; said = RCEE::PackagedTarball::Extension.do_something
+        exit said == "libyaml version 0.2.5"'
+    ;;
 *) echo "no check for $1" >&2 && exit 2 ;;
 esac
