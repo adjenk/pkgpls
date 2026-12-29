@@ -20,6 +20,12 @@ set in which pkgpls made the result worse: rgrpc loads without gRPC, and then ea
 | 7 | `pkgpls find yaz` said that nothing there names a library. `find libyaz` gives the library without its headers | Take the plain name of a library, and give what a build needs | Both answer `libyaz-dev` | Done |
 | 8 | One `get` took 115 s in the place of 67 to 80, and we do not know why | Write in the log how long each stage took | A slow run says by itself where it was slow | Done |
 
+## Asked by people
+
+| # | What was asked | What has to change | Done when | State |
+|---|---|---|---|---|
+| 12 | When pkgpls finds that zlib was missing behind "Cannot find SYMPHONY", does it show the evidence or only name the package? `scan` shows the file that needs each library. `get` and `run --install` only name the package | One line for each package that no project declared: the package, and the file and flag that asked for it | A person can check the reason of each one without a log | To do, after set 9 |
+
 ## Of the benchmark itself
 
 | # | What was seen | What has to change | State |

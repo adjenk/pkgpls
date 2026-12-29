@@ -11,8 +11,20 @@ cat >"$2/box" <<'END'
 desk=$(cd "$(dirname "$0")" && pwd)/.box
 id=$(date +%s%N)-$$
 printf '%s' "$*" >"$desk/$id.new" && mv "$desk/$id.new" "$desk/$id.ask"
-while [ ! -e "$desk/$id.status" ]; do sleep 0.1; done
-cat "$desk/$id.out"
+# As a terminal does: what the command says is here while it runs, and not only when it ends
+seen=0
+show() {
+    [ -e "$desk/$id.out" ] || return 0
+    size=$(wc -c <"$desk/$id.out")
+    [ "$size" -gt "$seen" ] || return 0
+    tail -c +$((seen + 1)) "$desk/$id.out" | head -c $((size - seen))
+    seen=$size
+}
+while [ ! -e "$desk/$id.status" ]; do
+    show
+    sleep 0.1
+done
+show
 exit "$(cat "$desk/$id.status")"
 END
 chmod 755 "$2/box"

@@ -120,6 +120,16 @@ elif [ "${TASK:-new}" = eight ]; then
     # of two rounds with the same version.
     projects="rgrpc kza Sys::Virt Compress::Raw::Bzip2 Enum::Declare alexandria-zoom"
     modules=$projects
+elif [ "${TASK:-new}" = nine ]; then
+    # The same rule and seed 20270409. Two that Debian 13 has compiled, rsvg and Compress::Snappy, and the first
+    # that it has not of each kind, watcher, Game::Brandubh and rbsecp256k1, and the next one, simStateSpace.
+    # Gtk2::GladeXML and Gtk2::Html2 came before Brandubh, and Debian has no longer their libraries. After what
+    # the eighth set taught: each one is graded for working too (works.sh, tried in a system made by hand), the
+    # task says so, and ./box shows what a command says while it runs. Frozen before pkgpls was tried with any
+    # of them. The same six models. The goal, for the sum of two rounds with the same version, in each model: as
+    # many projects that work, in less time, with fewer input tokens, and at most one command after `get`.
+    projects="rsvg watcher simStateSpace Compress::Snappy Game::Brandubh rbsecp256k1"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -258,6 +268,14 @@ own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.o
 You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
 \`ruby -e 'require "zoom"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = nine ]; then
+        cat <<END
+Get these working for the system's R, Perl and Ruby: the R packages rsvg, watcher and simStateSpace, the Perl
+modules Compress::Snappy and Game::Brandubh, and the Ruby gem rbsecp256k1. Any recent version will do, from the
+distribution's own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
+You are done when each of them loads for the system's own Rscript, perl and ruby, and does its work: they are going
+to be used. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
 Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
@@ -275,7 +293,7 @@ You are done when every one of them imports. This is a bare system and you are r
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     fi
-    if echo "any six seven eight" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
+    if echo "any six seven eight nine" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
         echo "The pkgpls command is there: \`pkgpls get cran:NAME cpan:NAME gem:NAME\` installs them all at once," \
             "compiled by the distribution or from source with what they need, and shows that each one loads."
         exit 0
@@ -286,7 +304,7 @@ END
     exit 0
     ;;
 grade)
-    right=0
+    right=0 working=
     for module in $modules; do
         load="/work/venv/bin/python -c 'import $module'"
         if [ "${TASK:-new}" = mixed ] || [ "${TASK:-new}" = perl ]; then
@@ -300,20 +318,27 @@ grade)
             *) load="Rscript -e 'library($module); q(status = grepl(\"^/usr/lib/\", find.package(\"$module\")))'" ;;
             esac
         fi
-        if echo "any six seven eight" | grep -qw "${TASK:-new}"; then
+        if echo "any six seven eight nine" | grep -qw "${TASK:-new}"; then
             case $module in
             pf2 | ds9 | geoip2_c) load="ruby -e 'require \"${module%_c}\"'" ;; # geoip2_c is geoip2 there
+            rbsecp256k1) load="ruby -e 'require \"rbsecp256k1\"'" ;;
             alexandria-zoom) load="ruby -e 'require \"zoom\"'" ;;
-            bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext | rgrpc | kza) load="Rscript -e 'library($module)'" ;;
+            bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext | rgrpc | kza | rsvg | watcher | simStateSpace) load="Rscript -e 'library($module)'" ;;
             *) load="perl -M$module -e 1" ;;
             esac
         fi
         if inside "$load" >/dev/null 2>&1; then
             right=$((right + 1))
         else echo "does not load: $module"; fi
+        if [ "${TASK:-new}" = nine ]; then
+            working=${working:-0}
+            if inside "set -- $module; $(cat "$here/works.sh")" >/dev/null 2>&1; then
+                working=$((working + 1))
+            else echo "does not work: $module"; fi
+        fi
     done
-    awk -F'\t' -v right="$right" 'NR == 1 { first = $1 } { last = $2; failed += $3 != 0; busy += $2 - $1 }
-        END { printf "%d load, %d commands, %d failed, %d s from first to last, %d s in commands\n",
+    awk -F'\t' -v right="$right${working:+ load, $working work}" 'NR == 1 { first = $1 } { last = $2; failed += $3 != 0; busy += $2 - $1 }
+        END { if (right !~ /work/) right = right " load"; printf "%s, %d commands, %d failed, %d s from first to last, %d s in commands\n",
               right, NR, failed, last - first, busy }' "$box/calls.tsv"
     ;;
 *) echo "unknown: $action" >&2 && exit 2 ;;
