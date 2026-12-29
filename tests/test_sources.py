@@ -67,7 +67,7 @@ def test_only_the_file_that_pypi_vouches_for_is_read(monkeypatch):
     }
     replies = {sources.PYPI + "x/1.0/json": json.dumps({"urls": [file]}).encode()}
     replies[file["url"]] = data
-    monkeypatch.setattr(sources, "_get", replies.__getitem__)
+    monkeypatch.setattr(sources, "fetched", replies.__getitem__)
     assert sources.source_of("x", "1.0") == data
     replies[file["url"]] = data + b"changed"
     assert sources.source_of("x", "1.0") == b""
@@ -182,7 +182,7 @@ def test_the_day_that_a_source_was_released(monkeypatch):
         f"{sources.PYPI}old/1.0/json": json.dumps({"urls": files}).encode(),
         f"{sources.PYPI}old/json": json.dumps({"urls": files[:1]}).encode(),
     }
-    monkeypatch.setattr(sources, "_get", replies.__getitem__)
+    monkeypatch.setattr(sources, "fetched", replies.__getitem__)
     assert sources.released("old", "1.0") == "2025-12-04"
     assert sources.released("old") == ""
     assert sources.released("nobody-has-it") == ""
@@ -224,7 +224,7 @@ def test_a_release_whose_source_lacks_its_own_files_is_in_its_repository(
             raise OSError(url)
         return replies[url]
 
-    monkeypatch.setattr(sources, "_get", get)
+    monkeypatch.setattr(sources, "fetched", get)
     monkeypatch.setattr(sources, "source_of", lambda *_: packed("old-1.0/setup.py"))
     told = (lacks, "1.0", "git+https://github.com/who/old@v1.0") if found else ("", "", "")
     assert sources.tag_with("old", "", [lacks]) == told

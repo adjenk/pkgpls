@@ -112,7 +112,7 @@ def test_it_stops_when_the_package_does_not_help():
 
 def test_a_failed_install_is_told_and_the_command_still_gets_its_try(monkeypatch):
     machine = Machine({"none": "assertion failed"})
-    monkeypatch.setattr(runner, "_install", lambda *_: 100)
+    monkeypatch.setattr(runner, "install_line", lambda *_: 100)
     report = machine.run(PIP)
     assert (report.code, report.rounds) == (1, 1)
     assert "package manager failed" in report.stopped and not report.installed
@@ -220,9 +220,9 @@ def test_a_missing_python_project_is_not_blamed_on_the_system():
 def test_loading_imports_what_the_project_installed(tmp_path):
     import sys
 
-    assert runner._load(sys.executable, "pytest") == ""
-    assert "PackageNotFoundError" in runner._load(sys.executable, "no-such-project")
-    assert runner._load(str(tmp_path / "python"), "pytest") == ""
+    assert runner.load_of_python(sys.executable, "pytest") == ""
+    assert "PackageNotFoundError" in runner.load_of_python(sys.executable, "no-such-project")
+    assert runner.load_of_python(str(tmp_path / "python"), "pytest") == ""
 
 
 @pytest.mark.parametrize(
@@ -849,7 +849,7 @@ def test_no_more_builds_than_there_is_memory_for(monkeypatch):
 
 def test_a_build_is_killed_before_the_programs_of_the_user(tmp_path):
     with (tmp_path / "log").open("w+b") as log:
-        assert runner._execute(["sh", "-c", "sleep 0.2; cat /proc/self/oom_score_adj"], log) == 0
+        assert runner.execute_in(["sh", "-c", "sleep 0.2; cat /proc/self/oom_score_adj"], log) == 0
         log.seek(0)
         assert b"\n800\n" in log.read()
 
@@ -911,7 +911,7 @@ def test_a_library_of_another_version_gets_the_release_that_fits(monkeypatch):
             return lacks
         return "" if any("ovs==3.5.4" in call for call in calls) else old
 
-    monkeypatch.setattr(runner, "_say", lambda progress, text: calls.append(text))
+    monkeypatch.setattr(runner, "say", lambda progress, text: calls.append(text))
     report, _ = _ovs(monkeypatch, says)
     assert report.code == 0 and not report.partial
     assert "ovs==3.5.4 was installed, and not 4.0.1" in " ".join(report.advice)
@@ -4301,7 +4301,7 @@ def test_a_project_that_says_in_its_own_words_that_it_requires_torch_gets_it(mon
     """theseus-ai prints this and ends: no import error names it."""
     monkeypatch.setattr(runner, "_folder_of", lambda python, name: "")
     calls = []
-    monkeypatch.setattr(runner, "_say", lambda progress, text: calls.append(text))
+    monkeypatch.setattr(runner, "say", lambda progress, text: calls.append(text))
     _apart(monkeypatch, "      Theseus installation requires torch.", [])
     assert any("installing torch" in text for text in calls)
 

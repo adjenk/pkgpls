@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+`pkgpls get cran:RCurl cpan:DBD::Pg gem:pg pypi:lxml` installs packages of four languages in one command. It
+takes what the distribution has compiled, builds the rest from source, loads each one and says so. The six
+projects of the benchmark's fourth set take 51 s this way and about four minutes from source, with no agent.
+
 ## 0.5.9 (2026-12-29)
 
 The agent hook now names what the failed program would lack next, and not only what the output

@@ -622,7 +622,9 @@ def _with_repository(package: str) -> str:
 
 # DBD::Sybase, alone between spaces and shorter than any line that is written here: a command to
 # GitHub Actions begins its line with the colons, and those of such a name never do
-_MODULE = re.compile(r"(?<!\S)[A-Za-z]\w{0,19}(?:::[A-Za-z]\w{0,19}){1,3}(?![\w:])", re.ASCII)
+_MODULE = re.compile(
+    r"(?:(?<!\S)|(?<=\bcpan:))[A-Za-z]\w{0,19}(?:::[A-Za-z]\w{0,19}){1,3}(?![\w:])", re.ASCII
+)
 
 
 def _safe(text: str) -> str:
@@ -700,6 +702,22 @@ def _parser() -> argparse.ArgumentParser:
     runner.add_argument("words", nargs="+", metavar="command", help="after --, for example pip")
     runner.set_defaults(run=_run_command)
 
+    getter = commands.add_parser(
+        "get",
+        help="install packages of R, Perl, Ruby and Python so that they load: compiled by the"
+        " distribution where it has them, and from source with what they need where it does not",
+        epilog=GET_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    getter.add_argument("names", nargs="+", metavar="name", help="cran:, cpan:, gem: or pypi:NAME")
+    getter.add_argument("--python", default="", help="for pypi: the one of a virtual environment")
+    getter.add_argument(
+        "--newest",
+        action="store_true",
+        help="take none from the distribution, whose releases can be older",
+    )
+    getter.set_defaults(run=_get)
+
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("paths", nargs="+", type=Path, help="files or directories to read")
     common.add_argument(
@@ -766,6 +784,38 @@ others failed:
 The program itself is installed too, if it is missing. What matters is printed when it ends: wait
 for that, without reading its log.
 """
+
+
+GET_HELP = """\
+All in one command, whatever the language. Root, or sudo without a password, is needed:
+
+  pkgpls get cran:RCurl cran:ncdf4 cpan:DBD::Pg gem:pg
+  pkgpls get --python /venv/bin/python pypi:lxml pypi:psycopg2
+
+System packages come only from the distribution's own signed repositories. The end has one line for
+each: it was loaded just now, its version and where it came from. There is nothing left to check.
+"""
+
+
+def _get(args: argparse.Namespace) -> int:
+    from .get import NotAName, get, told  # only this command needs these
+    from .turns import in_turn
+
+    wanted = host_distro_id()
+    if not wanted:
+        raise UnknownDistro("this system is not supported")
+    distro = find_distro(wanted)
+
+    def work() -> int:
+        got = get(args.names, distro, python=args.python, newest=args.newest)
+        print("\n".join(map(_safe, told(got))))
+        return int(any(one.error for one in got.wanted))
+
+    try:
+        return in_turn(["get", *args.names, args.python, str(args.newest)], work)
+    except NotAName as error:
+        print(f"pkgpls: {error}", file=sys.stderr)
+        return 2
 
 
 def _run_command(args: argparse.Namespace) -> int:

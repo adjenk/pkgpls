@@ -1,0 +1,211 @@
+import io
+from pathlib import Path
+
+import pytest
+
+from pkgpls import cli, get
+from pkgpls.distro import find_distro
+from pkgpls.runner import Report
+from pkgpls.upstream import Source
+from pkgpls.verify import NOT_FOUND, OFFICIAL, Check
+
+DEBIAN = find_distro("debian:13")
+
+
+class System:
+    """What it has in its repositories, and what loads once a package or a build brought it."""
+
+    def __init__(self, tmp_path, offers, *, builds=(), broken=()):
+        self.offers, self.builds = dict(offers), set(builds)  # package -> what it makes load
+        self.broken = set(broken)  # loads only after a build of its own load command
+        self.here, self.packages, self.built, self.lines = set(), set(), [], []
+        self.log = tmp_path / "build.log"
+        self.log.write_text("fatal error: x.h: No such file or directory\n")
+        self.programs = {}
+        self.sources = {}
+
+    def execute(self, argv, log):
+        self.lines.append(list(argv))
+        for package in self.offers.keys() & set(argv):
+            self.packages.add(package)
+            self.here.add(self.offers[package])
+        return 0
+
+    def check(self, names):
+        def offered(name):
+            ready = name.startswith(("r-cran-", "lib", "ruby-")) and not name.endswith("-dev")
+            return name in self.offers or not ready
+
+        return [Check(n, OFFICIAL if offered(n) else NOT_FOUND) for n in names]
+
+    def load(self, one, python):
+        if str(one) in self.here and str(one) not in self.broken:
+            return "1.0", ""
+        return "", "it does not load"
+
+    def build(self, command, distro, *, install, progress):
+        self.built.append(command)
+        said = " ".join(command)
+        for name in self.builds:
+            if name.partition(":")[2] in said:
+                self.here.add(name)
+        self.broken -= {b for b in self.broken if b.partition(":")[2] in said}
+        return Report(0, self.log)
+
+    def get(self, *names, **more):
+        return get.get(
+            names,
+            DEBIAN,
+            execute=self.execute,
+            check=self.check,
+            load=self.load,
+            build=self.build,
+            read=lambda ones: {one: self.sources.get(one, Source(["compiled"])) for one in ones},
+            where=self.programs.get,
+            progress=io.StringIO(),
+            **more,
+        )
+
+
+def origins(got):
+    return {str(one): one.origin for one in got.wanted}
+
+
+def test_what_the_distribution_has_is_not_compiled(tmp_path):
+    system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl", "ruby-fcgi": "gem:fcgi"})
+    got = system.get("cran:RCurl", "gem:fcgi")
+    assert set(origins(got).values()) == {"debian:13, ready"} and not system.built
+    installs = [line for line in system.lines if "install" in line]
+    assert len(installs) == 1  # all in one transaction
+
+
+def test_what_it_does_not_have_is_compiled_with_its_tools_in_the_same_transaction(tmp_path):
+    system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl"}, builds=["cran:fw", "gem:own"])
+    got = system.get("cran:RCurl", "cran:fw", "gem:own")
+    assert origins(got) == {
+        "cran:RCurl": "debian:13, ready",
+        "cran:fw": "CRAN",
+        "gem:own": "rubygems.org",
+    }
+    [first] = [line for line in system.lines if "install" in line]
+    assert {"r-cran-rcurl", "gcc", "g++", "make", "ruby-dev"} <= set(first)
+    assert not any("RCurl" in " ".join(command) for command in system.built)
+
+
+def test_the_sources_say_what_to_bring_before_the_first_try(tmp_path):
+    offers = {"r-cran-rcpp": "cran:Rcpp"}
+    system = System(tmp_path, offers, builds=["cran:fw"])
+    system.sources = {
+        ("cran", "fw"): Source(
+            ["fftw3.h", "-lfftw3", "gsl/gsl_math.h", "compiled"],
+            [("cran", "Rcpp"), ("cran", "b;c")],
+        )
+    }
+    system.get("cran:fw")
+    [first] = [line for line in system.lines if "install" in line]
+    assert {"libfftw3-dev", "r-cran-rcpp", "gfortran"} <= set(first)
+    assert "libgsl-dev" not in first  # one word alone is often of an optional part
+
+
+def test_a_ready_package_that_does_not_load_is_repaired_and_then_compiled(tmp_path):
+    offers = {"r-cran-rcppparallel": "cran:RcppParallel"}
+    system = System(tmp_path, offers, broken=["cran:RcppParallel"])
+    got = system.get("cran:RcppParallel")
+    assert origins(got) == {"cran:RcppParallel": "debian:13, ready"}
+    assert [command[:2] for command in system.built] == [["Rscript", "-e"]]
+    system = System(tmp_path, {"r-cran-x1": "nothing"}, builds=["cran:x1"])
+    system.builds, real = set(), system.build
+
+    def build(command, *rest, **more):
+        if "install.packages" in " ".join(command):
+            system.here.add("cran:x1")
+        return real(command, *rest, **more)
+
+    system.build = build
+    assert origins(system.get("cran:x1")) == {"cran:x1": "CRAN"}
+
+
+def test_the_newest_and_the_programs_of_another_place_do_not_take_what_is_ready(tmp_path):
+    offers = {"ruby-fcgi": "gem:fcgi"}
+    system = System(tmp_path, offers, builds=["gem:fcgi"])
+    assert origins(system.get("gem:fcgi", newest=True)) == {"gem:fcgi": "rubygems.org"}
+    system = System(tmp_path, offers, builds=["gem:fcgi"])
+    system.programs = {"ruby": "/home/me/.rbenv/shims/ruby"}  # it does not see those packages
+    assert origins(system.get("gem:fcgi")) == {"gem:fcgi": "rubygems.org"}
+
+
+def test_what_is_here_is_left_as_it_is(tmp_path):
+    system = System(tmp_path, {})
+    system.programs, system.here = {"perl": "/usr/bin/perl"}, {"cpan:DBI"}
+    assert origins(system.get("cpan:DBI")) == {"cpan:DBI": "already here"}
+    assert not system.lines and not system.built
+
+
+def test_the_end_has_a_line_for_each_and_why_one_failed(tmp_path):
+    system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl"})
+    got = system.get("cran:RCurl", "cran:nothere")
+    said = "\n".join(get.told(got))
+    assert "cran:RCurl    loads, 1.0, debian:13, ready" in said
+    assert "cran:nothere  does not load" in said and "1 of 2 loaded just now" in said
+    assert "x.h: No such file" in said
+
+
+def test_a_python_project_without_a_ready_package_wants_a_python(tmp_path):
+    system = System(tmp_path, {}, builds=["pypi:lxml"])
+    system.check = lambda names: [Check(n, NOT_FOUND) for n in names]
+    [one] = system.get("pypi:lxml").wanted
+    assert "--python" in one.error and not system.built
+    system.programs = {"python3": "/usr/bin/python3"}
+    got = system.get("pypi:lxml", python="/venv/bin/python")
+    assert origins(got) == {"pypi:lxml": "PyPI"}
+    assert system.built == [["/venv/bin/python", "-m", "pip", "install", "lxml"]]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "RCurl",
+        "npm:x",
+        "cran:a);system('x'",
+        "gem:-x",
+        "cpan:A;b",
+        "gem:a#{b}",
+        "pypi:",
+        "cran:a\n",
+    ],
+)
+def test_only_names_are_taken(text, capsys, monkeypatch):
+    with pytest.raises(get.NotAName):
+        get.read_name(text)
+    monkeypatch.setattr(cli, "host_distro_id", lambda: "debian:13")
+    assert cli.main(["get", "--", text]) == 2
+    assert "write it as cran:RCurl" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("name", "distro", "package"),
+    [
+        ("cran:minpack.lm", "debian:13", "r-cran-minpack.lm"),
+        ("cran:RCurl", "fedora:45", "R-RCurl"),
+        ("cpan:Imager", "debian:13", "libimager-perl"),
+        ("cpan:DBD-Pg", "fedora:45", "perl-DBD-Pg"),
+        ("gem:ffi_yajl", "ubuntu:24.04", "ruby-ffi-yajl"),
+        ("gem:pg", "opensuse:16.0", ""),
+        ("pypi:python-ldap", "debian:13", "python3-ldap"),
+        ("cran:RCurl", "wolfi", ""),
+    ],
+)
+def test_the_name_that_each_distribution_gives(name, distro, package):
+    assert get.ready_name(get.read_name(name), find_distro(distro)) == package
+
+
+def test_the_gem_is_found_by_the_file_that_it_has(tmp_path):
+    command = get.loading(get.read_name("gem:ruby-magic-static"))
+    assert command[0] == "ruby" and "{{" not in command[2] and '#{s.version}"' in command[2]
+    assert Path(command[0]).name == "ruby"
+
+
+def test_the_name_of_a_perl_module_is_shown_whole():
+    assert cli._safe("cpan:DBD::Sybase  loads") == "cpan:DBD::Sybase  loads"
+    for bad in ("::error::x", "cpan:::error::x", "xcpan:A::set-output name=a::b"):
+        assert "\N{REPLACEMENT CHARACTER}" in cli._safe(bad)

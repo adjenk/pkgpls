@@ -30,9 +30,33 @@ MAX_RELEASES = 12  # that are read, to find one that is not too new for a librar
 NO_CONFIGURE = "configure.ac"  # its source has this and not the script that it becomes
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 20_000
-_CODE = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".pyx", ".pxd", ".pxi", ".i"}
+_CODE = {
+    ".xs",
+    ".c",
+    ".cc",
+    ".cpp",
+    ".cxx",
+    ".h",
+    ".hh",
+    ".hpp",
+    ".hxx",
+    ".pyx",
+    ".pxd",
+    ".pxi",
+    ".i",
+}
 _BUILD = {"setup.py", "meson.build", "CMakeLists.txt", "setup.cfg", "pyproject.toml", "build.py"}
 _BUILD.add("Cargo.lock")
+# What says it for the packages of R, Ruby and Perl
+_OF_OTHERS = {"Makevars", "Makevars.in", "configure", "configure.ac", "extconf.rb"}
+_OF_OTHERS |= {"Makefile.PL", "Build.PL"}
+_ASKED_BY_RUBY = re.compile(
+    r"\b(?:have|find)_library\(?\s*['\"]([\w+.-]{1,40})['\"]|\bpkg_config\(?\s*['\"]([\w+.-]{1,40})"
+)
+_LINKED_BY_OTHERS = re.compile(
+    r"(?<![\w-])-l([A-Za-z][\w+.-]{0,39})|\bAC_(?:CHECK_LIB|SEARCH_LIBS)\(\[?\s*([\w+.-]{1,40})"
+)
+_ASKED_BY_AUTOCONF = re.compile(r"\bPKG_CHECK_MODULES\(\[?\s*\w+\]?\s*,\s*\[?\s*([\w+.-]{1,60})")
 # Not what an install compiles
 _ASIDE = re.compile(
     r"(?:^|/)(?:tests?|testing|docs?|examples?|samples?|benchmarks?|demos?|tutorials?|contrib)/",
@@ -93,10 +117,10 @@ def source_of(project: str, version: str = "") -> bytes:
     """The source archive on PyPI that pip would build, or nothing: it is only to know more."""
     wanted = f"{project}/{version}" if version else project
     try:
-        found = json.loads(_get(f"{PYPI}{wanted}/json"))
+        found = json.loads(fetched(f"{PYPI}{wanted}/json"))
         for file in found["urls"]:
             if file["packagetype"] == "sdist" and file["size"] <= MAX_SOURCE:
-                data = _get(file["url"]) if file["url"].startswith(FILES) else b""
+                data = fetched(file["url"]) if file["url"].startswith(FILES) else b""
                 if hashlib.sha256(data).hexdigest() == file["digests"]["sha256"]:
                     return data
     except (OSError, ValueError, KeyError, TypeError):
@@ -108,7 +132,7 @@ def released(project: str, version: str = "") -> str:
     """The day that PyPI got this source, as 2025-12-04, or nothing if it does not say."""
     wanted = f"{project}/{version}" if version else project
     try:
-        for file in json.loads(_get(f"{PYPI}{wanted}/json"))["urls"]:
+        for file in json.loads(fetched(f"{PYPI}{wanted}/json"))["urls"]:
             if file["packagetype"] == "sdist":
                 return str(date.fromisoformat(file["upload_time"][:10]))
     except (OSError, ValueError, KeyError, TypeError):
@@ -124,7 +148,9 @@ def tag_with(project: str, version: str, files: Iterable[str]) -> tuple[str, str
     """Of a source that PyPI has without one of its own files: that file, the version, and what pip
     can take in its place, the same release in the repository that the project names."""
     try:
-        info = json.loads(_get(f"{PYPI}{project}{f'/{version}' if version else ''}/json"))["info"]
+        info = json.loads(fetched(f"{PYPI}{project}{f'/{version}' if version else ''}/json"))[
+            "info"
+        ]
         version = info["version"]
         there = _paths(source_of(project, version))
         lacking = [file for file in files if there and not _has(there, file)]
@@ -132,7 +158,7 @@ def tag_with(project: str, version: str, files: Iterable[str]) -> tuple[str, str
         found = [match for link in links if (match := _REPOSITORY.fullmatch(link))]
         for tag in (version, f"v{version}") if lacking and found else ():
             with contextlib.suppress(OSError):  # no such tag
-                tagged = _paths(_get(TAGS.format(found[0][1], found[0][2], tag)))
+                tagged = _paths(fetched(TAGS.format(found[0][1], found[0][2], tag)))
                 folder = _project_in(tagged)
                 for file in lacking:
                     if folder is not None and _has(tagged, file):
@@ -183,7 +209,7 @@ def unpacked(archive: bytes, folder: Path) -> Path | None:
 def releases_of(project: str) -> list[str]:
     """The versions of a project that PyPI has with their source."""
     try:
-        found = json.loads(_get(f"{PYPI}{project}/json"))["releases"]
+        found = json.loads(fetched(f"{PYPI}{project}/json"))["releases"]
         return [v for v, files in found.items() if any(f["packagetype"] == "sdist" for f in files)]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return []
@@ -231,7 +257,7 @@ def declared_by(archive: bytes) -> list[str]:
     return [one for one in found if isinstance(one, str) and REQUIREMENT.fullmatch(one.strip())]
 
 
-def _get(url: str) -> bytes:
+def fetched(url: str) -> bytes:
     with urllib.request.urlopen(url, timeout=TIMEOUT) as reply:  # noqa: S310 the two above, https
         data: bytes = reply.read(MAX_SOURCE + 1)
     return data
@@ -276,6 +302,14 @@ def names_of_source(archive: bytes) -> list[str]:
             for words in _LIBRARIES.findall(text):
                 names |= {f"-l{name}": None for name in _QUOTED.findall(words)}
             names |= {f"-l{name}": None for name in _LINK.findall(text)}
+        elif path.name in _OF_OTHERS:
+            names |= {f"-l{a or b}": None for a, b in _LINKED_BY_OTHERS.findall(text)}
+            names |= {f"pc:{name}": None for name in _ASKED_BY_AUTOCONF.findall(text)}
+            names |= {f"pc:{next(filter(None, m.groups()))}": None for m in _MODULE.finditer(text)}
+            for library, module in _ASKED_BY_RUBY.findall(text):
+                names[f"-l{library}" if library else f"pc:{module}"] = None
+            if not path.name.startswith("configure"):  # it speaks of all that Autoconf knows
+                names |= {f"bin:{name}": None for name in _PROGRAM.findall(text)}
         if text.startswith(_BY_CYTHON_0) and path.with_suffix(".pyx") in files:
             names[OLD_CYTHON] = None
         if path.suffix in _CODE:
@@ -306,7 +340,8 @@ def _read(archive: bytes) -> tuple[list[tuple[PurePosixPath, str]], list[PurePos
         path = PurePosixPath(name)
         there.append(path)
         inside = "/".join(path.parts[1:])
-        wanted = path.suffix in _CODE or path.name in _BUILD or path.suffix == ".cmake"
+        wanted = path.suffix in _CODE or path.name in _BUILD | _OF_OTHERS
+        wanted = wanted or path.suffix == ".cmake"
         wanted = wanted or (path.suffix == ".py" and "setup" in path.name.lower())
         if wanted and not _ASIDE.search(inside):
             texts.append((path, read().decode(errors="replace")))

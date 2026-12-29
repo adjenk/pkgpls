@@ -1,0 +1,370 @@
+"""`pkgpls get cran:RCurl cpan:DBD::Pg gem:pg`: what is wanted, and not how to get it.
+
+What the distribution has compiled is taken from it, in one transaction for all of them. The rest
+is installed from CRAN, CPAN, rubygems.org or PyPI with what its build needs. Then each one is
+loaded: only that counts, for a package of the distribution can lack something too, as the
+RcppParallel of Debian 13, which runs dpkg-architecture and does not depend on it.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import IO
+
+from .distro import Distro
+from .runner import (
+    HEADERS_OF_R,
+    MAX_LOAD,
+    Report,
+    checked,
+    execute_in,
+    install_line,
+    load_of_python,
+    run,
+    say,
+    tail,
+)
+from .sources import COMPILED
+from .survey import provider
+from .upstream import CRAN, Source, packages_for, read_all
+from .verify import OFFICIAL, Check, verify
+
+KINDS = {"cran": "CRAN", "cpan": "CPAN", "gem": "rubygems.org", "pypi": "PyPI"}
+_NAMES = {
+    "cran": re.compile(r"[A-Za-z][A-Za-z0-9.]*[A-Za-z0-9]"),
+    "cpan": re.compile(r"[A-Za-z_]\w*(?:(?:::|-)\w+)*"),
+    "gem": re.compile(r"[A-Za-z0-9][\w.-]*"),
+    "pypi": re.compile(r"[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?"),
+}
+_PROGRAMS = {"cran": "Rscript", "cpan": "perl", "gem": "ruby", "pypi": "python3"}
+_INSTALLERS = {"cran": ("bin:Rscript",), "cpan": ("bin:cpanm",), "gem": ("bin:gem",), "pypi": ()}
+_COMPILERS = ("bin:gcc", "bin:g++", "bin:make", "bin:pkg-config")
+_COMPILERS_OF = {
+    "cran": ("bin:gfortran", "-lblas", "-llapack"),
+    "gem": ("ruby.h",),
+    "pypi": ("Python.h",),
+}
+AT_ONCE = 60  # packages in one question to the package manager
+MAX_READ = 40  # sources of what others bring
+_OF_SYSTEM = ("/usr/bin/", "/bin/", "/usr/sbin/")
+
+# How each distribution names them: {} as it is written, {low} in small letters, {dash} without the
+# :: and _ of the language. A name is only used if the index of the system has it, and if it loads.
+_PATTERNS = {
+    "debian": {"cran": "r-cran-{low}", "cpan": "lib{dash}-perl", "gem": "ruby-{dash}"},
+    "fedora": {"cran": "R-{}", "cpan": "perl-{Dash}", "gem": "rubygem-{}"},
+    "opensuse": {"cran": "R-{}", "cpan": "perl-{Dash}"},
+    "alpine": {"cpan": "perl-{dash}", "gem": "ruby-{low}"},
+    "arch": {"cpan": "perl-{dash}", "gem": "ruby-{low}"},
+    "void": {"cpan": "perl-{Dash}"},
+}
+_PYTHONS = {"debian": "python3-{bare}", "fedora": "python3-{low}", "alpine": "py3-{bare}"}
+_PYTHONS |= {"arch": "python-{bare}", "void": "python3-{}"}
+_LIKE = {"ubuntu": "debian", "rhel": "fedora", "amazonlinux": "fedora", "tumbleweed": "opensuse"}
+
+_R_LOADS = 'library({0}); cat("version", as.character(packageVersion("{0}")), "\\n")'
+_PERL_LOADS = 'print "version ", {0}->VERSION // "", "\\n"'
+# The file of a gem has its name, or one with / or _ for -, or else is one that its folder has. The
+# gems of Debian are not in the folder that they say, so each name is tried
+_RUBY_LOADS = """n = "{0}"
+s = Gem::Specification.find_all_by_name(n).max_by(&:version)
+abort "the gem #{{n}} is not installed" unless s
+own = s.full_require_paths.flat_map {{ |d| Dir[d + "/*.{{rb,so}}"] }}
+own = own.map {{ |f| File.basename(f, ".*") }}.sort
+names = [n, n.tr("-", "/"), n.tr("-", "_"), n.delete_prefix("ruby-"), *own].uniq
+why = nil
+found = names.find do |f|
+  require f
+  true
+rescue LoadError => e
+  why = e if why.nil? || e.path != f
+  raise if e.path != f
+end
+raise why unless found
+puts "version #{{s.version}}"
+"""
+# A user that cannot write in the library of the system has one, that R makes only when it can ask
+_R_GETS = (
+    "if (file.access(.libPaths()[1], 2)) {{ l <- Sys.getenv('R_LIBS_USER');"
+    ' dir.create(l, FALSE, TRUE); .libPaths(l) }}; install.packages(c({}), repos="{}")'
+)
+WAIT = (
+    "this can take minutes. Wait for it to end, without reading its log or asking for its"
+    " processes: what matters is printed here then"
+)
+
+
+class NotAName(ValueError):
+    pass
+
+
+@dataclass
+class Wanted:
+    kind: str
+    name: str
+    origin: str = ""
+    version: str = ""
+    error: str = ""  # why it does not load, and nothing if it does
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.name}"
+
+
+@dataclass
+class Got:
+    wanted: list[Wanted]
+    log: Path
+    seconds: float = 0
+    installed: list[str] = field(default_factory=list)
+    refused: list[Check] = field(default_factory=list)
+    reports: list[Report] = field(default_factory=list)  # of what was compiled and failed
+
+
+def read_name(text: str) -> Wanted:
+    kind, _, name = text.partition(":")
+    if kind not in KINDS or not _NAMES[kind].fullmatch(name):
+        raise NotAName(f"{text}: write it as cran:RCurl, cpan:DBD::Pg, gem:pg or pypi:lxml")
+    return Wanted(kind, name.replace("-", "::") if kind == "cpan" else name)
+
+
+def is_named(one: tuple[str, str]) -> bool:
+    """What an index says is not taken as it comes either."""
+    return bool(_NAMES[one[0]].fullmatch(one[1]))
+
+
+def ready_name(wanted: Wanted, distro: Distro) -> str:
+    """What the distribution would call it. Whether it has it, its package manager says."""
+    if wanted.kind == "cpan" and (package := provider(f"perl:{wanted.name}", distro)):
+        return package
+    family = _LIKE.get(distro.name, distro.name)
+    patterns = _PATTERNS.get(family, {}) | (
+        {"pypi": _PYTHONS[family]} if family in _PYTHONS else {}
+    )
+    if not (pattern := patterns.get(wanted.kind, "")):
+        return ""
+    dashed = re.sub(r"::|_", "-", wanted.name)
+    low = dashed.lower() if wanted.kind == "pypi" else wanted.name.lower()
+    bare = low.removeprefix("python-")
+    return pattern.format(wanted.name, low=low, dash=dashed.lower(), Dash=dashed, bare=bare)
+
+
+def loading(wanted: Wanted, python: str = "") -> list[str]:
+    """The command that loads it, and says its version."""
+    if wanted.kind == "cran":
+        return ["Rscript", "-e", _R_LOADS.format(wanted.name)]
+    if wanted.kind == "cpan":
+        return ["perl", f"-M{wanted.name}", "-e", _PERL_LOADS.format(wanted.name)]
+    if wanted.kind == "gem":
+        return ["ruby", "-e", _RUBY_LOADS.format(wanted.name)]
+    return [python or "python3", "-c", _PYTHON_VERSION, wanted.name]
+
+
+_PYTHON_VERSION = "import sys, importlib.metadata as m; print('version', m.version(sys.argv[1]))"
+
+
+def _load(wanted: Wanted, python: str) -> tuple[str, str]:
+    """Its version, and why it does not load."""
+    try:
+        done = subprocess.run(  # noqa: S603  # a fixed script, with a name that passed the check
+            loading(wanted, python),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=MAX_LOAD,
+        )
+    except subprocess.TimeoutExpired:
+        return "", f"it did not load in {MAX_LOAD} seconds"
+    except OSError as error:
+        return "", f"{_PROGRAMS[wanted.kind]}: {error.strerror}"
+    said = re.search(r"^version ?(\S*)", done.stdout, re.M)
+    if done.returncode or not said:
+        return "", (done.stderr.strip() or done.stdout.strip() or "it does not load")[-2000:]
+    if wanted.kind == "pypi" and (why := load_of_python(python or "python3", wanted.name)):
+        return said[1], why
+    return said[1], ""
+
+
+def get(
+    names: Sequence[str],
+    distro: Distro,
+    *,
+    python: str = "",
+    newest: bool = False,
+    execute: Callable[[Sequence[str], IO[bytes]], int] = execute_in,
+    check: Callable[[Sequence[str]], list[Check]] = verify,
+    load: Callable[[Wanted, str], tuple[str, str]] = _load,
+    build: Callable[..., Report] = run,
+    read: Callable[[Sequence[tuple[str, str]]], dict[tuple[str, str], Source]] = read_all,
+    where: Callable[[str], str | None] = shutil.which,
+    progress: IO[str] | None = None,
+) -> Got:
+    start = time.monotonic()
+    descriptor, path = tempfile.mkstemp(prefix="pkgpls-get-", suffix=".log")
+    wanted = list({str(one): one for one in map(read_name, names)}.values())
+    got = Got(wanted, Path(path))
+
+    def look(ones: Iterable[Wanted], origin: str) -> list[Wanted]:
+        """Those that do not load."""
+        for one in ones:
+            one.version, one.error = load(one, python)
+            one.origin = "" if one.error else origin
+        return [one for one in ones if one.error]
+
+    def is_of_system(kind: str) -> bool:
+        """Whether what the distribution installs is seen by the program that is used here."""
+        at = python if kind == "pypi" and python else where(_PROGRAMS[kind])
+        return not at or at.startswith(_OF_SYSTEM)
+
+    with os.fdopen(descriptor, "wb") as log:
+
+        def install(packages: Iterable[str | None]) -> set[str]:
+            """Those of them that are here afterwards."""
+            asked = sorted({p for p in packages if p})
+            if not asked:
+                return set()
+            checks = look_up(asked)
+            here = {c.package for c in checks if c.verdict == OFFICIAL and c.installed}
+            offered = [c.package for c in checks if c.verdict == OFFICIAL and not c.installed]
+            got.refused += [c for c in checks if c.verdict not in (OFFICIAL, "not found")]
+            if not offered:
+                return here
+            say(progress, f"installing {' '.join(offered)}")
+
+            def enters(some: Sequence[str]) -> bool:
+                line = distro.install_command(some, unattended=True)
+                return not install_line(line, execute, log)
+
+            if not enters(offered):  # one that conflicts must not keep the others out
+                offered = [p for p in offered if len(offered) > 1 and enters([p])]
+            got.installed += offered
+            return here | set(offered)
+
+        def make(command: list[str]) -> Report:
+            """The build of these, as `pkgpls run --install` does it."""
+            report = build(command, distro, install=True, progress=io.StringIO())
+            got.installed += report.installed
+            got.refused += report.refused
+            return report
+
+        def ahead(rest: Sequence[Wanted], needs: set[str]) -> set[str]:
+            """The packages that their sources ask for, and what the distribution has of what they
+            depend on. What their installers are goes to `needs`."""
+            for one in rest:
+                needs.update(_INSTALLERS[one.kind])
+            sources = read([(one.kind, one.name) for one in rest])
+            brought = {b for source in sources.values() for b in source.brings if is_named(b)}
+            brought -= set(sources)
+            names = {}
+            if not newest:
+                names = {b: ready_name(Wanted(*b), distro) for b in brought if is_of_system(b[0])}
+            asked = sorted({name for name in names.values() if name})
+            checks = look_up(asked)
+            there = {c.package for c in checks if c.verdict == OFFICIAL}
+            # What R brings itself is compiled too. Of the others only the first level is known
+            more = [b for b in brought if b[0] == "cran" and names.get(b) not in there]
+            sources |= read(more[:MAX_READ]) if more else {}
+            packages = {name for name in names.values() if name in there}
+            for (kind, name), source in sources.items():
+                packages |= packages_for(kind, name, source, distro)
+                if not source.ready and (COMPILED in source.asks or kind == "gem"):
+                    needs.update(_COMPILERS)
+                    needs.update(_COMPILERS_OF.get(kind, ()))
+                    if kind == "cran":
+                        packages |= {HEADERS_OF_R.get(distro.name, "")}
+            return packages
+
+        def look_up(names: Sequence[str]) -> list[Check]:
+            some = [names[i : i + AT_ONCE] for i in range(0, len(names), AT_ONCE)]
+            return [c for part in some for c in checked(part, distro, check, execute, log)]
+
+        say(progress, WAIT)
+        left = look([one for one in wanted if where(_PROGRAMS[one.kind])], "already here")
+        left += [one for one in wanted if one not in left and not one.origin]
+        ready = (
+            {}
+            if newest
+            else {
+                str(one): name
+                for one in left
+                if is_of_system(one.kind) and (name := ready_name(one, distro))
+            }
+        )
+        # What the others are compiled with comes in the same transaction: each one takes seconds
+        offered = look_up(sorted(set(ready.values())))
+        offers = {c.package for c in offered if c.verdict == OFFICIAL}
+        rest = [one for one in left if ready.get(str(one)) not in offers]
+        rest = [one for one in rest if one.kind != "pypi" or python]
+        needs = {f"bin:{_PROGRAMS[one.kind]}" for one in left if not where(_PROGRAMS[one.kind])}
+        before = ahead(rest, needs) if rest else set()
+        lacking = (name for name in needs if not where(name.partition(":")[2]))
+        entered = install([*offers, *before, *(provider(name, distro) for name in lacking)])
+        here = [one for one in left if ready.get(str(one)) in entered]
+        for one in look(here, f"{distro.id}, ready"):
+            # A package of the distribution can forget what it needs, and the load says it
+            make(loading(one, python))
+            look([one], f"{distro.id}, ready")
+        left = [one for one in left if one.error or not one.origin]
+        for kind in KINDS:
+            ones = [one for one in left if one.kind == kind]
+            if not ones:
+                continue
+            if kind == "pypi" and not python:
+                for one in ones:
+                    one.error = (
+                        f"{distro.id} does not have it ready. For PyPI's, give the Python of a"
+                        " virtual environment: pkgpls get --python /venv/bin/python ..."
+                    )
+                continue
+            say(progress, f"from {KINDS[kind]}: {' '.join(one.name for one in ones)}")
+            report = make(building(kind, [one.name for one in ones], python))
+            if look(ones, KINDS[kind]):
+                got.reports.append(report)
+    got.seconds = time.monotonic() - start
+    return got
+
+
+def building(kind: str, names: Sequence[str], python: str = "") -> list[str]:
+    if kind == "cran":
+        listed = ", ".join(f'"{name}"' for name in names)
+        return ["Rscript", "-e", _R_GETS.format(listed, CRAN)]
+    if kind == "cpan":
+        # Its tests can take longer than all the rest, and that it loads is seen afterwards
+        root = [] if os.geteuid() == 0 else ["--sudo"]
+        return ["cpanm", "--notest", *root, *names]
+    if kind == "gem":
+        return ["gem", "install", "--no-document", *names]
+    return [python, "-m", "pip", "install", *names]
+
+
+def told(got: Got) -> list[str]:
+    """One line for each, and what the ones that failed say."""
+    wide = max(len(str(one)) for one in got.wanted)
+    lines = [
+        f"{one!s:{wide}}  "
+        + ("does not load" if one.error else f"loads, {one.version or 'no version'}, {one.origin}")
+        for one in got.wanted
+    ]
+    right = sum(not one.error for one in got.wanted)
+    count = f"all {right}" if right == len(got.wanted) else f"{right} of {len(got.wanted)}"
+    lines.append(f"{count} loaded just now, {got.seconds:.0f} s, log {got.log}")
+    if got.installed:
+        lines.append(f"installed: {' '.join(dict.fromkeys(got.installed))}")
+    for one in got.wanted:
+        if one.error:
+            said = one.error.expandtabs(1).splitlines()
+            lines += ["", f"{one} says:", *(f"  {line}" for line in said[-4:])]
+    for report in got.reports:
+        lines += ["", f"The build, log {report.log}:", *tail(report), *report.advice]
+    for check in got.refused:
+        lines.append(f"not installed, {check.verdict}: {check.package} {check.detail}")
+    return lines

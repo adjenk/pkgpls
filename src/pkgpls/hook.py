@@ -179,6 +179,7 @@ SIGNS = (
     "valid shared libraries matching",
     "mkmf.log",
     "unable to find GNU",
+    "Libtool library used",
     " utility, but it doesn",
     "header files are required",
     "required version is",

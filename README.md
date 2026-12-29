@@ -399,6 +399,24 @@ names such as `psycopg2` or `crate:openssl-sys`. The answers come from the recip
 those projects with, so they include optional parts, and a project Debian does not have is not known.
 With a ready wheel none of it is needed.
 
+### `get`: say what you want, not how
+
+```bash
+pkgpls get cran:RCurl cpan:DBD::Pg gem:pg
+pkgpls get --python /venv/bin/python pypi:lxml pypi:python-ldap
+```
+
+What the distribution has compiled is taken from it, in one transaction for all languages. The rest is
+installed from CRAN, CPAN, rubygems.org or PyPI, with what its build needs. Then each one is loaded, and
+the end has one line for each: its version, where it came from, and that it loads. One that the
+distribution has and does not load is repaired, or else compiled.
+
+- The distribution's release can be older. `--newest` takes none from it, and `run` never replaces what
+  its command asks for.
+- A Ruby, Perl or R of your own (rbenv, plenv) does not see the distribution's packages, so for them
+  everything comes from the language's own index.
+- CPAN modules are installed without running their own tests, which can take longer than all the rest.
+
 ### `run`: build it, and install what it lacks
 
 One command in place of the usual circle of build, read the error, install, build again:

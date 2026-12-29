@@ -517,7 +517,10 @@ _WITHOUT_TORCH = re.compile(r"\bskip\w* .{0,60}\b(?:absence of|without|no) (?:py
 _LIMITED = ("PIP_BUILD_CONSTRAINT", "PIP_CONSTRAINT")  # the second for a pip before 25.3
 
 # Debian's libfftw3-dev has both, and so have the others: a project that wants FFTW can want this
-_COMPANIONS = {"fftw3-devel": "fftw3-threads-devel"}
+_COMPANIONS = {
+    "fftw3-devel": ("fftw3-threads-devel",),
+    "autoconf": ("automake", "libtool"),  # autoreconf runs the three, and stops at each that lacks
+}
 JNI = "jni.h"  # what talks to Java includes it, and looks for a JDK in JAVA_HOME
 # Where distributions keep an MPI, so that several can be there: the loader looks in none of them
 _ASIDE = ("/usr/lib64/mpi/gcc/*/lib64", "/usr/lib64/openmpi/lib", "/usr/lib64/mpich/lib")
@@ -1031,7 +1034,7 @@ class _Builds:
                 seconds = time.monotonic() - start
                 how = "not built" if code else "built"
                 name = project.partition(":")[2] or project
-                _say(self.progress, f"{name} {how} ({seconds:.0f} s)")
+                say(self.progress, f"{name} {how} ({seconds:.0f} s)")
                 own.seek(max(0, own.seek(0, os.SEEK_END) - MAX_READ))
                 return code, own.read(), seconds
         finally:
@@ -1157,6 +1160,17 @@ def _forecast(
     return forecast
 
 
+HEADERS_OF_R = _R_HEADERS
+
+
+def forecast_of(needs: Mapping[str, str | None], asked: Sequence[str], distro: Distro) -> set[str]:
+    """The packages to have before the first try, those of the programs that it runs too."""
+    forecast = _forecast(needs, asked, distro)
+    return forecast.now | {
+        package for name, package in forecast.programs.items() if name in _AUTOTOOLS
+    }
+
+
 def run(
     command: Sequence[str],
     distro: Distro,
@@ -1169,14 +1183,14 @@ def run(
     progress: IO[str] | None = None,
 ) -> Report:
     _heard()
-    load = load or _load
-    plainly = execute or _execute
+    load = load or load_of_python
+    plainly = execute or execute_in
     index = ""  # of the PyTorch for processors, from when one is needed
     descriptor, name = tempfile.mkstemp(prefix="pkgpls-run-", suffix=".log")
     report = Report(1, Path(name))
     start = time.monotonic()
     tried: set[str] = set()
-    watch = watched(functools.partial(_say, progress)) if install else contextlib.nullcontext()
+    watch = watched(functools.partial(say, progress)) if install else contextlib.nullcontext()
     with os.fdopen(descriptor, "wb") as log, watch:
 
         def execute(argv: Sequence[str], log: IO[bytes]) -> int:
@@ -1190,7 +1204,7 @@ def run(
             here: 0.2 GB in the place of 3, and no build asks for CUDA for having found it."""
             nonlocal index
             if install and not index and (index := processor.small_index(command)):
-                _say(progress, f"no NVIDIA card here: PyTorch comes from {index}. {_FROM_PYPI}")
+                say(progress, f"no NVIDIA card here: PyTorch comes from {index}. {_FROM_PYPI}")
 
         def swaps_openssl(names: Sequence[str]) -> bool:
             """Whether zypper is about to bring LibreSSL for a package that takes either, as
@@ -1200,7 +1214,7 @@ def run(
             log.flush()
             start = log.tell()
             line = distro.install_command(names, unattended=True)
-            _install(line.replace(" install ", " install --dry-run ", 1), execute, log)
+            install_line(line.replace(" install ", " install --dry-run ", 1), execute, log)
             said = _read(report.log, start)
             if _LIBRESSL not in said or "Problem:" in said:
                 return False
@@ -1209,12 +1223,12 @@ def run(
         def get(packages: Iterable[str]) -> bool:
             """Whether any of them was installed."""
             packages = set(packages)
-            packages |= {_COMPANIONS[p] for p in packages & set(_COMPANIONS)}
+            packages |= {c for p in packages & set(_COMPANIONS) for c in _COMPANIONS[p]}
             new = sorted({package for package in packages if package not in tried})
             tried.update(new)
             if not new:
                 return False
-            checks = _checked(new, distro, check, execute if install else None, log)
+            checks = checked(new, distro, check, execute if install else None, log)
             good = [c.package for c in checks if c.verdict == OFFICIAL and not c.installed]
             report.refused += [c for c in checks if c.verdict != OFFICIAL]
             if not install:
@@ -1226,11 +1240,11 @@ def run(
             if swaps_openssl(good):
                 good.append(_OPENSSL_OF_SUSE)
                 repositories[_OPENSSL_OF_SUSE] = _OPENSSL_OF_SUSE
-            _say(progress, f"installing {' '.join(good)}")
+            say(progress, f"installing {' '.join(good)}")
 
             def fails(names: Sequence[str]) -> bool:
                 line = distro.install_command([repositories[n] for n in names], unattended=True)
-                return bool(_install(line, execute, log))
+                return bool(install_line(line, execute, log))
 
             if fails(good):
                 # One that conflicts with what is here must not keep the others out
@@ -1357,7 +1371,7 @@ def run(
                     link = Path(links, f"lib{name}.so")
                     if not link.is_symlink():
                         link.symlink_to(file)
-                        _say(progress, f"lib{name}.so is {file} here, linked for this build only")
+                        say(progress, f"lib{name}.so is {file} here, linked for this build only")
                         return True
             return False
 
@@ -1394,26 +1408,26 @@ def run(
                     wrapper = Path(shims[0], name)
                     wrapper.write_text(_PKG_CONFIG.format(shlex.quote(program)))
                     wrapper.chmod(0o755)
-                _say(progress, "pkg-config takes two options in one word, for this build only")
+                say(progress, "pkg-config takes two options in one word, for this build only")
                 return True
             if _NO_MEMORY.search(text) and extra.pop(_R_USER, ""):
-                _say(progress, "no memory for several packages of R at once: one after another")
+                say(progress, "no memory for several packages of R at once: one after another")
                 return True
             if of_r and (locks := _unlocked(text)):
-                _say(progress, f"R left a lock when it was stopped, now in {' '.join(locks)}")
+                say(progress, f"R left a lock when it was stopped, now in {' '.join(locks)}")
                 return True
             tests = _TESTS_FAILED.search(text)
             if tests and not {"TERM"} & {*os.environ, *extra} and _OF_TERMINAL.search(text):
                 extra["TERM"] = "xterm"
-                _say(progress, "its tests want a terminal's name: again with TERM=xterm")
+                say(progress, "its tests want a terminal's name: again with TERM=xterm")
                 return True
             if tests and extra.pop(_AT_ONCE, ""):
-                _say(progress, "tests failed: again, one after another")
+                say(progress, "tests failed: again, one after another")
                 return True
             asks = _WANTS_FOLDER.search(text) if others else None
             if asks and asks[1] not in {*os.environ, *extra, "JAVA_HOME"}:
                 extra[asks[1]] = "/usr"  # where the distribution's own library is
-                _say(progress, f"it asks for a folder in {asks[1]}: again with /usr")
+                say(progress, f"it asks for a folder in {asks[1]}: again with /usr")
                 return True
             return False
 
@@ -1521,13 +1535,13 @@ def run(
             given = flags.setdefault(id(mine[0]), {})
             if _FOR_CONDA.search(text) and _CONDA not in {*given, *os.environ}:
                 given[_CONDA] = ["/usr"]
-                _say(progress, "it asks for conda's folder, and gets that of the system")
+                say(progress, "it asks for conda's folder, and gets that of the system")
                 return True
             if _OLD_CYTHON.search(text) and _CYTHON not in given:
                 # And nothing else yet: what the new code needs is not what the old one did
                 given |= {"CYTHON_FORCE_REGEN": ["1"], _CYTHON: [later_cython()]}
                 patient.add(id(mine[0]))
-                _say(progress, "its C is of an older Cython: made again from its .pyx files")
+                say(progress, "its C is of an older Cython: made again from its .pyx files")
                 return True
             if _CYTHON in given and "Error compiling Cython file" in text:
                 return False  # what the old C still says is not to be mended with flags
@@ -1598,13 +1612,13 @@ def run(
             for major, project, here in _OTHER_MAJOR.findall(text):
                 limit = f"{project}<{int(major) + 1}"
                 if int(here) > int(major) and limited(given, limit):
-                    _say(progress, f"building with {limit}, that its CMakeLists.txt asks for")
+                    say(progress, f"building with {limit}, that its CMakeLists.txt asks for")
                     return True
             for says, limit in _LIMITS:
                 if not says.search(text):
                     continue
                 if limited(given, limit):
-                    _say(progress, f"building with {limit}, that its source was written for")
+                    say(progress, f"building with {limit}, that its source was written for")
                     return True
             last_cpp = given.get(_LAST_CPP, [])
             old_cpp = _OLD_CPP.search(text)
@@ -1630,7 +1644,7 @@ def run(
                 if all(given.get(name) == value for name, value in _RUST_SMALLER.items()):
                     # It is one crate, alone and with less: each other try takes as long and ends
                     # the same. raygeo took 64 minutes that others needed
-                    _say(progress, "one crate has no memory here even alone: not tried again")
+                    say(progress, "one crate has no memory here even alone: not tried again")
                     return False
                 given |= _RUST_SMALLER
                 new = True
@@ -1645,7 +1659,7 @@ def run(
                 if smaller and shutil.which("flock") and (not waited or (clang and not had)):
                     # The flags of all stay, for with others all is compiled again: 11 minutes of
                     # eigenpy, for three of its sources
-                    _say(progress, "compiling alone, and with less, only what had no memory")
+                    say(progress, "compiling alone, and with less, only what had no memory")
                     return True
                 last += smaller
                 if smaller:  # and then one compiler at a time
@@ -1666,7 +1680,7 @@ def run(
                 new = True
             if new and (_told(given) or small.get(id(mine[0]))):
                 said = _told(given) + (f" and {_CLANG}" if small.get(id(mine[0])) else "")
-                _say(progress, f"compiling with {said}")
+                say(progress, f"compiling with {said}")
             return new
 
         def of_its_time(text: str, left: Iterable[_Forecast]) -> bool:
@@ -1686,7 +1700,7 @@ def run(
             if not day or not _takes_a_day(pip_of):
                 return False
             given[_AS_OF] = [day]
-            _say(progress, f"building with what PyPI had on {day}, soon after its release")
+            say(progress, f"building with what PyPI had on {day}, soon after its release")
             return True
 
         def in_words(text: str) -> bool:
@@ -1714,7 +1728,7 @@ def run(
                         given.setdefault(name, []).append(f"-idirafter {folder}")
                     new.append(folder)
             if new:
-                _say(progress, f"compiling with the headers of {' '.join(new)}")
+                say(progress, f"compiling with the headers of {' '.join(new)}")
             return bool(new)
 
         def numpy_for(text: str) -> bool:
@@ -1729,7 +1743,7 @@ def run(
             pip = command[: command.index("install")]
             if execute([*pip, "install", "--quiet", "--target", headers, "numpy"], log):
                 return False
-            _say(progress, "numpy's headers given to this build only")
+            say(progress, "numpy's headers given to this build only")
             return True
 
         def later_cython() -> str:
@@ -1760,7 +1774,7 @@ def run(
                 return False
             given_qt.update(versions)
             name = f"PyQt{versions.pop()}"
-            _say(progress, f"{name} is needed where the project will be, installing it first")
+            say(progress, f"{name} is needed where the project will be, installing it first")
             pip = command[: command.index("install")]
             return execute([*pip, "install", "--quiet", name], log) == 0
 
@@ -1786,7 +1800,7 @@ def run(
                 wrapper = Path(qmakes[qt], "qmake")
                 wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(program)} "$@"\n')
                 wrapper.chmod(0o755)
-                _say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
+                say(progress, f"qmake is {program} for Qt {qt} here, given to this build only")
             found = next(Path(headers).glob("numpy/*core/include"), "") if headers else ""
             programs = [
                 *plain,
@@ -1868,7 +1882,7 @@ def run(
             wrapper = Path(plain[0], "python")
             wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(python)} "$@"\n')
             wrapper.chmod(0o755)
-            _say(progress, "python is given to these builds, that have only python3 here")
+            say(progress, "python is given to these builds, that have only python3 here")
             return True
 
         def runs(left: Iterable[_Forecast]) -> bool:
@@ -1883,7 +1897,7 @@ def run(
             if not (here := _folder_of(python, "torch")) and install:
                 for_processors()
                 pip, chosen = command[: command.index("install")], _pinned(pins, "torch")
-                _say(progress, f"installing {chosen or 'torch'}, that a build here needs first")
+                say(progress, f"installing {chosen or 'torch'}, that a build here needs first")
                 some = [chosen, "-c", pins] if chosen else ["torch"]
                 if execute([*pip, "install", *some], log) == 0:
                     here = _folder_of(python, "torch")
@@ -1997,7 +2011,7 @@ def run(
             if whose and named(whose) != at[0][0]:
                 project = whose  # one that this project depends on
             why = _WHY_APART.get(name) or NEEDS.format(name)
-            _say(progress, f"{project} {why}")
+            say(progress, f"{project} {why}")
             with tempfile.TemporaryDirectory(prefix="pkgpls-build-") as folder:
                 seen: set[str] = set()
                 while name and name not in seen:
@@ -2016,7 +2030,7 @@ def run(
                     name = forgets(_read(report.log, start), project)
                     if name and name not in seen:
                         why = _WHY_APART.get(name) or NEEDS.format(name)
-                        _say(progress, f"{project} {why}")
+                        say(progress, f"{project} {why}")
                 tools_at.clear()
                 return False
 
@@ -2029,8 +2043,8 @@ def run(
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
                 if report.rounds == 1 and (projects or others):
-                    _say(progress, WAIT_FOR_IT)
-                _say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
+                    say(progress, WAIT_FOR_IT)
+                say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
                 log.flush()
                 begins = log.tell()
                 mine = forecasts.values() if together else left
@@ -2095,7 +2109,7 @@ def run(
             settling = aside.submit(_settle, command, folder, execute)
             quick = [] if "DIST_EXTRA_CONFIG" in os.environ else [f"DIST_EXTRA_CONFIG={settings}"]
             names = " ".join(project.partition(":")[2] for project in builds)
-            _say(progress, f"building {names}, {width} at a time")
+            say(progress, f"building {names}, {width} at a time")
             tries, since = dict.fromkeys(builds, 0), dict.fromkeys(builds, 0)
             lines = {project: list(line) for project, line in builds.items()}
             in_parts: set[str] = set()  # those that are built with what they forgot to declare
@@ -2116,7 +2130,7 @@ def run(
                 pins = settling.result()[0] if settling and settling.done() else ""
                 if execute([*some, *(["-c", pins] if pins else [])], log) == 0:
                     names = " ".join(project.partition(":")[2] for project in built)
-                    _say(progress, f"installed so far: {names}")
+                    say(progress, f"installed so far: {names}")
                 built.clear()
 
             bringing: Future[str] | None = None  # PyTorch, that takes minutes
@@ -2198,7 +2212,7 @@ def run(
                         if another and "--no-cache-dir" not in command:
                             in_parts.add(p)
                             why = _WHY_APART.get(forgot) or f"does not declare {forgot}"
-                            _say(progress, f"{project} {why}")
+                            say(progress, f"{project} {why}")
                             if forgot == "torch" and id(forecasts[p]) not in with_torch:
                                 with_torch.add(id(forecasts[p]))
                                 same[p] = _SAME_RELEASE
@@ -2227,7 +2241,7 @@ def run(
             names = _NO_LIBRARY.findall(error)
             if not install or not any(Path(d, name).is_file() for d in _LISTED for name in names):
                 return False
-            _say(progress, f"{names[0]} is where the loader looks, but not in its list: ldconfig")
+            say(progress, f"{names[0]} is where the loader looks, but not in its list: ldconfig")
             return execute(_as_root([shutil.which("ldconfig") or "/sbin/ldconfig"]), log) == 0
 
         def aside_of(error: str, project: str) -> bool:
@@ -2256,7 +2270,7 @@ def run(
                             to = venv / "lib" / name
                             with contextlib.suppress(OSError):
                                 to.symlink_to(file)
-                                _say(progress, f"{to} is a link to {file}, for mpi4py to find it")
+                                say(progress, f"{to} is a link to {file}, for mpi4py to find it")
                                 if not trouble(project):
                                     return True
                         advice = ASIDE.format(name, file.parent, project.partition(":")[2])
@@ -2332,7 +2346,7 @@ def run(
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
                 name = project.partition(":")[2]
-                _say(progress, f"{name} was {why}, building again")
+                say(progress, f"{name} was {why}, building again")
                 with tempfile.TemporaryDirectory(prefix="pkgpls-whole-") as folder:
                     build = [*_wheel(one, folder), "-v", "--no-cache-dir", word]
                     given = searching([forecasts[project]]) or ["env"]
@@ -2358,7 +2372,7 @@ def run(
                 if forgot == "torch" and not torch_from(settling.result()[0] if settling else ""):
                     forgot = ""
                 if forgot:
-                    _say(progress, f"{name} {_WHY_APART.get(forgot) or NEEDS.format(forgot)}")
+                    say(progress, f"{name} {_WHY_APART.get(forgot) or NEEDS.format(forgot)}")
                     lacked.setdefault(id(left[0]), []).append(forgot)
                     continue
                 if not (helps(said, left) or skipped(said)):
@@ -2397,7 +2411,7 @@ def run(
                 flags.setdefault(id(forecasts[project]), {})[_CYTHON] = [later_cython()]
                 patient.add(id(forecasts[project]))
                 name = project.partition(":")[2]
-                _say(progress, f"{name} has C of an older Cython: made again from its .pyx files")
+                say(progress, f"{name} has C of an older Cython: made again from its .pyx files")
         else:
             of_cython_0 = []
         alone = _one_by_one(command)
@@ -2466,7 +2480,7 @@ def run(
                 return []
             for name in list(dict.fromkeys(_TOO_NEW.findall(text)))[:MAX_NAMES]:
                 if version := release_without(project.partition(":")[2], name):
-                    _say(progress, f"{name} is not in the library here, and {version} is before it")
+                    say(progress, f"{name} is not in the library here, and {version} is before it")
                     fits = [*one[:position], f"{one[position]}=={version}", *one[position + 1 :]]
                     if attempt(fits, [forecasts[project]]) == 0:
                         report.advice.append(FITS.format(one[position], version, name))
@@ -2499,7 +2513,7 @@ def run(
                 return
             with tempfile.TemporaryDirectory(prefix="pkgpls-source-") as place:
                 if source := unpacked(source_of(name, version), Path(place, f"{name}-{version}")):
-                    _say(progress, f"pip left out {name} {version}: building it in its own folder")
+                    say(progress, f"pip left out {name} {version}: building it in its own folder")
                     here = [*one[:position], str(source), *one[position + 1 :]]
                     if attempt(here, [forecasts[project]]) == 0:
                         report.advice.append(IN_ITS_FOLDER.format(name, version))
@@ -2588,7 +2602,7 @@ def run(
                     if not (wanted := _TO_RUN.get(module) or optional):
                         break
                     how = "says that it is optional" if optional else "does not declare it"
-                    _say(progress, f"{project} needs {module} to run, and {how}")
+                    say(progress, f"{project} needs {module} to run, and {how}")
                     pip = command[: command.index("install")]
                     if execute([*pip, "install", "--quiet", wanted], log):
                         break
@@ -2781,7 +2795,7 @@ for line in importlib.metadata.requires(sys.argv[1]) or []:
 def _optional_of(python: str, project: str, module: str) -> str:
     """How the project itself writes this module among what is optional, or nothing."""
     try:
-        done = subprocess.run(  # noqa: S603 as in _load
+        done = subprocess.run(  # noqa: S603 as in load_of_python
             [python, "-I", "-c", _OPTIONAL, project], capture_output=True, text=True, check=False
         )
     except OSError:
@@ -2798,7 +2812,7 @@ def _is_pure(python: str, project: str) -> bool:
 
 def _says_so(python: str, asks: str, *words: str) -> bool:
     try:
-        done = subprocess.run(  # noqa: S603 as in _load
+        done = subprocess.run(  # noqa: S603 as in load_of_python
             [python, "-I", "-c", asks, *words], capture_output=True, timeout=MAX_LOAD, check=False
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -2864,7 +2878,7 @@ def _flags_of(python: str) -> str:
     """The flags that this Python gives to setuptools for a compiler."""
     ask = "import sysconfig; print(sysconfig.get_config_var('CFLAGS') or '')"
     try:
-        done = subprocess.run(  # noqa: S603 as in _load
+        done = subprocess.run(  # noqa: S603 as in load_of_python
             [python, "-I", "-c", ask], capture_output=True, text=True, timeout=30
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -3120,7 +3134,7 @@ def _python_of(command: Sequence[str]) -> str:
     return ""
 
 
-def _load(python: str, project: str) -> str:
+def load_of_python(python: str, project: str) -> str:
     """Why what was just installed cannot be imported, or nothing: a build that passed is not
     yet one that works."""
     try:
@@ -3143,7 +3157,7 @@ def _load(python: str, project: str) -> str:
     return "\n".join(lines[-5:])[:1000] if done.returncode else ""
 
 
-def _checked(
+def checked(
     packages: Sequence[str],
     distro: Distro,
     check: Callable[[Sequence[str]], list[Check]],
@@ -3180,7 +3194,9 @@ def _heard(signals: Iterable[int] = (signal.SIGINT, signal.SIGQUIT)) -> None:
             signal.signal(one, lambda *_: None)
 
 
-def _install(line: str, execute: Callable[[Sequence[str], IO[bytes]], int], log: IO[bytes]) -> int:
+def install_line(
+    line: str, execute: Callable[[Sequence[str], IO[bytes]], int], log: IO[bytes]
+) -> int:
     for step in line.split(" && "):
         if code := execute(_as_root(step.split()), log):
             return code
@@ -3192,7 +3208,7 @@ def _as_root(argv: Sequence[str]) -> list[str]:
     return list(argv) if is_root() else ["sudo", "-n", *argv]
 
 
-def _execute(argv: Sequence[str], log: IO[bytes]) -> int:
+def execute_in(argv: Sequence[str], log: IO[bytes]) -> int:
     log.write(f"\n$ {shlex.join(argv)}\n".encode())
     log.flush()
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
@@ -3248,5 +3264,5 @@ def telling(text: str, most: int) -> list[str]:
     return [line[:MAX_WIDTH] for line in lines[-most:]]
 
 
-def _say(progress: IO[str] | None, text: str) -> None:
+def say(progress: IO[str] | None, text: str) -> None:
     print(f"pkgpls: {text}", file=progress or sys.stderr, flush=True)

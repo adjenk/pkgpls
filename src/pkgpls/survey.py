@@ -503,6 +503,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (r"\(Mix\) \"(\w+)\" not found in the path", "bin:{}"),
         (r"possibly undefined macro: (AC_PROG_LIBTOOL|LT_INIT|AM_PROG_LIBTOOL)", "bin:libtoolize"),
         (rf"requires ({_PROGRAM})\b[^\n]{{0,40}}; \1 was not found", "bin:{}"),  # RcppParallel
+        (r"Libtool library used but '(LIBTOOL)' is undefined", lambda _: "bin:libtoolize"),
         (r"unable to find GNU (libtool|make)\b", "bin:{}"),  # Alien::make::Module::Build
         (rf"requires the ({_PROGRAM}) utility, but it doesn't", "bin:{}"),  # ExtUtils::PkgConfig
         (r"The (libssl) header files are required to build", "openssl/ssl.h"),  # Net::SSLeay
