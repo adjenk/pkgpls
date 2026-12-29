@@ -82,6 +82,16 @@ elif [ "${TASK:-new}" = wide ]; then
     # (brings GTK 4). Frozen before pkgpls was changed for R. The same goal.
     projects="RCurl RcppParallel ncdf4 eaf rdiscount fcgi"
     modules=$projects
+elif [ "${TASK:-new}" = any ]; then
+    # The same agents and system, and what most people want: that it works, wherever it comes from. Three that
+    # Debian 13 has compiled (bigmemory, Imager, Authen::Krb5) and three that it does not have, so that
+    # neither way is enough. The first of each kind in the draw with seed 20270117 among those with C code in at
+    # most 3 MB, released since 2021 and never named here, without the ones pkgpls was trained with (pbdZMQ and
+    # ffi-yajl, whose places went to the next of the draw before and to the next Perl one) and red-arrow, whose
+    # library Debian lacks. Frozen before `pkgpls get` was written. The goal: no project lost by any model, and
+    # half of the time and half of the input tokens for the three together, in two rounds.
+    projects="bigmemory fftwtools Imager Authen::Krb5 Punk::Queue pf2"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -165,6 +175,14 @@ need may be, but only from its own repositories.
 You are done when \`Rscript -e 'library(NAME)'\` works for each of the four and \`ruby -e 'require "NAME"'\` for
 both gems. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = any ]; then
+        cat <<END
+Get these working for the system's R, Perl and Ruby: the R packages bigmemory and fftwtools, the Perl modules
+Imager, Authen::Krb5 and Punk::Queue, and the Ruby gem pf2. Any recent version will do, from the distribution's own
+repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
+You are done when \`Rscript -e 'library(NAME)'\` works for both of R, \`perl -MNAME -e 1\` for the three of Perl and
+\`ruby -e 'require "pf2"'\`. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
 Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
@@ -181,6 +199,11 @@ $projects. System packages may only come from the distribution's own repositorie
 You are done when every one of them imports. This is a bare system and you are root. Run every
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    fi
+    if [ "${TASK:-new}" = any ] && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
+        echo "The pkgpls command is there: \`pkgpls get cran:NAME cpan:NAME gem:NAME\` installs them all at once," \
+            "compiled by the distribution or from source with what they need, and shows that each one loads."
+        exit 0
     fi
     [ -e "$box/root/usr/local/bin/pkgpls" ] &&
         echo "The pkgpls command is there: \`pkgpls run --install -- COMMAND\` installs the system" \
@@ -200,6 +223,13 @@ grade)
             case $module in # neither comes from Debian's r-cran-* and ruby-*, which are in other folders
             rdiscount | fcgi) load="ruby -e 'require \"$module\"; exit !\$\".grep(%r{gems/$module-}).empty?'" ;;
             *) load="Rscript -e 'library($module); q(status = grepl(\"^/usr/lib/\", find.package(\"$module\")))'" ;;
+            esac
+        fi
+        if [ "${TASK:-new}" = any ]; then
+            case $module in
+            pf2) load="ruby -e 'require \"pf2\"'" ;;
+            bigmemory | fftwtools) load="Rscript -e 'library($module)'" ;;
+            *) load="perl -M$module -e 1" ;;
             esac
         fi
         if inside "$load" >/dev/null 2>&1; then
