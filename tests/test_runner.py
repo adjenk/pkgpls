@@ -4531,6 +4531,10 @@ def test_r_that_ends_well_without_having_installed_is_a_failure():
     assert any("cran:minpack-lm, and not cran:rodbc" in line for line in report.advice)
     many = "  installation of 2 packages failed:  \u2018a.b\u2019, \u2018c\u2019"
     assert runner.r_failed(many) == ["a.b", "c"]
+    guess = "installation of one or more packages failed,\n  probably \u2018a\u2019, \u2018b\u2019"
+    assert runner.r_failed(guess) == ["a", "b"]
+    error = "ERROR: configuration failed for package \u2018{0}\u2019\n"
+    assert runner.r_failed(error.format("a") + "* DONE (a)\n" + error.format("b")) == ["b"]
 
 
 def test_r_installs_several_at_once_and_one_by_one_when_the_memory_ends(monkeypatch):
@@ -4572,3 +4576,26 @@ def test_the_lock_of_an_install_of_r_that_was_stopped_is_moved_and_kept(tmp_path
     assert runner._unlocked(says.format("/usr", lock)) == [] and lock.exists()
     [kept] = runner._unlocked(says.format(tmp_path, lock))
     assert not lock.exists() and Path(kept, "x", "before").read_text() == "the release from before"
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("error: RcppParallel requires cmake (>= 3.5); cmake was not found", "bin:cmake"),
+        ("OS unsupported - unable to find GNU libtool", "bin:libtool"),
+        (
+            "*** ExtUtils::PkgConfig requires the pkg-config utility, but it doesn't",
+            "bin:pkg-config",
+        ),
+        ("* The libssl header files are required to build Net-SSLeay, but", "openssl/ssl.h"),
+    ],
+)
+def test_what_r_and_perl_say_that_they_lack(text, name):
+    from pkgpls.survey import errors_in
+
+    assert errors_in(text, probes=False) == [name]
+
+
+def test_a_gem_that_is_asked_for_as_source_gets_its_packages_before_the_first_try():
+    report = Machine({}).run(["gem", "install", "--platform=ruby", "pg"])
+    assert {"ruby-dev", "gcc", "make", "libpq-dev"} <= {*report.installed} and report.rounds == 1

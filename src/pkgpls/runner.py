@@ -84,13 +84,18 @@ _PART_FAILED = (
     ("gem", re.compile(r"Error installing ([\w-]+):")),
     ("gem", re.compile(r"An error occurred while installing ([\w-]+) \(")),
 )
+_AS_SOURCE = re.compile(r"\s--platform[= ]ruby\b")
 _NATIVE = re.compile(r"Failed to build gem native extension")
 _R_INSTALLS = re.compile(r"install\.packages\(\s*(?:pkgs\s*=\s*)?(c\([^()]*\)|[\"'][\w.]+[\"'])")
 _R_NAME = re.compile(r"[\"']([A-Za-z][\w.]*)[\"']")
 _R_FAILED = re.compile(
     r"(?:installation of )?package .([\w.]+). (?:had non-zero exit status|is not available)"
 )
-_R_MANY_FAILED = re.compile(r"installation of \d+ packages failed:\s+(.[\w.]+.(?:,\s+.[\w.]+.)*)")
+_R_MANY_FAILED = re.compile(
+    r"installation of (?:\d+ packages failed:|one or more packages failed,\s+probably)"
+    r"\s+(.[\w.]+.(?:,\s+.[\w.]+.)*)"
+)
+_R_ERROR = re.compile(r"^ERROR: .{1,200} for package .([\w.]+).$", re.M)
 _R_LOCKED = re.compile(
     r"failed to lock directory .(/[^\n]+?). for modifying\s+Try removing .(/[^\n]+?).$", re.M
 )
@@ -753,6 +758,9 @@ def r_failed(text: str) -> list[str]:
     failed = _R_FAILED.findall(text)
     for names in _R_MANY_FAILED.findall(text):
         failed += re.findall(r"[\w.]+", names)
+    # With several at once it can only guess which, or not say it
+    done = _R_DONE.findall(text)
+    failed += [name for name in _R_ERROR.findall(text) if name not in done]
     return list(dict.fromkeys(failed))
 
 
@@ -1248,10 +1256,15 @@ def run(
         if command and "/" not in command[at] and not _is_here(command[at]):
             get(filter(None, [provider(f"bin:{command[at]}", distro)]))
         others = others_of(command)
-        # A gem can come compiled, and what CPAN has never does
-        if of_perl := recipes(name for name in others if name.startswith("cpan:")):
+        # A gem can come compiled, unless it is asked for as source, and what CPAN has never does
+        from_source = (
+            _AS_SOURCE.search(" ".join(command)) and others[:1] and others[0][:4] == "gem:"
+        )
+        if of_source := recipes(n for n in others if from_source or n.startswith("cpan:")):
             tools = [provider(name, distro) for name in ("bin:gcc", "bin:make")]
-            get(filter(None, [*tools, *of_perl]))
+            if from_source:
+                tools += [provider(name, distro) for name in ("bin:g++", "ruby.h")]
+            get(filter(None, [*tools, *of_source]))
         of_r = r_packages(command)
         others += [named(f"cran:{name}") for name in of_r]
 

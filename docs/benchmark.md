@@ -214,6 +214,27 @@ Without pkgpls, Haiku chose to compile libzmq and OpenSSL too, which the prompt 
 part of its time. With it, all three had to find out alone that DBD::Sybase wants `SYBASE=/usr`. Only Gemini
 ran the modules' own tests; three failed, pkgpls showed one, and it took some ten commands to find the others.
 
+**Set 4, four R packages and two Ruby gems** (RCurl, RcppParallel, ncdf4, eaf, rdiscount, fcgi), never seen
+before, in two rounds with the same version of pkgpls. It was drawn and committed before pkgpls did anything
+of its own for R. In all twelve runs, all six were built. **Met by Claude and Gemini in both rounds; GPT
+missed it in the first**, by 5% of tokens.
+
+| Model | Round | Time | Input tokens | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 1 | 878 → 279 s | 0.56 → 0.25 M | $0.016 → $0.008 |
+| | 2 | 647 → 267 s | 0.37 → 0.25 M | $0.012 → $0.008 |
+| gpt-6-luna | 1 | 320 → 248 s | 0.41 → **0.43 M** | |
+| | 2 | 299 → 248 s | 1.40 → 0.20 M | |
+| Gemini Helium (high) | 1 | 241 → **253 s** | 0.38 → 0.22 M | |
+| | 2 | 264 → 248 s | 0.42 → 0.18 M | |
+| **All** | both | **2,649 → 1,543 s** | **3.55 → 1.52 M** | |
+
+57% fewer input tokens and 42% less time in all. Claude's time is where most of the seconds are: Gemini took as
+long with pkgpls as without. In every run with it, pkgpls stopped at RcppParallel, which said "requires cmake
+(>= 3.5); cmake was not found", and in both of
+Claude's it even said that all had worked. Both faults are corrected after these runs:
+one command now installs the four R packages and one the two gems, with no agent.
+
 Without pkgpls, the same model on the same set took up to 2.5 times as long in one run as in the other: one
 run says little about seconds. Tokens differ less, but by up to 1.5 times too.
 

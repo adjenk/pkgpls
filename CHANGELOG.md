@@ -1,13 +1,6 @@
 # Changelog
 
-## Unreleased
-
-`pkgpls run --install` knows R. `install.packages` ends as if all had gone well when it installed nothing, and
-pkgpls said "worked": it now reads what failed. It asks CRAN what is to be compiled, dependencies included, and
-brings what Debian builds those with before the first try. It installs several at once, tells R again only
-those that failed, and moves away, without deleting it, the lock that an install that was stopped leaves.
-
-## 0.5.9 (2026-12-28)
+## 0.5.9 (2026-12-29)
 
 The agent hook now names what the failed program would lack next, and not only what the output
 says. A program stops at its first missing library, so an agent installed one, ran again, and met the
@@ -71,6 +64,17 @@ Tickit, Sereal::Encoder, Text::Markdown::Discount and FFI::Platypus: neither end
 Names as `DBD::Sybase` are printed as they are. pkgpls put a mark in every `::`, so that a hostile file cannot
 give commands to GitHub Actions, and a name copied from its output did not work. The protection stays for
 all that is not such a name between spaces.
+
+`pkgpls run --install` knows R. `install.packages` ends as if all had gone well when it installed nothing, and
+pkgpls said "worked": it now reads what failed. It asks CRAN what is to be compiled, dependencies included, and
+brings what Debian builds those with before the first try. It installs several at once, tells R again only
+those that failed, and moves away, without deleting it, the lock that an install that was stopped leaves.
+
+A gem that is asked for as source (`--platform=ruby`) gets its packages before the first try too, and "requires
+cmake; cmake was not found" is answered.
+
+On four R packages and two gems that pkgpls had not seen, in two rounds, Claude, GPT and Gemini used 57% fewer
+input tokens and 42% less time with it. GPT used 5% more in one of the rounds: see `docs/benchmark.md`.
 
 The fixed text that the MCP server adds to each session is 24% shorter.
 
