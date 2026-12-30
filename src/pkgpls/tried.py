@@ -137,7 +137,7 @@ def tried(kind: str, name: str) -> str:
             _CODE_OF[name] = re.findall(r"^ ?pkgpls-code (.*)$", said, re.M)
             without = re.findall(r"^pkgpls-without ([\w.]+)", said, re.M)
             return f"{ran[1]} ran" + (
-                f", without a part for {' and '.join(without)}, which it does not need"
+                f", but for a part that works only with {' and '.join(without)}, which it suggests"
                 if without
                 else ""
             )

@@ -13,7 +13,8 @@ from pkgpls import tried
         ("noise\npkgpls-ran its own example watcher \n", "its own example watcher ran"),
         (
             "pkgpls-without geographiclib \n\npkgpls-ran its own example densify \n",
-            "its own example densify ran, without a part for geographiclib, which it does not need",
+            "its own example densify ran, but for a part that works only with geographiclib,"
+            " which it suggests",
         ),
         (
             "pkgpls-not plot: x must be positive \n",
