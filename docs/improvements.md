@@ -130,6 +130,7 @@ evening we also searched by keyword what was said in the week before, in another
 | 93 | Set 12, Haiku 5.5 with pkgpls: after `get` it tried each project itself in 12 and 20 commands, 50 and 75 s, though the report said that four had done their own work | Find in its words what the report does not answer: it looked for what each one exports, and for a small program that uses it | At most five commands after `get` | The report said that an example had run, and not what came out, and of glpsol it had run the one that prints a version. Now it is the one that uses most of the package, its last lines are shown, and the first code of a gem's README is run where it calls nothing but the gem. To be tried with agents |
 | 94 | Set 12 again, first run of gpt-6-luna: 203 s, and four commands and 0.2 M tokens after `get` to learn how ruby-magic is used. The report named the first six methods that it defines, that take nothing, and not the ones that read a file or a text | Show first the methods that must be given something | No command to learn how a gem is used | Written, to be tested after this set |
 | 95 | Set 12 again, first run of Sonnet 5.6: it did not run `get`, and went on by hand for more than 19 minutes. One answer of the hook said to install nothing before `get`, and below that how to install R and Ruby. It did the second. Then the stop of 90 said that it may go on by hand, and it did, "so each step and source stays visible" | Say one thing: with the offer, no line that installs a language. Say too that the report has the source of each one and the log every command. Do not offer the other way in the same words | `get` in every run | Written, to be tested after this set |
+| 96 | Set 12 again, first run of Haiku 5.5: 391 s. `get` had ended after 155 of them, and Haiku was in a `sleep 240` before its `pkgpls wait`, which would have ended with `get`: some 210 s of nothing | Stop a long sleep before `pkgpls wait`, once, while a `get` is at work | No run sleeps after `get` has ended | Written, to be tried with agents |
 | 10 | We ran our tests during a run of Opus without pkgpls, which made it slower, in our favour | Nothing else runs during a measurement. That run is discarded and repeated | Repeated in set 8. We broke the rule again in set 10: see 24 |
 | 11 | Much of the time that we save is of models that install Debian's recommended packages, and it is not the same in each round | Give the result with and without those runs, always | Done in sets 7 and 8 |
 
@@ -194,6 +195,10 @@ nothing: at least 60% less time, fewer input tokens, as many projects that work,
 **Set 12 again, with 85 to 93:** the same six projects and the same runs with nothing, so it says if the corrections work, and not what to expect
 elsewhere. The goal, written before, is the one that luna and Haiku missed: for the sum of two rounds in each model at least 60% less time and
 fewer input tokens, all six projects, and `get` in every run. For 93, at most five commands after `get` in Haiku.
+
+**Result of that version, stopped after one round because its goal was lost:** luna 203 s, and 534 with nothing. **Sonnet did not run `get`** and
+took 1,421 s, as with nothing. Haiku ran it and took 391 s, 210 of them asleep; after `get` it ran four commands, where it had run 12 and 20.
+95 and 96 are for that, and 90 is taken out. The same goal, with two rounds from the beginning, for the version after it.
 
 ## When we stop: the limit
 

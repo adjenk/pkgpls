@@ -91,6 +91,19 @@ def test_who_looks_at_a_package_manager_is_told_once_to_wait(here, monkeypatch, 
     assert ask(look) == ""
 
 
+def test_who_sleeps_before_waiting_is_told_once_that_wait_does_it(here, monkeypatch, tmp_path):
+    def ask(command):
+        payload = {"session_id": "s", "tool_input": {"command": command}}
+        said = before.answer(payload, "debian:13", run=lambda argv: "", folder=tmp_path / "seen")
+        return said["hookSpecificOutput"]["permissionDecisionReason"] if said else ""
+
+    sleeps = "sleep 240; pkgpls wait 2>&1 | tail -5"
+    assert ask(sleeps) == ""  # nothing is at work
+    monkeypatch.setattr(before, "at_work", lambda: (7, 1.0))
+    assert ask("pkgpls wait") == ask("sleep 2; pkgpls wait") == ""
+    assert "without the sleep" in ask(sleeps) and ask(sleeps) == ""
+
+
 def test_wait_ends_with_the_package_manager(monkeypatch, capsys):
     left = ["apt-get", "apt-get", ""]
     monkeypatch.setattr(hook, "installing", lambda: left.pop(0))
@@ -123,7 +136,7 @@ def test_the_hook_tells_of_get_after_a_silent_look(here, monkeypatch, capsys):
 
     assert "pkgpls get --no-posit" in after("command -v Rscript", "")
     said = after("Rscript --version", "sh: 1: Rscript: not found")
-    assert "pkgpls get" in said.partition("apt-get install")[0] and "cpanm or gem itself" in said
+    assert "pkgpls get" in said and "cpanm or gem itself" in said and "apt-get" not in said
     look = "cat ./box; command -v Rscript; command -v ruby"
     assert "pkgpls get" in after(look, "cat: ./box: No such file or directory\n")
     assert after("command -v Rscript", "/usr/bin/Rscript\n") == ""
@@ -146,7 +159,7 @@ def test_the_offer_of_get_does_not_come_with_how_to_install_the_language(here, m
 
     said = after("sh: 1: Rscript: not found\nsh: 1: ruby: not found\n")
     assert "install nothing before" in said and "apt-get install" not in said
-    assert "For any other use, they are in r-base-core and ruby." in said
+    assert "For any other use, they are in r-base-core, ruby." in said
     said = after("sh: 1: Rscript: not found\nsh: 1: jq: not found\n")
     assert "install nothing before" in said and "jq" in said.partition("apt-get install")[2]
     assert "r-base-core" not in said

@@ -569,6 +569,18 @@ projects that nothing was made for. Read it with this:
   not those of the others: part of the difference is there.
 - One run with nothing was stopped by the limit of 1,500 s and left no count of tokens, so its model is compared by the second round there.
 
+**Set 12 again, a version that got worse.** A faster `get` and a better report, and a stop of the hook before the first install by hand. One
+round, on the same six projects, and stopped there for its goal was lost: `get` was to be used in every run. All six work in the three runs.
+
+| Model | With nothing | The version before | This version |
+|---|---|---|---|
+| gpt-6-luna | 534 s | 227 s | 203 s |
+| Claude Haiku 5.5 | 696 s | 317 s | **391 s**: it slept for 240 s, and `get` had ended after 31 of them |
+| Claude Sonnet 5.6 | stopped at 1,501 s | 280 s | **1,421 s**: it did not use `get` |
+
+The hook had told Sonnet to install nothing before `get`, and in the same answer how to install R and Ruby by hand. The new stop then said that
+it may go on by hand, and it did. The stop is taken out, and the answer says one thing.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

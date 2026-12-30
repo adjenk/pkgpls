@@ -269,9 +269,18 @@ def _looks_at_manager(command: str, session: str, folder: Path | None) -> str:
 def _peeks(command: str, session: str, folder: Path | None) -> str:
     """What to say to one that looks at how a `pkgpls get` goes, once for each `get`. An agent
     did it 23 times in one, and its whole conversation is read again with each."""
+    running = at_work()
+    # Haiku 5.5 slept for 240 s before `pkgpls wait`, and `get` had ended after 31 of them
+    if running and re.search(r"\bsleep \d{2,}\b.*\bpkgpls wait\b", command, re.DOTALL):
+        if not _first_time(session, f"a sleep before pkgpls wait {running}", folder):
+            return ""
+        return (
+            "pkgpls stopped this command before it ran, to say this once: `pkgpls wait` waits by"
+            " itself, and ends as soon as the work does. Run it without the sleep before it. The"
+            " same command sent again is not stopped."
+        )
     if not _PEEKS.search(command) or re.search(r"\bpkgpls (?:get|run|wait)\b", command):
         return ""
-    running = at_work()
     if not running or not _first_time(session, f"pkgpls at work {running}", folder):
         return ""
     minutes = (time.time() - running[1]) / 60
