@@ -164,3 +164,16 @@ def test_a_module_of_perl_with_c_says_that_it_is_compiled():
         pages = {**PAGES, at: packed({"A-B-1/B.xs": code})}
         asks = upstream.read_all([("cpan", "A::B")], pages.__getitem__)["cpan", "A::B"].asks
         assert (sources.COMPILED in asks) is compiled
+
+
+def test_what_an_r_package_calls_and_only_suggests_is_known():
+    index = CRAN.replace("Rcpp (>= 1.0)", "Rcpp (>= 1.0)\nSuggests: json, plots, unused, Rcpp")
+    index += "\nPackage: json\nVersion: 1\n\nPackage: plots\nVersion: 1\nImports: json\n"
+    index += "\nPackage: unused\nVersion: 1\n"
+    code = "#' like unused::this\nf <- function(x) json::pretty(plots::draw(x), Rcpp::y, base::z)\n"
+    pages = PAGES | {
+        "https://cloud.r-project.org/src/contrib/PACKAGES.gz": gzip.compress(index.encode()),
+        "https://cloud.r-project.org/src/contrib/fw_1.0.tar.gz": packed({"fw/R/f.R": code}),
+    }
+    source = upstream.read_all([("cran", "fw")], pages.__getitem__)["cran", "fw"]
+    assert source.uses == ["json"]  # plots brings what fw does not

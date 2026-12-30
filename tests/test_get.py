@@ -565,6 +565,17 @@ def test_the_first_help_says_what_changes_the_system(capsys):
         assert "--no-remove" in find_distro(name).install_command(["gcc"], unattended=True)
 
 
+def test_what_an_r_package_calls_and_only_suggests_comes_if_it_is_ready(tmp_path):
+    system = System(tmp_path, {"r-cran-json": "cran:json"}, builds=["cran:fw"])
+    system.sources["cran", "fw"] = Source(["compiled"], uses=["json"])
+    got = system.get("cran:fw", light=list)
+    assert "r-cran-json" in got.installed
+    assert "  r-cran-json: cran:fw calls it, and only suggests it" in get.told(got)
+    system = System(tmp_path, {"r-cran-json": "cran:json"}, builds=["cran:fw"])
+    system.sources["cran", "fw"] = Source(["compiled"], uses=["json"])
+    assert "r-cran-json" not in system.get("cran:fw", light=lambda ones: []).installed
+
+
 def test_what_its_tests_skip_without_is_installed_and_they_run_again(tmp_path):
     offers = {"libdbd-sqlite3-perl": "perl:DBD::SQLite"}
     system, runs = System(tmp_path, offers, builds=["cpan:Punk"]), []

@@ -504,6 +504,22 @@ def get(
                     built.update(tree(names, lacks=not_offered))
             return offered, built - set(names)
 
+        def they_call(read: Mapping[tuple[str, str], Source], rest: Sequence[Wanted]) -> set[str]:
+            """What the packages of R call and only suggest, if the distribution has it ready."""
+            by = {
+                ready_name(Wanted("cran", other), distro): one
+                for one in rest
+                if one.kind == "cran" and not newest and is_of_system("cran")
+                for other in read.get((one.kind, one.name), Source()).uses
+            }
+            few = set(
+                light(sorted({c.package for c in look_up(sorted(by)) if c.verdict == OFFICIAL}))
+            )
+            for package in few:
+                got.unasked.add(package)
+                got.why[package] = f"{by[package]} calls it, and only suggests it"
+            return few
+
         def ahead(rest: Sequence[Wanted], needs: set[str]) -> set[str]:
             """The packages that their sources ask for, and what the distribution has of what they
             depend on. What their installers are goes to `needs`."""
@@ -535,6 +551,7 @@ def get(
             if any(b[0] == "cpan" and names.get(b) not in there for b in brought):
                 needs.update(_COMPILERS)
             packages = {name for name in names.values() if name in there}
+            packages |= they_call(sources, rest)
             got.why |= {name: f"{b[0]}:{b[1]}" for b, name in names.items() if name in there}
             for (kind, name), source in sources.items():
                 if source.unread:

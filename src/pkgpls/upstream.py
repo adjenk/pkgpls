@@ -24,7 +24,7 @@ from urllib.error import HTTPError
 from .distro import Distro
 from .needs import named, needs_of
 from .runner import forecast_of
-from .sources import COMPILED, MAX_SOURCE, fetched, names_of_source
+from .sources import COMPILED, MAX_SOURCE, calls_of_r, fetched, names_of_source
 
 CRAN = "https://cloud.r-project.org"
 _GEMS = "https://rubygems.org/"
@@ -45,6 +45,8 @@ T = TypeVar("T")
 class Source:
     asks: list[str] = field(default_factory=list)  # as sources.names_of_source says it
     brings: list[tuple[str, str]] = field(default_factory=list)  # (kind, name) that it depends on
+    # Packages of R that it calls and only suggests, and that bring nothing that it does not
+    uses: list[str] = field(default_factory=list)
     ready: bool = False  # its own index has it compiled
     unread: str = ""  # why nothing is known of it
     versions: dict[str, str] = field(default_factory=dict)  # of CRAN: its own, and what it brings
@@ -103,7 +105,17 @@ def _of_cran(name: str, get: Get, index: dict[str, dict[str, str]]) -> Source:
     if index[name].get("NeedsCompilation") == "yes":
         archive = get(f"{CRAN}/src/contrib/{name}_{index[name]['Version']}.tar.gz")
         source.asks = [*names_of_source(archive), COMPILED]
+        suggested = set(_named(index[name].get("Suggests", ""))) & index.keys()
+        source.uses = [
+            other
+            for other in sorted(suggested & calls_of_r(archive) - {name, *others})
+            if set(_all_that(other, index)) <= set(others)
+        ]
     return source
+
+
+def _named(field_of_it: str) -> list[str]:
+    return _R_NAME.findall(re.sub(r"\([^)]*\)", "", field_of_it))
 
 
 def _all_that(name: str, index: dict[str, dict[str, str]]) -> list[str]:
@@ -113,7 +125,7 @@ def _all_that(name: str, index: dict[str, dict[str, str]]) -> list[str]:
     while left:
         record = index[left.pop()]
         for key in _R_FIELDS:
-            for other in _R_NAME.findall(re.sub(r"\([^)]*\)", "", record.get(key, ""))):
+            for other in _named(record.get(key, "")):
                 if other in index and other not in found and other != name:
                     found[other] = None
                     left.append(other)
