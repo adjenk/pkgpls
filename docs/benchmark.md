@@ -522,6 +522,30 @@ Haiku did not use `get` in the second round. Read it with this:
 - luna looked for R with `command -v`, that prints nothing, and so heard of `get` only after it had installed R by hand, in both rounds.
 - The runs with nothing are those of the hook alone, above, of the same day and machine. They were not run again.
 
+**The third version**, with the offer of `get` first, saying that it runs `cpanm`, `gem` and R's own installer, and a report that says what is
+left to try. The same goal, written before: for the sum of each model at least 60% less time than with nothing, fewer input tokens, as many
+projects that work, and `get` used in every run.
+
+| Model | Time, round 1 | Time, round 2 | Time, both | Input tokens | Cost | Used `get` |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 670 → 259 s | 1,087 → 279 s | −69% | 2.02 → 0.72 M | $0.051 → $0.025 | 2 of 2 |
+| Claude Sonnet 5.6 | stopped, 4 of 6 → 293 s | 992 → 317 s | at least −76% | 0.47 → 0.30 M, round 2 | $0.265 → $0.234, round 2 | 2 of 2 |
+| gpt-6-luna | 475 → 268 s | 608 → 316 s | **−46%** | 7.32 → 1.63 M | | 2 of 2 |
+| **All** | | | **at least −67%** | | | **6 of 6** |
+
+All six work in the six runs, against 34 of 36 with nothing. Haiku met every part of the goal, and Sonnet all that can be known: its first
+run with nothing was stopped and left no count of tokens. **luna missed the time again**, 46% where 60% was the goal. Read it with this:
+
+- Of luna's 268 s in the first round, 215 are `get` itself. The goal asks for 217 s a run, so that nothing the hook says can reach it.
+- In its second round luna heard of `get` only at 81 s. It had looked for R in silence, and the hook saw only another error of the same command.
+- In one run Haiku left out the `--no-posit` that the hook offers, and two packages of R came compiled by Posit, that the request does not
+  name. It told its user.
+- Sonnet ran `get` again for geographiclib in both rounds, 35 and 39 s, for a part of bigcurve that wants it.
+- The runs with nothing are the same as above, and the machine was freer in the second round of this version: other programs took 6 to 7% of a
+  processor, and 18 to 20% in those.
+- This is the third version tried on the same six projects. What was corrected in between was the hook and the report, and not the projects,
+  but only new ones will tell how much of it is general.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
