@@ -80,7 +80,7 @@ evening we also searched by keyword what was said in the week before, in another
 |---|---|---|---|
 | 9 | The rule was only that each project loads, and a hollow rgrpc passed | The grade checks that it works too, with a check frozen before the first run | Done in set 9 |
 | 18 | We opened a browser beside a measurement, and the machine, of 4.8 GB, ran out of memory and closed the app that ran it | A set runs apart from the app, and begins only with 2.9 GB free and no browser | Done in set 9 |
-| 38 | Sonnet 5.6 looked into `/etc/ld.so.preload` and `own.so`, which our box puts there to pass for root, in one run without pkgpls and in one with it | Hide them, or say in the request that they belong to the box | To do |
+| 38 | Sonnet 5.6 looked into `/etc/ld.so.preload` and `own.so`, which our box puts there to pass for root, in one run without pkgpls and in one with it | Hide them, or say in the request that they belong to the box | Said in the request from set 11 on, on both sides |
 | 10 | We ran our tests during a run of Opus without pkgpls, which made it slower, in our favour | Nothing else runs during a measurement. That run is discarded and repeated | Repeated in set 8. We broke the rule again in set 10: see 24 |
 | 11 | Much of the time that we save is of models that install Debian's recommended packages, and it is not the same in each round | Give the result with and without those runs, always | Done in sets 7 and 8 |
 
@@ -94,6 +94,12 @@ three were reached and the last was missed.
 
 The same four, and for astra at least 30% less time than alone. As many projects worked. The time was less in five of the
 six models and the same in astra, the tokens in four of the six, and one run of twelve had at most one command after `get`.
+
+## The goal of set 11
+
+Written on 2026-12-30, before pkgpls was tried with any of its projects. For the sum of two rounds with the same version, in
+each of the six models: as many projects that work, in less time, with fewer input tokens, and at most one command after
+`get`. For gpt-6.3-astra at least 15% less time than alone: the 30% of set 10 were under the floor of `get` there.
 
 ## When we stop: the limit
 

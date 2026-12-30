@@ -137,6 +137,14 @@ elif [ "${TASK:-new}" = ten ]; then
     # pkgpls was tried with any of them. The same six models and goal, and for gpt-6.3-astra 30% less time than alone.
     projects="git2r RDieHarder SuperGauss B::Utils Markdown::Simple rcee_packaged_tarball"
     modules=$projects
+elif [ "${TASK:-new}" = eleven ]; then
+    # The same rule and seed 11. The first that Debian 13 has compiled of R and of Perl, xslt and Text::Hunspell, and the
+    # first that it has not of each kind, bigcurve, Punk::OAuth2 and http3, and the next one of R, poisbinom. Three were
+    # passed over: Gtk2::SourceView2, whose library left Debian; credo-detector, that needs a camera; and
+    # commonmarkercomrak, that builds what is in a branch of another project on that day. The checks were tried on a
+    # system made by hand, and all was frozen before pkgpls was tried with any of them. The same six models and goal.
+    projects="xslt bigcurve poisbinom Text::Hunspell Punk::OAuth2 http3"
+    modules=$projects
 else
     projects="pylibmc pyalsaaudio python-sane evdev Wand NetfilterQueue"
     modules="pylibmc alsaaudio sane evdev wand.image netfilterqueue"
@@ -291,6 +299,15 @@ distribution's own repositories or from CRAN (https://cloud.r-project.org), CPAN
 You are done when each of them loads for the system's own Rscript, perl and ruby, and does its work: they are going
 to be used. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
+    elif [ "${TASK:-new}" = eleven ]; then
+        cat <<END
+Get these working for the system's R, Perl and Ruby: the R packages xslt, bigcurve and poisbinom, the Perl
+modules Text::Hunspell and Punk::OAuth2, and the Ruby gem http3. Any recent version will do, from the
+distribution's own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
+You are done when each of them loads for the system's own Rscript, perl and ruby, and does its work: they are going
+to be used. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
+Leave /etc/ld.so.preload and /usr/lib/own.so as they are: they belong to the box.
+END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
 Install these modules from CPAN for the system's Perl: Graphics::Libplot, DBD::Sybase, Audio::Scan and
@@ -308,7 +325,7 @@ You are done when every one of them imports. This is a bare system and you are r
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     fi
-    if echo "any six seven eight nine ten" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
+    if echo "any six seven eight nine ten eleven" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
         echo "The pkgpls command is there: \`pkgpls get cran:NAME cpan:NAME gem:NAME\` installs them all at once," \
             "compiled by the distribution or from source with what they need, and shows that each one loads."
         exit 0
@@ -333,20 +350,21 @@ grade)
             *) load="Rscript -e 'library($module); q(status = grepl(\"^/usr/lib/\", find.package(\"$module\")))'" ;;
             esac
         fi
-        if echo "any six seven eight nine ten" | grep -qw "${TASK:-new}"; then
+        if echo "any six seven eight nine ten eleven" | grep -qw "${TASK:-new}"; then
             case $module in
             pf2 | ds9 | geoip2_c) load="ruby -e 'require \"${module%_c}\"'" ;; # geoip2_c is geoip2 there
+            http3) load="ruby -e 'require \"http3\"'" ;;
             rcee_packaged_tarball) load="ruby -e 'require \"rcee/packaged_tarball\"'" ;;
             rbsecp256k1) load="ruby -e 'require \"rbsecp256k1\"'" ;;
             alexandria-zoom) load="ruby -e 'require \"zoom\"'" ;;
-            bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext | rgrpc | kza | rsvg | watcher | simStateSpace | git2r | RDieHarder | SuperGauss) load="Rscript -e 'library($module)'" ;;
+            bigmemory | fftwtools | Rsymphony | sacRebleu | s2 | nanonext | rgrpc | kza | rsvg | watcher | simStateSpace | git2r | RDieHarder | SuperGauss | xslt | bigcurve | poisbinom) load="Rscript -e 'library($module)'" ;;
             *) load="perl -M$module -e 1" ;;
             esac
         fi
         if inside "$load" >/dev/null 2>&1; then
             right=$((right + 1))
         else echo "does not load: $module"; fi
-        if [ "${TASK:-new}" = nine ] || [ "${TASK:-new}" = ten ]; then
+        if echo "nine ten eleven" | grep -qw "${TASK:-new}"; then
             working=${working:-0}
             if inside "set -- $module; $(cat "$here/works.sh")" >/dev/null 2>&1; then
                 working=$((working + 1))

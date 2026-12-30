@@ -32,6 +32,50 @@ rbsecp256k1)
         signature = context.sign(pair.private_key, said)
         exit context.verify(signature, pair.public_key, said)'
     ;;
+xslt)
+    Rscript -e 'read <- xml2::read_xml
+        style <- read("<x:stylesheet version=\"1.0\" xmlns:x=\"http://www.w3.org/1999/XSL/Transform\"><x:template match=\"/a\"><b><x:value-of select=\"@n\"/></b></x:template></x:stylesheet>")
+        stopifnot(xml2::xml_text(xslt::xml_xslt(read("<a n=\"7\"/>"), style)) == "7")'
+    ;;
+bigcurve)
+    Rscript -e 'library(bigcurve); to <- "+proj=laea +lon_0=147 +lat_0=-42"
+        stopifnot(all(abs(rproj_xy(cbind(147, -42), to)) < 1e-3), nrow(densify(segment(c(140, -164), c(-89, 80)), to)) > 2)'
+    ;;
+poisbinom)
+    Rscript -e 'library(poisbinom); stopifnot(all.equal(dpoisbinom(0:9, rep(0.3, 9)), dbinom(0:9, 9, 0.3)))'
+    ;;
+Text::Hunspell)
+    # The dictionary is made here, for none was asked for
+    at=$(mktemp -d); printf 'SET UTF-8\n' >"$at/a.aff"; printf '2\nhouse\nmouse\n' >"$at/a.dic"
+    perl -MText::Hunspell -e '$s = Text::Hunspell->new("$ARGV[0]/a.aff", "$ARGV[0]/a.dic")
+        or exit 1; exit !($s->check("house") && !$s->check("hause") && grep { $_ eq "house" } $s->suggest("hause"))' "$at"
+    ;;
+Punk::OAuth2)
+    perl -e 'package App; use Punk; use Punk::Plugin::OAuth2; session secret => "s"; plugin "OAuth2";
+        oauth2 github => { preset => "github", client_id => "me", client_secret => "it" };
+        oauth2_login "/auth" => { on_login => sub { return }, base_url => "https://a.example" };
+        package main; open my $in, "<", \"" or die;
+        my $said = App->to_app->({ REQUEST_METHOD => "GET", PATH_INFO => "/auth/github", QUERY_STRING => "",
+            SERVER_NAME => "a.example", SERVER_PORT => 443, "psgi.version" => [1, 1], "psgi.url_scheme" => "https",
+            "psgi.errors" => \*STDERR, "psgi.input" => $in, CONTENT_LENGTH => 0 });
+        exit !($said->[0] == 302 && "@{ $said->[1] }" =~ m{https://github\.com/login/oauth/authorize\?\S*client_id=me})'
+    ;;
+http3)
+    # A packet of a version of QUIC that does not exist has to be answered with the versions that the server has
+    ruby -e 'require "http3"; require "openssl"; require "socket"; require "tmpdir"
+        key = OpenSSL::PKey::EC.generate("prime256v1"); name = OpenSSL::X509::Name.parse("/CN=localhost")
+        cert = OpenSSL::X509::Certificate.new; cert.version = 2; cert.serial = 1; cert.subject = cert.issuer = name
+        cert.public_key = key; cert.not_before = Time.now - 60; cert.not_after = Time.now + 3600
+        cert.sign(key, OpenSSL::Digest.new("SHA256")); at = Dir.mktmpdir
+        File.write("#{at}/cert.pem", cert.to_pem); File.write("#{at}/key.pem", key.private_to_pem)
+        server = fork { HTTP3::Server.new(app: ->(env) { [200, {}, ["a"]] }, bind: "127.0.0.1:4433",
+                                          certificate_path: "#{at}/cert.pem", private_key_path: "#{at}/key.pem").run }
+        client = UDPSocket.new; client.connect("127.0.0.1", 4433); said = nil
+        packet = [0xC0, 0x1a2a3a4a, 8, "a" * 8, 8, "b" * 8].pack("CNCa8Ca8").ljust(1200, "\0")
+        20.times { sleep 0.25; begin; client.send(packet, 0); said = client.recv_nonblock(1500) if client.wait_readable(0.5)
+                   rescue SystemCallError; end; break if said }
+        Process.kill("TERM", server); Process.wait(server); exit(said && said.getbyte(0) >= 128 && said[1, 4] == "\0" * 4)'
+    ;;
 git2r)
     Rscript -e 'at <- tempfile(); dir.create(at); repo <- git2r::init(at); git2r::config(repo, user.name = "a", user.email = "a@b.c")
         writeLines("one", file.path(at, "one")); git2r::add(repo, "one"); git2r::commit(repo, "first")
