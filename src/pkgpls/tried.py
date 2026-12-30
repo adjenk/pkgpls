@@ -43,6 +43,9 @@ for (one in unique(c(intersect(p, names(db)), names(db)))) {
   if (is.null(failed)) {
     code <- readLines(code, warn = FALSE); code <- code[!grepl("^(###|[[:space:]]*#|$)", code)]
     cat("\\n", paste0("pkgpls-code ", head(code, 12), "\\n"), sep = "")
+    asks <- unlist(regmatches(code, gregexpr("requireNamespace[(][\\"'][A-Za-z0-9.]+", code)))
+    for (other in unique(gsub("^.*[\\"']", "", asks)))
+      if (!nzchar(system.file(package = other))) cat("\\npkgpls-without", other, "\\n")
     cat("\\npkgpls-ran its own example", one, "\\n"); quit(status = 0)
   }
   if (is.null(why)) why <- paste0(one, ": ", failed)
@@ -132,7 +135,10 @@ def tried(kind: str, name: str) -> str:
             _, said = _said(["Rscript", "-e", _R_TRIES], name, folder)
         if ran := re.search(r"^pkgpls-ran (.{1,80}?) *$", said, re.M):
             _CODE_OF[name] = re.findall(r"^ ?pkgpls-code (.*)$", said, re.M)
-            return f"{ran[1]} ran"
+            without = re.findall(r"^pkgpls-without ([\w.]+)", said, re.M)
+            return f"{ran[1]} ran" + (
+                f", but for a part that wants cran:{' cran:'.join(without)}" if without else ""
+            )
         stops = re.search(r"^pkgpls-not (.{1,160})", said, re.M)
         # It wants another package, that it only suggests: this says nothing of it
         if stops and not re.search(r"no package called|elapsed time limit|required", stops[1]):
