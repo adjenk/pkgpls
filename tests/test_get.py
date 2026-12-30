@@ -148,7 +148,32 @@ def test_the_languages_are_built_at_the_same_time_and_what_fails_is_repaired_alo
     got = system.get("cran:fw", "gem:pf2", wide=2)
     assert origins(got) == {"cran:fw": "CRAN", "gem:pf2": "rubygems.org"}
     assert [command[0] for command in system.built] == ["gem"]
-    assert "Rscript was here\ngem was here" in got.log.read_text()
+    log = got.log.read_text()  # R ends while the others are at it, and its part comes last
+    assert "Rscript was here" in log and "gem was here" in log
+
+
+def test_r_compiles_while_the_packages_of_the_others_are_installed(tmp_path):
+    system = System(tmp_path, {})
+    real, began, installed = system.execute, threading.Event(), threading.Event()
+
+    def execute(argv, log):
+        if "Rscript" in argv:
+            began.set()
+            assert installed.wait(10)  # it is still compiling when the packages of Ruby come
+            system.here.add("cran:fw")
+        elif "install" in argv and "ruby-dev" in argv:
+            assert began.wait(10)
+            installed.set()
+        elif "gem" in argv:
+            system.here.add("gem:pf2")
+        return real(argv, log)
+
+    system.execute = execute
+    got = system.get("cran:fw", "gem:pf2", wide=2)
+    assert origins(got) == {"cran:fw": "CRAN", "gem:pf2": "rubygems.org"}
+    assert not system.built  # nothing was built twice
+    first = next(line for line in system.lines if "install" in line)
+    assert "r-base-core" in first and "ruby-dev" not in first
 
 
 def test_what_a_library_is_linked_with_comes_when_its_package_does_not_say_it(tmp_path):

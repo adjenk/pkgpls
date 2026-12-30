@@ -18,7 +18,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
@@ -60,8 +60,8 @@ _COMPILERS_OF = {
     "pypi": ("Python.h",),
 }
 MEMORY_OF_A_LANGUAGE = 640 * 1024 * 1024
-# A file of C++ with Eigen took 469 MB without debugging symbols, and one of C 114. What does not fit
-# is stopped by the guard and built again alone
+# A file of C++ with Eigen took 469 MB without debugging symbols, and one of C 114. What does not
+# fit is stopped by the guard and built again alone
 MEMORY_OF_A_FILE = 520 * 1024 * 1024
 TRIES_AT_ONCE = 3
 AT_ONCE = 60  # packages in one question to the package manager
@@ -320,30 +320,52 @@ def get(
                     execute(building(kind, [one.name], again=True), log)
                     look([one], KINDS[kind])
 
+        turn = threading.Lock()  # of the package manager
+
+        def compiled(kind: str, mine: Sequence[Wanted]) -> bytes:
+            """What does not load after its build is built with repairs while the others go on, one
+            language at a time, for only these use the package manager."""
+            jobs = wide or room()
+            with (
+                tempfile.TemporaryFile() as part,
+                tempfile.TemporaryDirectory(prefix="pkgpls-get-") as folder,
+            ):
+                line = building(kind, [one.name for one in mine], python, jobs=jobs)
+                execute([*quicker(kind, jobs, folder), *line], part)
+                part.seek(0)
+                said = part.read()
+            if failed := look(mine, KINDS[kind]):
+                with turn:
+                    repaired(kind, failed)
+            if whole := [one for one in mine if one.lacks and one not in failed]:
+                with turn:
+                    completed(kind, whole, said.decode(errors="replace"))
+            return said
+
+        def of_r_first(ones: Sequence[Wanted]) -> Future[bytes]:
+            """R takes the longest to compile, so its packages are installed first, and it compiles
+            while those of the other languages are. gpt-6.3-astra did so alone."""
+            tools = {f"bin:{_PROGRAMS['cran']}"}
+            packages = ahead(ones, tools)
+            lacking = [name for name in tools if not where(name.partition(":")[2])]
+            install([*packages, *(provider(name, distro) for name in lacking)])
+            say(progress, f"compiling while the rest is installed: {' '.join(map(str, ones))}")
+
+            def build_them() -> bytes:
+                with got.timed("builds of R, beside the rest"):
+                    return compiled("cran", ones)
+
+            pool = ThreadPoolExecutor(1)
+            building_them = pool.submit(build_them)
+            pool.shutdown(wait=False)
+            return building_them
+
         def together(ones: Sequence[Wanted], most: int) -> None:
             """The languages do not wait for each other: R, Perl and Ruby compile at the same time,
-            first as they are. What does not load then is built with repairs while the others go
-            on, one language at a time, for only these use the package manager."""
-            turn = threading.Lock()
-            jobs = wide or room()
+            first as they are."""
 
             def one_language(kind: str) -> bytes:
-                mine = [one for one in ones if one.kind == kind]
-                with (
-                    tempfile.TemporaryFile() as part,
-                    tempfile.TemporaryDirectory(prefix="pkgpls-get-") as folder,
-                ):
-                    line = building(kind, [one.name for one in mine], python, jobs=jobs)
-                    execute([*quicker(kind, jobs, folder), *line], part)
-                    part.seek(0)
-                    said = part.read()
-                if failed := look(mine, KINDS[kind]):
-                    with turn:
-                        repaired(kind, failed)
-                if whole := [one for one in mine if one.lacks and one not in failed]:
-                    with turn:
-                        completed(kind, whole, said.decode(errors="replace"))
-                return said
+                return compiled(kind, [one for one in ones if one.kind == kind])
 
             say(progress, f"{most} builds at the same time: {' '.join(map(str, ones))}")
             with ThreadPoolExecutor(most) as pool:
@@ -418,15 +440,23 @@ def get(
         rest = [one for one in left if ready.get(str(one)) not in offers]
         rest = [one for one in rest if one.kind != "pypi" or python]
         needs = {f"bin:{_PROGRAMS[one.kind]}" for one in left if not where(_PROGRAMS[one.kind])}
-        before = ahead(rest, needs) if rest else set()
-        lacking = (name for name in needs if not where(name.partition(":")[2]))
-        entered = install([*offers, *before, *(provider(name, distro) for name in lacking)])
+        of_r = [one for one in rest if one.kind == "cran"]
+        others = [one for one in left if one.kind != "cran"]
+        beside = None
+        if of_r and others and (wide or min(languages_at_once(), room())) > 1:
+            beside = of_r_first(of_r)
+            rest = [one for one in rest if one not in of_r]
+        with turn:
+            before = ahead(rest, needs) if rest else set()
+            lacking = (name for name in needs if not where(name.partition(":")[2]))
+            entered = install([*offers, *before, *(provider(name, distro) for name in lacking)])
         here = [one for one in left if ready.get(str(one)) in entered]
         for one in look(here, f"{distro.id}, ready"):
             # A package of the distribution can forget what it needs, and the load says it
             make(loading(one, python))
             look([one], f"{distro.id}, ready")
         left = [one for one in left if one.error or not one.origin]
+        left = [one for one in left if not beside or one not in of_r]
         if not python:
             for one in left:
                 if one.kind == "pypi":
@@ -438,11 +468,14 @@ def get(
         kinds = [kind for kind in KINDS if any(one.kind == kind for one in left)]
         most = min(wide or languages_at_once(), len(kinds))
         with got.timed("builds, with what they brought"):
-            if most > 1 or (left and not wide and room() > 1):
+            if most > 1 or (left and (beside or (not wide and room() > 1))):
                 together(left, most)
             else:
                 for kind in kinds:
-                    repaired(kind, [one for one in left if one.kind == kind])
+                    with turn:
+                        repaired(kind, [one for one in left if one.kind == kind])
+            if beside:
+                log.write(beside.result())
         with got.timed("trying them"), ThreadPoolExecutor(TRIES_AT_ONCE) as pool:
 
             def tries(one: Wanted) -> None:
