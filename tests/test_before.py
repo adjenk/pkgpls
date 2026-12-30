@@ -222,8 +222,10 @@ def test_an_install_of_many_recommended_packages_is_stopped_once(monkeypatch, tm
         if argv[0] != "apt-get":
             return index("bash", "r-base")(argv)
         asked.append(argv)
-        assert "-s" in argv  # apt only counts
-        return "Inst x (1 Debian)\n" * (180 if "--no-install-recommends" in argv else 1536)
+        assert "--print-uris" in argv  # apt only counts
+        return "'http://deb.debian.org/x_1_all.deb' x_1_all.deb 9 SHA256:0\n" * (
+            180 if "--no-install-recommends" in argv else 1536
+        )
 
     def ask(command):
         payload = {"session_id": "s", "tool_input": {"command": command}}
@@ -239,6 +241,6 @@ def test_an_install_of_many_recommended_packages_is_stopped_once(monkeypatch, tm
 
 
 def test_an_install_of_a_few_packages_is_not_stopped_for_the_recommended_ones():
-    few = "Inst x (1 Debian)\n" * 40
+    few = "'http://deb.debian.org/x_1_all.deb' x_1_all.deb 9 SHA256:0\n" * 40
     assert before.recommended("apt install gcc", ["gcc"], "apt", lambda argv: few) == ""
     assert before.recommended("dnf install gcc", ["gcc"], "dnf", lambda argv: few * 9) == ""

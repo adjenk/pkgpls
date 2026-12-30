@@ -15,6 +15,7 @@ import re
 import shlex
 import tempfile
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -224,14 +225,14 @@ def answer(
 
 def recommended(command: str, names: Sequence[str], manager: str, run: Run = _run) -> str:
     """What to say of an install by apt that brings many packages that nothing needs, or nothing.
-    apt itself counts them, and installs nothing for it."""
+    apt itself counts them, and installs nothing for it: with --print-uris it only says what it
+    would download, in half the time that -s takes."""
     if manager != "apt" or "recommends" in command.lower():
         return ""
-    simulate = ["apt-get", "install", "-s", "-q"]
-    whole = _installed_by(run([*simulate, *names]))
-    if whole < MANY_RECOMMENDED:
-        return ""
-    lean = _installed_by(run([*simulate, "--no-install-recommends", *names]))
+    count = ["apt-get", "install", "-y", "-qq", "--print-uris"]
+    asks = ([*count, *names], [*count, "--no-install-recommends", *names])
+    with ThreadPoolExecutor(len(asks)) as pool:
+        whole, lean = map(_brought_by, pool.map(run, asks))
     if not lean or whole - lean < MANY_RECOMMENDED:
         return ""
     return (
@@ -243,8 +244,8 @@ def recommended(command: str, names: Sequence[str], manager: str, run: Run = _ru
     )
 
 
-def _installed_by(simulated: str) -> int:
-    return len(re.findall(r"^Inst ", simulated, re.MULTILINE))
+def _brought_by(uris: str) -> int:
+    return len(re.findall(r"^'\S+\.deb' ", uris, re.MULTILINE))
 
 
 def _stop(reason: str) -> dict[str, Any]:
