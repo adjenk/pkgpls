@@ -460,6 +460,32 @@ Read it with this:
 - The request had a sentence about a file of our test system, and it made sol, Sonnet and Haiku look into it. The next set has
   a system without it.
 
+**The hook alone.** The same six projects of set 11, by the three models that had installed Debian's recommended packages there. One
+side has nothing. The other has only our hook, of which the agent is not told, and nobody names `get`. Debian 13, two rounds in the new
+test system, 1,500 s at most. The goal was written before the first run: for each model, as many projects that work, at least 30%
+less time and no more input tokens.
+
+| Model | Time, round 1 | Time, round 2 | Time, both | Input tokens | Cost | Projects that work |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 670 → 420 s | 1,087 → 411 s | −53% | 2.02 → 1.74 M | $0.051 → $0.045 | 12 → 12 of 12 |
+| Claude Sonnet 5.6 | stopped, 4 of 6 → 1,198 s | 992 → 452 s | at least −34% | 0.47 → 0.40 M, round 2 | $0.265 → **$0.266**, round 2 | 10 → 12 of 12 |
+| gpt-6-luna | 475 → **600 s** | 608 → 452 s | **−3%** | 7.32 → 4.28 M | | 12 → 12 of 12 |
+| **All** | | | **at least −34%** | | | **34 → 36 of 36** |
+
+**The goal was missed by luna in time**, 3% less where it was 30%, and in the first round it was 26% slower. Haiku met all of it. Sonnet
+met the time and the projects, but its tokens are known for one round only, for the run that was stopped left no count. Read it with this:
+
+- Most of the gain is one thing. The first look for R was answered with an install line that leaves the recommended packages out,
+  and Haiku and Sonnet went on with the same options: their first install took 51 to 57 s, and 128 to 654 s without the hook.
+- The hook stopped only one install, of luna in the second round. It let two of luna's pass, of 122 and 108 s, for it counted the
+  packages that are only recommended and not their size.
+- In luna's first round it also said to install R while R was being installed, and nothing told luna of `get`: it built the modules
+  of CPAN one after another for 331 s.
+- In Sonnet's first round 1,008 of the 1,198 s are one `cpanm` that ran the tests of every module. The run without the hook that was
+  stopped did the same. In the second round neither did.
+- Two rounds are few: alone, Haiku took 670 s and then 1,087 s. The projects were not new to us, but the hook knows nothing of them.
+- With `get`, in set 11, the same models took 229 to 356 s. The hook alone is far from that.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

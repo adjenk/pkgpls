@@ -106,6 +106,7 @@ evening we also searched by keyword what was said in the week before, in another
 | 69 | The hook alone, first run: it said nothing of an install of 363 packages and 309 MB, that took 122 s, for fewer than 150 of them were only recommended. It is r-cran-xslt that brings 1,447 to 1,473 packages and 1.5 GB, for ten minutes | Count the bytes too, and stop from 100 MB on | Such an install is stopped once | Written after that run. The set goes on with the version that it began with |
 | 70 | The hook alone, first run: gpt-6-luna asked for Rscript while its own `apt-get install` still ran beside it. The hook said that Rscript is missing and to install r-base-core, which was being installed | Where apt or another package manager is at work, say to wait for it | The hook names no package that is being installed at that moment | Written, to be tested after this set and tried with agents |
 | 71 | The hook alone, first run: 600 s against 475 without it, with 52% fewer input tokens. `cpan` built the modules one after another for 331 s, and nothing told luna that `pkgpls get` builds them side by side. An agent hears of `get` only from the request or from our instructions | Before `cpan`, `cpanm`, `install.packages` or `gem install` of a project, the hook says once which `pkgpls get` does it all, where that command is there | With pkgpls only installed, and no word of it in the request, the models use `get` | Written, to be tested after this set and tried with agents, first of all: it brings the gain of `get` to who never asked for it |
+| 72 | Without pkgpls, Haiku 5.5 left `apt-get install` in the background and spent five commands of `sleep` and `pgrep` to see whether it had ended | The hook answers the first of them with `pkgpls wait`, that ends when the installation does | One command waits, not five | To do |
 | 10 | We ran our tests during a run of Opus without pkgpls, which made it slower, in our favour | Nothing else runs during a measurement. That run is discarded and repeated | Repeated in set 8. We broke the rule again in set 10: see 24 |
 | 11 | Much of the time that we save is of models that install Debian's recommended packages, and it is not the same in each round | Give the result with and without those runs, always | Done in sets 7 and 8 |
 
@@ -136,6 +137,9 @@ recommended packages there: gpt-6-luna, Sonnet 5.6 and Haiku 5.5. One side has n
 the agent is not told, and no `get`. Both in the new test system, two rounds. For the sum of each model: as many projects that
 work, at least 30% less time and no more input tokens. The projects are not new, but the hook knows nothing of them: it only counts what
 apt would bring. If a run without the hook does not take the recommended packages, it stays in the sums and we say so.
+
+**Result:** Haiku met it (−53% time, −14% tokens). Sonnet met the time (at least −34%) and the projects, and its tokens are known for one round only.
+luna missed it: −3% time, −42% tokens. The table is in [benchmark.md](benchmark.md).
 
 ## When we stop: the limit
 
