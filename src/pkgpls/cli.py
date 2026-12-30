@@ -732,7 +732,8 @@ def _parser() -> argparse.ArgumentParser:
         "--no-posit",
         action="store_true",
         help="compile the packages of R that the distribution does not have, in the place of taking"
-        " those that Posit, the makers of RStudio, compiled",
+        " those that Posit, the makers of RStudio, compiled. For when who asked named the sources and"
+        " Posit is not among them",
     )
     getter.set_defaults(run=_get)
 
