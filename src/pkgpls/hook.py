@@ -343,8 +343,8 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
         if offer := early(names):
             parts = [f"{_list(names)} {_is(names)} not on this machine. {offer}", *parts]
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
-    if not context:
-        return None
+    if not context:  # another error in the same output is no reason to say nothing of these
+        return _of_the_silent(event, command, output)
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
 
 
