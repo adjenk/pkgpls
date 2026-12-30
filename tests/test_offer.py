@@ -101,7 +101,26 @@ def test_who_sleeps_before_waiting_is_told_once_that_wait_does_it(here, monkeypa
     assert ask(sleeps) == ""  # nothing is at work
     monkeypatch.setattr(before, "at_work", lambda: (7, 1.0))
     assert ask("pkgpls wait") == ask("sleep 2; pkgpls wait") == ""
-    assert "without the sleep" in ask(sleeps) and ask(sleeps) == ""
+    assert "without a sleep" in ask(sleeps) and ask(sleeps) == ""
+
+
+def test_who_sleeps_before_reading_what_get_prints_is_told_to_wait(here, monkeypatch, tmp_path):
+    def ask(command):
+        payload = {"session_id": "s", "tool_input": {"command": command}}
+        said = before.answer(payload, "debian:13", run=lambda argv: "", folder=tmp_path / "seen")
+        return said["hookSpecificOutput"]["permissionDecisionReason"] if said else ""
+
+    sleeps = "sleep 240; cat /tmp/tasks/bf6q13bn8.output 2>/dev/null | tail -40"
+    assert ask(sleeps) == ""  # nothing is at work
+    monkeypatch.setattr(before, "at_work", lambda: (7, 1.0))
+    assert ask("sleep 30; curl -s localhost:8080") == ""
+    assert "`pkgpls wait` ends as soon as" in ask(sleeps) and ask(sleeps) == ""
+
+
+def test_a_language_with_headers_is_told_of_get_when_it_is_stopped_for_another_reason(here):
+    said = offer.for_projects(["r-base-core", "ruby", "libjq-dev"])
+    assert "`pkgpls get --no-posit cran:NAME" in said and "by hand" not in said
+    assert offer.for_projects(["r-base-core"]) == offer.for_projects(["libjq-dev", "gcc"]) == ""
 
 
 def test_wait_ends_with_the_package_manager(monkeypatch, capsys):

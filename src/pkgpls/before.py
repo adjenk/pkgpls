@@ -23,7 +23,7 @@ from typing import Any
 
 from . import processor
 from .distro import Distro, find_distro, supported
-from .offer import instead
+from .offer import for_projects, instead
 from .survey import provider
 from .turns import at_work
 from .verify import Run, _apt_candidates, _run, package_manager
@@ -221,7 +221,9 @@ def answer(
     absent = missing(names, manager, run)
     if not absent:
         heavy = recommended(command, names, manager, run) or blind(command, manager, run)
-        return _stop(heavy) if heavy and _first_time(session, command, folder) else None
+        if not heavy or not _first_time(session, command, folder):
+            return None
+        return _stop(f"{more}\n{heavy}" if (more := for_projects(names)) else heavy)
     if not _first_time(session, command, folder):
         return None
     distro = find_distro(release)
@@ -266,18 +268,25 @@ def _looks_at_manager(command: str, session: str, folder: Path | None) -> str:
     )
 
 
+_SLEEPS_FIRST = re.compile(
+    r"\bsleep \d{2,}\b.*\bpkgpls wait\b|^\s*sleep \d{2,}\s*(?:;|&&|\n)\s*(?:cat|tail|head|ls)\b",
+    re.DOTALL,
+)
+
+
 def _peeks(command: str, session: str, folder: Path | None) -> str:
     """What to say to one that looks at how a `pkgpls get` goes, once for each `get`. An agent
     did it 23 times in one, and its whole conversation is read again with each."""
     running = at_work()
-    # Haiku 5.5 slept for 240 s before `pkgpls wait`, and `get` had ended after 31 of them
-    if running and re.search(r"\bsleep \d{2,}\b.*\bpkgpls wait\b", command, re.DOTALL):
+    # Haiku 5.5 slept for 240 s before `pkgpls wait`, and `get` had ended after 31 of them. And
+    # in another run before it read what `get` had printed, for 112 s too long
+    if running and _SLEEPS_FIRST.search(command):
         if not _first_time(session, f"a sleep before pkgpls wait {running}", folder):
             return ""
         return (
-            "pkgpls stopped this command before it ran, to say this once: `pkgpls wait` waits by"
-            " itself, and ends as soon as the work does. Run it without the sleep before it. The"
-            " same command sent again is not stopped."
+            "pkgpls stopped this command before it ran, to say this once: `pkgpls get` is at work,"
+            " and `pkgpls wait` ends as soon as it does, with its report. Run that, without a sleep"
+            " before it. The same command sent again is not stopped."
         )
     if not _PEEKS.search(command) or re.search(r"\bpkgpls (?:get|run|wait)\b", command):
         return ""

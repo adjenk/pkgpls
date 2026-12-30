@@ -117,6 +117,22 @@ _SOURCES = (
 )
 
 
+def for_projects(packages: Sequence[str]) -> str:
+    """What to say first to one that is stopped for another reason while it installs a language with
+    headers. Haiku 5.5 had the offer twice, was then told only to leave out what is recommended,
+    and went on by hand for 80 s more. This uses up no stop, and the build is still stopped."""
+    languages = {"r-base", "r-base-core", "r-base-dev", "ruby", "ruby-dev", "cpanminus"}
+    if not languages & set(packages) or not any(re.match(r"lib.*-dev$", p) for p in packages):
+        return ""
+    if not _can_run():
+        return ""
+    return (
+        "If this is for projects of CRAN, CPAN or RubyGems, it is not needed: `pkgpls get"
+        " --no-posit cran:NAME cpan:NAME gem:NAME`, with all of them, installs the language and"
+        " what they want while it builds them."
+    )
+
+
 def _no_posit(names: Sequence[str]) -> str:
     return " --no-posit" if any(name.startswith("cran:") for name in names) else ""
 
