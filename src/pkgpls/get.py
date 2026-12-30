@@ -387,16 +387,23 @@ def get(
             if len(needs) - len(names) < 2:
                 return
 
+            spent: list[tuple[float, float, str]] = []
+
             def one_of_them(name: str) -> None:
                 # Its log and its sources, apart from the others'. Those of what was asked for stay
                 # where cpanm keeps them, for their own tests are run from there
                 home = tempfile.mkdtemp(dir=folder)
                 own = [] if name in names else [f"PERL_CPANM_HOME={home}"]
+                since = time.monotonic()
                 with Path(home, "said").open("wb") as said:
                     execute(["env", *own, *building("cpan", [name])], said)
+                spent.append((since - start, time.monotonic() - since, name))
 
             say(progress, f"{len(needs)} distributions of CPAN, {jobs} at a time")
             cpan.in_order(needs, one_of_them, jobs)
+            for since, seconds, name in sorted(spent):  # which one holds the others
+                after = " ".join(sorted(needs[name]))
+                log.write(f"# at {since:.0f} s, {seconds:.0f} s: {name}, after {after}\n".encode())
 
         def compiled(kind: str, mine: Sequence[Wanted]) -> bytes:
             """What does not load after its build is built with repairs while the others go on, one
@@ -449,7 +456,9 @@ def get(
             if not few:
                 return b""
             with tempfile.TemporaryFile() as part:
-                execute(building("cran", few, python, jobs=1, at=CRAN), part)
+                # With what the others leave of the processor: beside them it took 30 s from all
+                line = building("cran", few, python, jobs=1, at=CRAN)
+                execute(["nice", "-n", "19", *line], part)
                 part.seek(0)
                 said = part.read()
             tries(one)

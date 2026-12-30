@@ -58,3 +58,9 @@ def test_two_that_do_not_wait_for_each_other_build_together():
     assert order[0] == "Base" and order[-1] == "App" and len(order) == 4
     in_order({"a": {"b"}, "b": {"a"}}, order.append, 2)  # a circle ends too
     assert len(order) == 4
+
+
+def test_what_the_longest_chain_waits_for_goes_first():
+    order = []
+    in_order({"small": [], "x": [], "base": [], "mid": {"base"}, "top": {"mid"}}, order.append, 1)
+    assert order[0] == "base" and set(order) == {"small", "x", "base", "mid", "top"}

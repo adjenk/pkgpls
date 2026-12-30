@@ -12,6 +12,7 @@ import re
 import subprocess
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from functools import lru_cache
 from http.client import HTTPException
 
 from .sources import fetched
@@ -59,9 +60,15 @@ def _asks(module: str, get: Callable[[str], bytes]) -> tuple[str, dict[str, str]
     return str(where), wanted
 
 
+@lru_cache(2 * MOST)
+def _once(address: str) -> bytes:
+    """`get` asks for the same modules twice, before and after the distribution's are installed."""
+    return fetched(address)
+
+
 def graph(
     names: Sequence[str],
-    get: Callable[[str], bytes] = fetched,
+    get: Callable[[str], bytes] = _once,
     lacks: Callable[[Mapping[str, str]], set[str]] = lacking,
 ) -> dict[str, set[str]]:
     """One module of each distribution to build, and those of the others that go before it.
@@ -94,14 +101,32 @@ def graph(
     }
 
 
+def _holds(needs: Mapping[str, Iterable[str]]) -> dict[str, int]:
+    """How many are, one after another, behind each."""
+    behind: dict[str, set[str]] = {name: set() for name in needs}
+    for name, others in needs.items():
+        for other in others:
+            behind.setdefault(other, set()).add(name)
+    deep = dict.fromkeys(behind, 0)
+    for _ in behind:  # in a circle it would not end
+        new = {n: max((deep[b] + 1 for b in after), default=0) for n, after in behind.items()}
+        if new == deep:
+            break
+        deep = new
+    return deep
+
+
 def in_order(needs: Mapping[str, Iterable[str]], build: Callable[[str], object], most: int) -> None:
     """Each one as soon as those that it needs are done. In a circle none begins, and cpanm, that
     comes after this, breaks it."""
     left = {name: set(others) for name, others in needs.items()}
+    held = _holds(left)
     running: dict[Future[object], str] = {}
     with ThreadPoolExecutor(most) as pool:
         while True:
-            for name in [name for name, others in left.items() if not others]:
+            # The one that the longest chain waits for goes first
+            free = [name for name, others in left.items() if not others]
+            for name in sorted(free, key=lambda one: -held[one]):
                 del left[name]
                 running[pool.submit(build, name)] = name
             if not running:
