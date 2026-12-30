@@ -821,6 +821,9 @@ loads each one. It removes nothing.
 Packages of R that the distribution does not have come from CRAN as Posit, the makers of RStudio,
 compiled them, where it did, and their lines say so. --no-posit or PKGPLS_NO_POSIT=1 compiles them.
 
+With a folder in PKGPLS_CACHE, what was compiled is kept there for a week, for the next container
+that has the same folder. Only you or root may be able to write in it, or it is not used.
+
 It takes one to six minutes: run it in the foreground, with a limit of ten. It returns as soon as it
 ends, and a fixed sleep beside it waits for longer.
 """
@@ -828,6 +831,7 @@ ends, and a fixed sleep beside it waits for longer.
 
 def _get(args: argparse.Namespace) -> int:
     from .get import NotAName, get, told  # only this command needs these
+    from .kept import folder
     from .turns import in_turn
 
     wanted = host_distro_id()
@@ -837,7 +841,12 @@ def _get(args: argparse.Namespace) -> int:
 
     def work() -> int:
         got = get(
-            args.names, distro, python=args.python, newest=args.newest, no_posit=args.no_posit
+            args.names,
+            distro,
+            python=args.python,
+            newest=args.newest,
+            no_posit=args.no_posit,
+            cache=folder(),
         )
         print("\n".join(map(_safe, told(got))))
         return int(any(one.error for one in got.wanted))

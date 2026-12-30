@@ -420,6 +420,9 @@ distribution has and does not load is repaired, or else compiled.
   compiled from CRAN.
 - When the newest release of a package of R or a gem wants a newer R or Ruby than yours, the last one that does
   not is installed. When it does not build here, the last of the series before it is tried once. The line says so.
+- With a folder in `PKGPLS_CACHE`, what was compiled is kept there for a week, and the next container with the
+  same folder, distribution release and language takes it from there, and says from which day it is. Who can
+  write in that folder can put programs in your system, so one that others can write to is not used.
 - A Ruby, Perl or R of your own (rbenv, plenv) does not see the distribution's packages, so for them
   everything comes from the language's own index.
 - CPAN modules are installed without running their own tests, which can take longer than all the rest.

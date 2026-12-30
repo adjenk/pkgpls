@@ -71,6 +71,7 @@ class System:
                 "learn": lambda kind, name: "",
                 "show": lambda kind, name: [],
                 "past": lambda kind, name, here: None,
+                "tree": lambda names, **more: {},
                 "compiled_by_posit": lambda at, versions, r: set(),
                 **more,
             },
@@ -485,3 +486,24 @@ def test_the_log_says_what_the_machine_waited_for_and_what_was_repaired(tmp_path
     system = System(tmp_path, {}, builds=["gem:pg"])
     assert "# every one loads: an error above" in system.get("gem:pg").log.read_text()
     assert "# every one loads" not in System(tmp_path, {}).get("gem:pg").log.read_text()
+
+
+def test_a_module_that_the_distribution_has_is_taken_from_it_at_any_depth(tmp_path):
+    system = System(tmp_path, {"libdbi-perl": "cpan:DBI"}, builds=["cpan:Punk"])
+
+    def tree(names, lacks=None):
+        if lacks:
+            assert lacks({"DBIx::Loop": "0", "DBI": "1.6"}) == {"DBIx::Loop"}
+        return {"Punk": {"DBIx::Loop"}, "DBIx::Loop": set(), "Eshu": set()} if not lacks else {}
+
+    real = system.execute
+
+    def execute(argv, log):
+        if argv[-1] == "Punk":
+            system.here.add("cpan:Punk")
+        return real(argv, log)
+
+    got = system.get("cpan:Punk", wide=2, tree=tree, execute=execute)
+    assert "libdbi-perl" in got.installed
+    built = [line[-1] for line in system.lines if "cpanm" in line]
+    assert built.index("DBIx::Loop") < built.index("Punk") and built[-1] == "Punk"

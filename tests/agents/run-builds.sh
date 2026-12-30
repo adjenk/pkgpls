@@ -14,6 +14,15 @@ for mode in without with; do
     bash "$here/box.sh" new "base-$mode" "$distro" || exit 1
 done
 unset PKGPLS
+# Processor time of the whole machine and of this battery (its control group), in hundredths of a second
+others() {
+    group=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)
+    echo "$(awk '/^cpu /{print $2+$3+$4+$7+$8}' /proc/stat) $(awk '/^usage_usec/{print int($2/10000)}' "$group/cpu.stat")"
+}
+# What the other programs took since then, in hundredths of one processor
+taken() {
+    echo "$1 $2 $(others) $(($(date +%s) - $3))" | awk '{print int((($3-$1)-($4-$2))/($5>0?$5:1))}'
+}
 one() {
     model=$1 mode=$2 dir=$out/$1/$2 box=run-$1-$2
     [ -e "$dir/grade" ] && return
@@ -23,6 +32,12 @@ one() {
     sh "$here/serve-box.sh" "$box" "$dir/work" 2>"$dir/serve.err" &
     cd "$dir/work" || exit
     while [ ! -x box ]; do sleep 0.1; done
+    # shellcheck disable=SC2046 # two numbers
+    while set -- $(others) "$(date +%s)" && sleep 10 && [ "$(taken "$@")" -gt "${BUSY:-25}" ]; do
+        echo "waiting: other programs take $(taken "$@")% of a processor, $(date +%T)" && sleep 50
+    done
+    # shellcheck disable=SC2046
+    set -- $(others) "$(date +%s)"
     start=$(date +%s)
     case $model in
     claude-*)
@@ -49,12 +64,13 @@ one() {
         ;;
     esac
     seconds=$(($(date +%s) - start))
+    echo "other programs of the machine took $(taken "$@")% of a processor" >"$dir/others"
     touch "$dir/work/.box/stop" && wait
     # shellcheck disable=SC2086 # the script and its option
     (cd "$here" && python3 -I $events "$dir/events.jsonl") >"$dir/use"
     bash "$here/box.sh" grade "$box" >"$dir/grade"
     cp "$BOXES/$box/calls.tsv" "$dir/" && rm -rf "${BOXES:?}/$box"
-    echo "$model $mode ${seconds}s $(cat "$dir/use") | $(tr '\n' ' ' <"$dir/grade")"
+    echo "$model $mode ${seconds}s $(cat "$dir/use") | $(tr '\n' ' ' <"$dir/grade") | $(cat "$dir/others")"
 }
 for model; do
     for mode in without with; do one "$model" "$mode"; done

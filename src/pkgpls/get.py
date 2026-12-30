@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
 
-from . import posit
+from . import cpan, kept, posit
 from .distro import Distro
 from .memory import free
 from .older import Older, older
@@ -237,13 +237,15 @@ def get(
     use: Callable[[str, str], str] = tried,
     learn: Callable[[str, str], str] = manual,
     show: Callable[[str, str], list[str]] = usage,
+    tree: Callable[..., dict[str, set[str]]] = cpan.graph,
     past: Callable[[str, str, str], Older | None] = older,
     compiled_by_posit: Callable[[str, Mapping[str, str], str], set[str]] = posit.compiled,
     no_posit: bool = False,
+    cache: Path | None = None,  # of what other runs compiled
     progress: IO[str] | None = None,
     wide: int = 0,  # builds at the same time, or as many as this machine takes
 ) -> Got:
-    start = time.monotonic()
+    start, began = time.monotonic(), time.time()
     waited = waits()
     descriptor, path = tempfile.mkstemp(prefix="pkgpls-get-", suffix=".log")
     wanted = list({str(one): one for one in map(read_name, names)}.values())
@@ -357,7 +359,33 @@ def get(
                     execute(building(kind, [one.name], again=True), log)
                     look([one], KINDS[kind])
 
+        def keep_all(place: Path, ones: Sequence[Wanted]) -> None:
+            """What was compiled now, for the next one that wants it."""
+            for kind in ("cran", "cpan", "gem"):
+                loads = [one.name for one in ones if one.kind == kind and not one.error]
+                if loads and is_of_system(kind):
+                    with got.timed("keeping what was compiled"):
+                        kept.keep(place, distro, kind, loads, began, got.installed)
+
         turn = threading.Lock()  # of the package manager
+
+        def cpan_together(names: Sequence[str], jobs: int, folder: str) -> None:
+            """What they bring, as many at a time as there is room for. cpanm goes after it."""
+            with got.timed("reading what CPAN's bring"):
+                needs = tree(names)
+            if len(needs) - len(names) < 2:
+                return
+
+            def one_of_them(name: str) -> None:
+                home = tempfile.mkdtemp(
+                    dir=folder
+                )  # its log and its sources, apart from the others'
+                with Path(home, "said").open("wb") as said:
+                    line = ["env", f"PERL_CPANM_HOME={home}", *building("cpan", [name])]
+                    execute(line, said)
+
+            say(progress, f"{len(needs)} distributions of CPAN, {jobs} at a time")
+            cpan.in_order(needs, one_of_them, jobs)
 
         def compiled(kind: str, mine: Sequence[Wanted]) -> bytes:
             """What does not load after its build is built with repairs while the others go on, one
@@ -370,6 +398,8 @@ def get(
                 ready_made = kind == "cran" and any(one.name in at_posit for one in mine)
                 at = repository if ready_made else CRAN
                 line = building(kind, [one.name for one in mine], python, jobs=jobs, at=at)
+                if kind == "cpan" and jobs > 1:
+                    cpan_together([one.name for one in mine], jobs, folder)
                 execute([*quicker(kind, jobs, folder), *line], part)
                 part.seek(0)
                 said = part.read()
@@ -421,6 +451,21 @@ def get(
                 for said in pool.map(one_language, dict.fromkeys(one.kind for one in ones)):
                     log.write(said)
 
+        def deeper(names: Sequence[str]) -> set[tuple[str, str]]:
+            """The modules of the distribution that these bring, at any depth: DBI was compiled for
+            Punk::OAuth2, that brings Punk, that brings DBIx::Loop, that brings it."""
+            offered: set[tuple[str, str]] = set()
+
+            def not_offered(asked: Mapping[str, str]) -> set[str]:
+                there = {name for name in asked if provider(f"perl:{name}", distro)}
+                offered.update(("cpan", name) for name in there)
+                return set(asked) - there
+
+            if names:
+                with got.timed("reading what CPAN's bring"):
+                    tree(names, lacks=not_offered)
+            return offered
+
         def ahead(rest: Sequence[Wanted], needs: set[str]) -> set[str]:
             """The packages that their sources ask for, and what the distribution has of what they
             depend on. What their installers are goes to `needs`."""
@@ -430,6 +475,8 @@ def get(
                     needs.add("bin:patch")
             sources = sources_of([(one.kind, one.name) for one in rest])
             brought = {b for source in sources.values() for b in source.brings if is_named(b)}
+            if not newest and is_of_system("cpan"):
+                brought |= deeper([one.name for one in rest if one.kind == "cpan"])
             brought -= set(sources)
             names = {}
             if not newest:
@@ -493,6 +540,16 @@ def get(
         rest = [one for one in left if ready.get(str(one)) not in offers]
         rest = [one for one in rest if one.kind != "pypi" or python]
         needs = {f"bin:{_PROGRAMS[one.kind]}" for one in left if not where(_PROGRAMS[one.kind])}
+        bundles: list[kept.Bundle] = []
+        for kind in dict.fromkeys(one.kind for one in rest):
+            named = [one.name for one in rest if one.kind == kind]
+            if not cache or newest or not is_of_system(kind):
+                continue
+            if bundle := kept.find(cache, distro, kind, named):
+                bundles.append(bundle)
+        of_bundles = {bundle.kind for bundle in bundles}
+        rest = [one for one in rest if one.kind not in of_bundles]
+        packed = {package for bundle in bundles for package in bundle.packages}
         of_r = [one for one in of_r if one in rest]
         others = [one for one in left if one.kind != "cran"]
         versions: dict[str, str] = {}
@@ -509,7 +566,13 @@ def get(
         with turn:
             before = ahead(rest, needs) if rest else set()
             lacking = (name for name in needs if not where(name.partition(":")[2]))
-            entered = install([*offers, *before, *(provider(name, distro) for name in lacking)])
+            tools = (provider(name, distro) for name in lacking)
+            entered = install([*offers, *packed, *before, *tools])
+        for bundle in bundles:
+            day = time.strftime("%Y-%m-%d", time.localtime(bundle.made))
+            ones = [one for one in left if one.kind == bundle.kind and one.name in bundle.names]
+            if kept.unpack(bundle):
+                look(ones, f"{KINDS[bundle.kind]}, compiled here on {day}")
         here = [one for one in left if ready.get(str(one)) in entered]
         for one in look(here, f"{distro.id}, ready"):
             # A package of the distribution can forget what it needs, and the load says it
@@ -528,7 +591,7 @@ def get(
         kinds = [kind for kind in KINDS if any(one.kind == kind for one in left)]
         most = min(wide or languages_at_once(), len(kinds))
         with got.timed("builds, with what they brought"):
-            if most > 1 or (left and (beside or at_posit or (not wide and room() > 1))):
+            if most > 1 or (left and (beside or at_posit or (wide or room()) > 1)):
                 together(left, most)
             else:
                 for kind in kinds:
@@ -536,6 +599,11 @@ def get(
                         repaired(kind, [one for one in left if one.kind == kind])
             if beside:
                 log.write(beside.result())
+        if cache:
+            ones = [
+                one for one in wanted if one.origin.partition(", an older")[0] in KINDS.values()
+            ]
+            keep_all(cache, ones)
         with got.timed("trying them"), ThreadPoolExecutor(TRIES_AT_ONCE) as pool:
 
             def tries(one: Wanted) -> None:
