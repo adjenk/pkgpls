@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from pkgpls import cli, get
+from pkgpls import cli, get, posit
 from pkgpls.distro import find_distro
 from pkgpls.runner import Report
 from pkgpls.upstream import Source
@@ -57,18 +57,19 @@ class System:
         return get.get(
             names,
             DEBIAN,
-            check=self.check,
-            build=self.build,
             read=lambda ones: {one: self.sources.get(one, Source(["compiled"])) for one in ones},
             where=self.programs.get,
             progress=io.StringIO(),
             **{
                 "wide": 1,
+                "check": self.check,
+                "build": self.build,
                 "execute": self.execute,
                 "load": self.load,
                 "use": lambda kind, name: "",
                 "learn": lambda kind, name: "",
                 "show": lambda kind, name: [],
+                "compiled_by_posit": lambda at, versions, r: set(),
                 **more,
             },
         )
@@ -384,3 +385,67 @@ def test_a_build_of_many_files_uses_the_processors(monkeypatch, tmp_path):
     assert get.quicker("cran", 3, str(tmp_path)) == ["env", "MAKEFLAGS=-j3"]
     assert "Ncpus = 3)" in get.building("cran", ["fw"], jobs=3)[-1]
     assert "Ncpus" not in get.building("cran", ["fw"])[-1]
+
+
+def of_posit(system, *names, served, **more):
+    """`get` of packages of R in a system whose package manager says the version of R."""
+
+    def check(asked):
+        return [
+            Check(c.package, c.verdict, "4.5.0-3+b1" if c.package == "r-base-core" else "")
+            for c in system.check(asked)
+        ]
+
+    asked = []
+
+    def compiled(at, versions, r):
+        asked.append((at, dict(versions), r))
+        return set(served)
+
+    got = system.get(*names, check=check, compiled_by_posit=compiled, **more)
+    return got, asked
+
+
+def test_what_posit_compiled_for_this_system_needs_no_compiler(tmp_path):
+    system = System(tmp_path, {})
+    system.sources = {("cran", "fw"): Source(["compiled"], versions={"fw": "1.2"})}
+    real = system.execute
+
+    def execute(argv, log):
+        if "Rscript" in argv:
+            assert "packagemanager.posit.co/cran/__linux__/trixie/latest" in argv[-1]
+            system.here.add("cran:fw")
+        return real(argv, log)
+
+    got, asked = of_posit(system, "cran:fw", served=["fw"], execute=execute)
+    assert asked == [(posit.repository(DEBIAN), {"fw": "1.2"}, "4.5.0-3+b1")]
+    assert get.told(got)[0] == "cran:fw  loads, 1.0, CRAN, compiled by Posit"
+    assert "r-base-core" in got.installed and "g++" not in got.installed
+    assert not system.built
+
+
+def test_what_does_not_load_as_posit_compiled_it_is_compiled_from_cran(tmp_path):
+    system = System(tmp_path, {}, builds=["cran:fw"])
+    system.sources = {("cran", "fw"): Source(["compiled"], versions={"fw": "1.2"})}
+    system.builds = set()
+    real = system.build
+
+    def build(command, distro, **more):
+        if "install.packages" in command[-1]:
+            assert "posit" not in command[-1]
+            system.here.add("cran:fw")
+        return real(command, distro, **more)
+
+    got, _ = of_posit(system, "cran:fw", served=["fw"], build=build)
+    assert origins(got) == {"cran:fw": "CRAN"}
+    assert len(system.built) == 2  # first what its load command lacks, then the compilation
+
+
+def test_posit_can_be_left_out(tmp_path, monkeypatch):
+    sources = {("cran", "fw"): Source(["compiled"], versions={"fw": "1.2"})}
+    system = System(tmp_path, {}, builds=["cran:fw"])
+    system.sources = sources
+    _, asked = of_posit(system, "cran:fw", served=["fw"], no_posit=True)
+    assert not asked
+    monkeypatch.setenv("PKGPLS_NO_POSIT", "1")
+    assert posit.repository(DEBIAN) == ""

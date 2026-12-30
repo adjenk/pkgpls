@@ -47,6 +47,7 @@ class Source:
     brings: list[tuple[str, str]] = field(default_factory=list)  # (kind, name) that it depends on
     ready: bool = False  # its own index has it compiled
     unread: str = ""  # why nothing is known of it
+    versions: dict[str, str] = field(default_factory=dict)  # of CRAN: its own, and what it brings
 
 
 def _unread(why: str) -> Source:
@@ -96,7 +97,9 @@ def _index_of_cran(get: Get) -> dict[str, dict[str, str]]:
 
 
 def _of_cran(name: str, get: Get, index: dict[str, dict[str, str]]) -> Source:
-    source = Source(brings=[("cran", other) for other in _all_that(name, index)])
+    others = _all_that(name, index)
+    source = Source(brings=[("cran", other) for other in others])
+    source.versions = {each: index[each]["Version"] for each in (name, *others)}
     if index[name].get("NeedsCompilation") == "yes":
         archive = get(f"{CRAN}/src/contrib/{name}_{index[name]['Version']}.tar.gz")
         source.asks = [*names_of_source(archive), COMPILED]

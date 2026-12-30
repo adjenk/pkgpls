@@ -413,6 +413,11 @@ distribution has and does not load is repaired, or else compiled.
 
 - The distribution's release can be older. `--newest` takes none from it, and `run` never replaces what
   its command asks for.
+- Packages of R that the distribution does not have come from CRAN as
+  [Posit](https://packagemanager.posit.co), the makers of RStudio, compiled them for your system: Debian 11 to
+  13, Ubuntu, RHEL 8 to 10 and openSUSE 15.6. That is neither CRAN nor your distribution, so their lines say
+  "compiled by Posit", and `--no-posit` or `PKGPLS_NO_POSIT=1` compiles them here. One that does not load is
+  compiled from CRAN.
 - A Ruby, Perl or R of your own (rbenv, plenv) does not see the distribution's packages, so for them
   everything comes from the language's own index.
 - CPAN modules are installed without running their own tests, which can take longer than all the rest.

@@ -726,6 +726,12 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="take none from the distribution, whose releases can be older",
     )
+    getter.add_argument(
+        "--no-posit",
+        action="store_true",
+        help="compile the packages of R that the distribution does not have, in the place of taking"
+        " those that Posit, the makers of RStudio, compiled",
+    )
     getter.set_defaults(run=_get)
 
     common = argparse.ArgumentParser(add_help=False)
@@ -812,6 +818,9 @@ distribution has compiled, reads the sources of the others for the libraries and
 want, installs all of that in one transaction without recommended packages, compiles the rest, and
 loads each one. It removes nothing.
 
+Packages of R that the distribution does not have come from CRAN as Posit, the makers of RStudio,
+compiled them, where it did, and their lines say so. --no-posit or PKGPLS_NO_POSIT=1 compiles them.
+
 It takes one to six minutes: run it in the foreground, with a limit of ten. It returns as soon as it
 ends, and a fixed sleep beside it waits for longer.
 """
@@ -827,12 +836,16 @@ def _get(args: argparse.Namespace) -> int:
     distro = find_distro(wanted)
 
     def work() -> int:
-        got = get(args.names, distro, python=args.python, newest=args.newest)
+        got = get(
+            args.names, distro, python=args.python, newest=args.newest, no_posit=args.no_posit
+        )
         print("\n".join(map(_safe, told(got))))
         return int(any(one.error for one in got.wanted))
 
     try:
-        return in_turn(["get", *args.names, args.python, str(args.newest)], work)
+        return in_turn(
+            ["get", *args.names, args.python, str(args.newest), str(args.no_posit)], work
+        )
     except NotAName as error:
         print(f"pkgpls: {error}", file=sys.stderr)
         return 2

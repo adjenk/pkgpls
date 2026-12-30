@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
 
+from . import posit
 from .distro import Distro
 from .memory import free
 from .runner import (
@@ -230,6 +231,8 @@ def get(
     use: Callable[[str, str], str] = tried,
     learn: Callable[[str, str], str] = manual,
     show: Callable[[str, str], list[str]] = usage,
+    compiled_by_posit: Callable[[str, Mapping[str, str], str], set[str]] = posit.compiled,
+    no_posit: bool = False,
     progress: IO[str] | None = None,
     wide: int = 0,  # builds at the same time, or as many as this machine takes
 ) -> Got:
@@ -238,6 +241,13 @@ def get(
     wanted = list({str(one): one for one in map(read_name, names)}.values())
     got = Got(wanted, Path(path))
     fresh = False  # the index of the package manager
+    known: dict[tuple[str, str], Source] = {}
+    at_posit: set[str] = set()  # packages of CRAN that need no compiler here
+
+    def sources_of(ones: Sequence[tuple[str, str]]) -> dict[tuple[str, str], Source]:
+        with got.timed("reading sources"):
+            known.update(read(unread) if (unread := [o for o in ones if o not in known]) else {})
+        return {one: known[one] for one in ones}
 
     def look(ones: Iterable[Wanted], origin: str) -> list[Wanted]:
         """Those that do not load."""
@@ -330,11 +340,23 @@ def get(
                 tempfile.TemporaryFile() as part,
                 tempfile.TemporaryDirectory(prefix="pkgpls-get-") as folder,
             ):
-                line = building(kind, [one.name for one in mine], python, jobs=jobs)
+                ready_made = kind == "cran" and any(one.name in at_posit for one in mine)
+                at = repository if ready_made else CRAN
+                line = building(kind, [one.name for one in mine], python, jobs=jobs, at=at)
                 execute([*quicker(kind, jobs, folder), *line], part)
                 part.seek(0)
                 said = part.read()
-            if failed := look(mine, KINDS[kind]):
+            failed = look(mine, KINDS[kind])
+            of_posit = [one for one in mine if kind == "cran" and one.name in at_posit]
+            for one in of_posit:
+                if (
+                    one.error
+                ):  # a library of the system that it was linked with, and the load says it
+                    with turn:
+                        make(loading(one, python))
+                        look([one], "")
+                one.origin = "" if one.error else posit.NAME
+            if failed := [one for one in failed if one.error]:
                 with turn:
                     repaired(kind, failed)
             if whole := [one for one in mine if one.lacks and one not in failed]:
@@ -379,8 +401,7 @@ def get(
                 needs.update(_INSTALLERS[one.kind])
                 if one.kind == "gem":  # mini_portile2 changes the library that it builds with it
                     needs.add("bin:patch")
-            with got.timed("reading sources"):
-                sources = read([(one.kind, one.name) for one in rest])
+            sources = sources_of([(one.kind, one.name) for one in rest])
             brought = {b for source in sources.values() for b in source.brings if is_named(b)}
             brought -= set(sources)
             names = {}
@@ -391,8 +412,7 @@ def get(
             there = {c.package for c in checks if c.verdict == OFFICIAL}
             # What R brings itself is compiled too. Of the others only the first level is known
             more = [b for b in brought if b[0] == "cran" and names.get(b) not in there]
-            with got.timed("reading sources"):
-                sources |= read(more[:MAX_READ]) if more else {}
+            sources |= sources_of(more[:MAX_READ])
             packages = {name for name in names.values() if name in there}
             got.why |= {name: f"{b[0]}:{b[1]}" for b, name in names.items() if name in there}
             for (kind, name), source in sources.items():
@@ -403,6 +423,8 @@ def get(
                     words = [w for w in source.asks if provider(w, distro) == package]
                     said = f"{words[0]}, in " if words else ""
                     got.why.setdefault(package, f"{said}the source of {kind}:{name}")
+                if kind == "cran" and name in at_posit:
+                    continue
                 if not source.ready and (COMPILED in source.asks or kind == "gem"):
                     needs.update(_COMPILERS)
                     needs.update(_COMPILERS_OF.get(kind, ()))
@@ -435,15 +457,26 @@ def get(
             }
         )
         # What the others are compiled with comes in the same transaction: each one takes seconds
-        offered = look_up(sorted(set(ready.values())))
-        offers = {c.package for c in offered if c.verdict == OFFICIAL}
+        of_r = [one for one in left if one.kind == "cran"]
+        repository = "" if no_posit or not is_of_system("cran") else posit.repository(distro)
+        r = provider(f"bin:{_PROGRAMS['cran']}", distro) if of_r and repository else None
+        offered = look_up(sorted({*ready.values(), *([r] if r else [])}))
+        version_of_r = next((c.installed or c.version for c in offered if c.package == r), "")
+        offers = {c.package for c in offered if c.verdict == OFFICIAL and c.package != r}
         rest = [one for one in left if ready.get(str(one)) not in offers]
         rest = [one for one in rest if one.kind != "pypi" or python]
         needs = {f"bin:{_PROGRAMS[one.kind]}" for one in left if not where(_PROGRAMS[one.kind])}
-        of_r = [one for one in rest if one.kind == "cran"]
+        of_r = [one for one in of_r if one in rest]
         others = [one for one in left if one.kind != "cran"]
+        versions: dict[str, str] = {}
+        if of_r and version_of_r:
+            for source in sources_of([(one.kind, one.name) for one in of_r]).values():
+                versions |= source.versions
+            with got.timed("asking Posit"):
+                at_posit |= compiled_by_posit(repository, versions, version_of_r)
+        slow = [one for one in of_r if {one.name, *versions} - at_posit]
         beside = None
-        if of_r and others and (wide or min(languages_at_once(), room())) > 1:
+        if slow and others and (wide or min(languages_at_once(), room())) > 1:
             beside = of_r_first(of_r)
             rest = [one for one in rest if one not in of_r]
         with turn:
@@ -468,7 +501,7 @@ def get(
         kinds = [kind for kind in KINDS if any(one.kind == kind for one in left)]
         most = min(wide or languages_at_once(), len(kinds))
         with got.timed("builds, with what they brought"):
-            if most > 1 or (left and (beside or (not wide and room() > 1))):
+            if most > 1 or (left and (beside or at_posit or (not wide and room() > 1))):
                 together(left, most)
             else:
                 for kind in kinds:
@@ -532,13 +565,20 @@ def of_one(one: Wanted, said: str) -> str:
 
 
 def building(
-    kind: str, names: Sequence[str], python: str = "", *, again: bool = False, jobs: int = 1
+    kind: str,
+    names: Sequence[str],
+    python: str = "",
+    *,
+    again: bool = False,
+    jobs: int = 1,
+    at: str = CRAN,
 ) -> list[str]:
     if kind == "cran":
         # Its packages, and the files of each, then share so many places between them
         many = f", Ncpus = {jobs}" if jobs > 1 else ""
         listed = ", ".join(f'"{name}"' for name in names)
-        return ["Rscript", "-e", _R_GETS.format(listed, CRAN, many)]
+        says = "" if at == CRAN else posit.SAYS_WHAT_IT_IS
+        return ["Rscript", "-e", says + _R_GETS.format(listed, at, many)]
     if kind == "cpan":
         # Its tests can take longer than all the rest, and that it loads is seen afterwards
         root = [] if os.geteuid() == 0 else ["--sudo"]
