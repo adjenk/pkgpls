@@ -32,6 +32,15 @@ def test_the_example_of_a_project_of_r_says_how_it_ended(monkeypatch, said, told
             "2 of the 3 files of its own tests ran and pass, none failed (1 skip themselves)",
         ),
         (
+            [
+                (0, "ok"),
+                (0, "1..0 # SKIP DBD::SQLite required"),
+                (0, "1..0 # Skipped: Author tests"),
+            ],
+            "1 of the 3 files of its own tests ran and pass, none failed"
+            ' (2 skip themselves, 1 for "DBD::SQLite required")',
+        ),
+        (
             [(0, "ok"), (124, "")],
             "1 of the 3 files of its own tests ran and pass, none failed"
             " (2 not run, for the limit of 4 s)",

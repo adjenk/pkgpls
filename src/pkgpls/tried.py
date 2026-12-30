@@ -147,6 +147,7 @@ def _tested(built: Path, name: str) -> str:
     of them take ten."""
     files = sorted(file.name for file in (built / "t").glob("*.t"))
     passed, skipped, start = 0, 0, time.monotonic()
+    reasons: list[str] = []
     for file in files:
         left = MAX_TESTS - (time.monotonic() - start)
         if left <= 0:
@@ -156,13 +157,18 @@ def _tested(built: Path, name: str) -> str:
             break
         if code:
             return f"t/{file} of its own tests fails"
-        skips = bool(re.search(r"^1\.\.0\b", said, re.M))  # all that it has
-        passed, skipped = passed + (not skips), skipped + skips
+        skips = re.search(r"^1\.\.0\b(?: *# *skip\w*:? *(.*))?", said, re.M | re.I)  # all it has
+        passed, skipped = passed + (not skips), skipped + bool(skips)
+        if skips and skips[1] and not re.search(r"\bauthor|\brelease", skips[1], re.I):
+            reasons.append(skips[1].strip()[:80])
     if not passed:
         return ""
     # Opus 5.6 read the log to know why 14 of 48 had not run
     left = len(files) - passed - skipped
     why = [f"{skipped} skip themselves"] * bool(skipped)
+    if reasons:  # and looked for the reason of the ten that skipped, to install what they want
+        most = max(reasons, key=reasons.count)
+        why[0] += f', {reasons.count(most)} for "{most}"'
     why += [f"{left} not run, for the limit of {MAX_TESTS} s"] * bool(left)
     rest = f", none failed ({', '.join(why)})" if why else ""
     return f"{passed} of the {len(files)} files of its own tests ran and pass{rest}"
