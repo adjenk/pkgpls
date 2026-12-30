@@ -12,6 +12,8 @@ from mapbuilder import write_map
 from pkgpls import cli, distro, hook
 from pkgpls.verify import Check
 
+INSTALLING = hook.installing
+
 FUSE_ERROR = (
     "Exit code 127\n./MyApp.AppImage: error while loading shared libraries: libfuse.so.2:"
     " cannot open shared object file: No such file or directory"
@@ -25,6 +27,7 @@ def fake_system(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(distro, "DATA", data)
     monkeypatch.setattr(hook, "host_distro_id", lambda: "ubuntu:24.04")
     monkeypatch.setattr(hook, "is_root", lambda: False)
+    monkeypatch.setattr(hook, "installing", lambda: "")
     monkeypatch.setattr(hook, "is_installed", lambda name: False)
     monkeypatch.setattr(hook, "only_read", lambda command, output, failed: False)
     checked = []
@@ -658,3 +661,23 @@ def test_the_answer_says_that_it_is_checked_and_may_not_be_all(capsys):
     _, out = call(failure(FUSE_ERROR), capsys)
     context = out["hookSpecificOutput"]["additionalContext"]
     assert "checked already" in context and "stops at the first" in context
+
+
+def test_what_is_being_installed_is_waited_for(monkeypatch, capsys):
+    monkeypatch.setattr(hook, "installing", lambda: "apt-get")
+    context = call(failure(FUSE_ERROR), capsys)[1]["hookSpecificOutput"]["additionalContext"]
+    assert "libfuse.so.2" in context and "Wait until it ends" in context
+    assert "install -y" not in context
+
+
+def test_a_package_manager_at_work_is_seen_and_not_that_of_a_container(tmp_path):
+    for number, program, group in (
+        ("12", "bash", "0::/user.slice"),
+        ("13", "apt-get", "0::/system.slice/docker-1.scope"),
+    ):
+        (tmp_path / number).mkdir()
+        (tmp_path / number / "comm").write_text(f"{program}\n")
+        (tmp_path / number / "cgroup").write_text(f"{group}\n")
+    assert INSTALLING(tmp_path) == ""
+    (tmp_path / "13/cgroup").write_text("0::/user.slice\n")
+    assert INSTALLING(tmp_path) == "apt-get"

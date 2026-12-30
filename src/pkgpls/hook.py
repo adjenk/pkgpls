@@ -324,6 +324,14 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     if names and _only_reads(command) and (asked := _asked(payload)):
         context = _for_releases(names, asked)
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
+    here = not ELSEWHERE.search(command)
+    if names and here and (manager := installing()):
+        context = (
+            f"pkgpls read this command's output: {_list(names)} {_is(names)} missing."
+            f" {manager} is at work on this machine at this moment, so it may be on its way. Wait"
+            " until it ends and run this command again before you install anything for it."
+        )
+        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
     more = _more(names, command, output, str(payload.get("cwd") or ".")) if names else []
     parts = [_context(names, command, more)] if names else []
     if not _only_reads(command) and not ELSEWHERE.search(command):
@@ -332,6 +340,23 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     if not context:
         return None
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
+
+
+_MANAGERS = {"apt-get", "apt", "dpkg", "dnf", "dnf5", "yum", "zypper", "pacman", "apk"}
+_IN_A_CONTAINER = re.compile(r"docker|containerd|libpod|kubepods|lxc")
+
+
+def installing(processes: Path = Path("/proc")) -> str:
+    """The package manager that is at work now, or nothing. An agent looked for Rscript while its
+    own apt-get still ran beside it, and was told to install what was being installed."""
+    for name in processes.glob("[0-9]*/comm"):
+        with contextlib.suppress(OSError):
+            program = name.read_text().strip()
+            if program in _MANAGERS:
+                group = (name.parent / "cgroup").read_text()
+                if not _IN_A_CONTAINER.search(group):
+                    return program
+    return ""
 
 
 def names_missing(payload: Mapping[str, Any]) -> list[str]:
