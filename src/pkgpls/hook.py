@@ -312,7 +312,7 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
         return answer(payload, host_distro_id())
     output = _output(payload)[-MAX_OUTPUT_READ:]
     if not might_be_missing(output):
-        return None
+        return _of_the_silent(event, _command(payload), output)
     from .survey import wrong_versions
 
     names = names_missing(payload)
@@ -344,6 +344,17 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     if not context:
         return None
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
+
+
+def _of_the_silent(event: str, command: str, output: str) -> dict[str, Any] | None:
+    from .offer import early, silent
+
+    names = [] if ELSEWHERE.search(command) else silent(command, output)
+    names = [name for name in names if not is_installed(name[4:])]
+    if not names or not (offer := early(names)) or installing():
+        return None
+    said = f"pkgpls: {_list(names)} {_is(names)} not on this machine. {offer}"
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": said}}
 
 
 _MANAGERS = {"apt-get", "apt", "dpkg", "dnf", "dnf5", "yum", "zypper", "pacman", "apk"}

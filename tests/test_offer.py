@@ -1,3 +1,6 @@
+import io
+import json
+
 import pytest
 
 from pkgpls import before, cli, hook, offer, turns
@@ -94,3 +97,30 @@ def test_wait_ends_with_the_package_manager(monkeypatch, capsys):
     monkeypatch.setattr(turns, "LOOK", 0)
     assert cli.main(["wait"]) == 0
     assert "apt-get has ended" in capsys.readouterr().out
+
+
+def test_a_language_that_is_looked_for_in_silence_is_seen(here):
+    look = "cat /etc/os-release; command -v Rscript; command -v perl; command -v ruby"
+    assert offer.silent(look, "ID=debian\n/usr/bin/perl\n") == ["bin:Rscript", "bin:ruby"]
+    assert offer.silent("which R ruby gem 2>/dev/null", "/usr/bin/ruby\n") == ["bin:R", "bin:gem"]
+    assert offer.silent("which curl; echo type", "") == []
+
+
+def test_the_hook_tells_of_get_after_a_silent_look(here, monkeypatch, capsys):
+    monkeypatch.setattr(hook, "installing", lambda: "")
+    monkeypatch.setattr(hook, "is_installed", lambda name: False)
+
+    def after(command, output):
+        payload = {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Bash",
+            "tool_input": {"command": command},
+            "tool_response": {"stdout": output, "stderr": ""},
+        }
+        hook.main(io.StringIO(json.dumps(payload)))
+        return capsys.readouterr().out
+
+    assert "pkgpls get --no-posit" in after("command -v Rscript", "")
+    assert after("command -v Rscript", "/usr/bin/Rscript\n") == ""
+    monkeypatch.setattr(hook, "is_installed", lambda name: True)
+    assert after("command -v Rscript", "") == ""

@@ -115,6 +115,23 @@ def _no_posit(names: Sequence[str]) -> str:
     return " --no-posit" if any(name.startswith("cran:") for name in names) else ""
 
 
+_ASKED_FOR = re.compile(
+    r"\b(?:command\s+-v|which|type|hash)\s+((?:-\w+\s+)*\w[\w.+-]*(?:[ \t]+\w[\w.+-]*)*)"
+)
+
+
+def silent(command: str, output: str) -> list[str]:
+    """The languages that a command looked for and that are not in what it printed. `command -v
+    Rscript` says nothing when it is not there, and gpt-6-luna went on without having heard of
+    `get`: it installed R by hand and read 62 thousand characters of apt in each step after it."""
+    asked = [word for match in _ASKED_FOR.finditer(command) for word in match[1].split()]
+    return [
+        f"bin:{name}"
+        for name in dict.fromkeys(asked)
+        if name in _LANGUAGES and not re.search(rf"\b{name}\b", output)
+    ]
+
+
 def _can_run() -> bool:
     return bool(shutil.which("pkgpls") and (not os.geteuid() or shutil.which("sudo")))
 
