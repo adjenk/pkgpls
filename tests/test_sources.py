@@ -52,6 +52,13 @@ def test_the_source_says_what_it_asks_for(pack):
     assert not {"own.h", "sub/deep.h", "check.h"} & names  # its own, and its tests
 
 
+def test_a_gem_that_builds_its_library_with_cmake_says_so():
+    files = {"ext/x/extconf.rb": "recipe = MiniPortileCMake.new('libdeflate', '1.18')\n"}
+    assert "bin:cmake" in sources.names_of_source(_tar(files))
+    files = {"ext/x/extconf.rb": "recipe = MiniPortile.new('libdeflate', '1.18')\n"}
+    assert "bin:cmake" not in sources.names_of_source(_tar(files))
+
+
 @pytest.mark.parametrize("data", [b"", b"PK\x03\x04 broken", b"not an archive", _tar(FILES)[:90]])
 def test_what_cannot_be_read_says_nothing(data):
     assert sources.names_of_source(data) == []

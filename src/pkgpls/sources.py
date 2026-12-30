@@ -335,6 +335,9 @@ def names_of_source(archive: bytes) -> list[str]:
                 names |= {f"bin:{name}": None for name in _PROGRAM.findall(text)}
         if path.suffix == ".rb" and _RUNS_AUTOTOOLS.search(text):
             names["bin:autoreconf"] = None
+        # The gem libdeflate names CMake only so, and its build stopped at the first try
+        if path.suffix == ".rb" and "MiniPortileCMake.new" in text:
+            names["bin:cmake"] = None
         if text.startswith(_BY_CYTHON_0) and path.with_suffix(".pyx") in files:
             names[OLD_CYTHON] = None
         if path.suffix in _CODE:

@@ -86,10 +86,15 @@ puts "version #{{s.version}}"
 # What it adds to Ruby, for a README that shows no use: the methods of its modules, four levels down
 _RUBY_HAS = """
 seen = []
+kinds = {req: "%s", opt: "[%s]", rest: "*%s", keyreq: "%s:", key: "[%s:]"}
+asks = lambda do |mod, name|
+  all = mod.method(name).parameters.map { |kind, one| kinds[kind] && kinds[kind] % (one || "...") }
+  all.compact.any? ? "#{name}(#{all.compact.join(", ")})" : name.to_s
+end
 walk = lambda do |mod, deep|
   return if deep > 4 || seen.size > 11
-  own = mod.singleton_methods(false).sort
-  seen << "#{mod}.#{own.first(6).join(", .")}" if own.any?
+  own = mod.singleton_methods(false).reject { |name| name.end_with?("=") }
+  seen << "#{mod}.#{own.first(6).map { |name| asks.(mod, name) }.join(", .")}" if own.any?
   mod.constants(false).sort.each do |c|
     one = mod.const_get(c) rescue next
     walk.(one, deep + 1) if one.is_a?(Module) && one.name.to_s.start_with?("#{mod}::")
@@ -97,7 +102,7 @@ walk = lambda do |mod, deep|
 end
 new = (Object.constants - before).sort.map { |c| Object.const_get(c) }
 new.each { |one| walk.(one, 1) if one.is_a?(Module) }
-puts "pkgpls-require #{found}", seen.map { |one| "pkgpls-has #{one}" }
+puts "pkgpls-require #{found}", seen.uniq.map { |one| "pkgpls-has #{one}" }
 """
 
 
