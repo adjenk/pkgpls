@@ -31,7 +31,7 @@ _OTHER = {
     "cran": re.compile(r"\blib\s*=|\brepos\s*=\s*NULL|\btype\s*="),
     "cpan": re.compile(
         r"-[lL]|--local-lib.*|--look|--info|--(?:self-)?(?:upgrade|contained)|--uninstall|-U"
-        r"|--scandeps|--showdeps|--installdeps|--version|-V|--help|-h|--from|-M|--mirror.*"
+        r"|--test-only|--scandeps|--showdeps|--installdeps|--version|-V|--help|-h|--from|-M|--mirror.*"
     ),
     "gem": re.compile(
         r"-v|--version.*|-i|--install-dir.*|--user-install|-l|--local|-P|-g|--file.*"

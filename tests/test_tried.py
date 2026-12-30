@@ -46,18 +46,18 @@ def test_the_example_of_a_project_of_r_says_how_it_ended(monkeypatch, said, told
             ' (2 skip themselves, 1 for "DBD::SQLite required")',
         ),
         (
-            [(0, "ok"), (124, "")],
+            [(0, "ok"), (124, ""), (124, "")],
             "1 of the 3 files of its own tests ran and pass, none failed"
-            " (2 not run, for the limit of 4 s)",
+            " (2 not run, for the limit of 4 s; all of them: cd {} && prove -j4 -b t)",
         ),
-        ([(0, "ok"), (1, "not ok")], "t/2.t of its own tests fails"),
-        ([(124, "")], ""),
+        ([(0, "ok"), (1, "not ok"), (0, "ok")], "t/2.t of its own tests fails"),
+        ([(124, "")] * 3, ""),
     ],
 )
 def test_the_tests_of_a_perl_module_are_run_where_it_was_built(monkeypatch, tmp_path, ends, told):
     monkeypatch.setattr(tried.Path, "home", lambda: tmp_path)
-    left = iter(ends)
-    monkeypatch.setattr(tried, "_said", lambda *said: next(left))
+    of = {f"t/{n}.t": end for n, end in enumerate(ends, 1)}
+    monkeypatch.setattr(tried, "_said", lambda argv, *more: of[argv[-1]])
     assert tried.tried("cpan", "Game::Brandubh") == ""  # it came from the distribution
     built = tmp_path / ".cpanm/work/1/Game-Brandubh-0.03"
     (built / "blib/lib/Game").mkdir(parents=True)
@@ -65,7 +65,16 @@ def test_the_tests_of_a_perl_module_are_run_where_it_was_built(monkeypatch, tmp_
     (built / "t").mkdir()
     for name in "123":
         (built / f"t/{name}.t").touch()
-    assert tried.tried("cpan", "Game::Brandubh") == told
+    assert tried.tried("cpan", "Game::Brandubh") == told.format(built)
+
+
+def test_a_test_that_fails_beside_the_others_is_run_again_alone(monkeypatch, tmp_path):
+    ends = {"t/1.t": [(0, "ok")], "t/2.t": [(1, "address in use"), (0, "ok")]}
+    monkeypatch.setattr(tried, "_said", lambda argv, *more: ends[argv[-1]].pop(0))
+    (tmp_path / "t").mkdir()
+    for name in "12":
+        (tmp_path / f"t/{name}.t").touch()
+    assert tried._tested(tmp_path, "X").startswith("2 of the 2 files")
 
 
 def test_what_takes_long_is_stopped_with_what_it_started(tmp_path):

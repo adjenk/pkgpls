@@ -15,8 +15,10 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+TESTS_AT_ONCE = 4
 MAX_TESTS = 4  # seconds: tests that take minutes are not for here
 MAX_SAID = 1 << 20
 MAX_LINES, MAX_WIDE = 12, 110  # of a manual
@@ -172,13 +174,20 @@ def _tested(built: Path, name: str) -> str:
     files = sorted(file.name for file in (built / "t").glob("*.t"))
     passed, skipped, start = 0, 0, time.monotonic()
     reasons: list[str] = []
-    for file in files:
+    late = 0
+
+    def run(file: str) -> tuple[int, str]:
         left = MAX_TESTS - (time.monotonic() - start)
-        if left <= 0:
-            break
-        code, said = _said(["perl", "-Mblib", f"t/{file}"], name, built, left)
+        return _said(["perl", "-Mblib", f"t/{file}"], name, built, left) if left > 0 else (124, "")
+
+    with ThreadPoolExecutor(TESTS_AT_ONCE) as pool:
+        ran = list(zip(files, pool.map(run, files), strict=True))
+    for file, (code, said) in ran:
+        if code not in (0, 124):  # beside others it may want the same port or file: now alone
+            code, said = _said(["perl", "-Mblib", f"t/{file}"], name, built, MAX_TESTS)
         if code == 124:
-            break
+            late += 1
+            continue
         if code:
             return f"t/{file} of its own tests fails"
         skips = re.search(r"^1\.\.0\b(?: *# *skip\w*:? *(.*))?", said, re.M | re.I)  # all it has
@@ -189,12 +198,13 @@ def _tested(built: Path, name: str) -> str:
     if not passed:
         return ""
     # Opus 5.6 read the log to know why 14 of 48 had not run
-    left = len(files) - passed - skipped
     why = [f"{skipped} skip themselves"] * bool(skipped)
     if reasons:  # and looked for the reason of the ten that skipped, to install what they want
         most = max(reasons, key=reasons.count)
         why[0] += f', {reasons.count(most)} for "{most}"'
-    why += [f"{left} not run, for the limit of {MAX_TESTS} s"] * bool(left)
+    if late:  # Sonnet 5.6 built it again with `cpanm --test-only` for them, 49 s
+        everything = f"cd {built} && prove -j{TESTS_AT_ONCE} -b t"
+        why.append(f"{late} not run, for the limit of {MAX_TESTS} s; all of them: {everything}")
     rest = f", none failed ({', '.join(why)})" if why else ""
     return f"{passed} of the {len(files)} files of its own tests ran and pass{rest}"
 

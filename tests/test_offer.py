@@ -26,6 +26,7 @@ DEBIAN = find_distro("debian:13")
         ("grep -n 'install.packages(\"x\")' setup.R", []),
         ("cpanm -L local Moose", []),
         ("cpanm --installdeps .", []),
+        ("cpanm --test-only Moose", []),
         ("cpanm ./Punk-0.1.tar.gz", []),
         ("gem install pg -v 1.2.3", []),
         ("gem list pg; cpanm --version; echo cpanm Moose", []),
