@@ -50,7 +50,8 @@ and with fewer input tokens in each of the six models. What was missed:
 
 ## Found again, in the record of our own work
 
-On 2026-12-29 we read again all that we had said while working, for what was seen and never became a demand.
+On 2026-12-29 we read again all that we had said while working, for what was seen and never became a demand. That
+evening we also searched by keyword what was said in the week before, in another account: 44 to 46 come from there.
 
 | # | What was seen | What has to change | Done when | State |
 |---|---|---|---|---|
@@ -63,6 +64,9 @@ On 2026-12-29 we read again all that we had said while working, for what was see
 | 33 | An agent pays again for what another one built on the same machine | Keep what was compiled, and what worked, for the next one | The second `get` of the same projects on another box takes seconds | To do |
 | 34 | [SetupBench and DeployBench](frontier.md) are public and measure this, and we only measured on sets of our own | Run part of one of them | The result is published | To do |
 | 35 | A trial of an installation in a copy, with a way back; services that are down, busy ports, permissions, GPU drivers | Design first | One of them is measured with agents | To do |
+| 44 | A Python project whose newest release does not compile with the libraries of the system gets the older one that does, and those of R, Perl and Ruby do not. Seen in the record of 26 December | `get` looks for the older release in CRAN's, CPAN's and RubyGems' lists too | A project that fails for this reason loads, and `get` says which version it took and why | To do |
+| 45 | A command of more than 3 minutes went to the background, and the model did not see our report and began to investigate. It cost a set in December, and may be part of 15 | `get` ends sooner, and its first line says where the result will be and what to wait for | No run in which the model works beside `get` | To do, with 15 |
+| 46 | The logs of our own sets say what each model did with pkgpls: used it, guessed or ignored it. We read them by hand | Jev sorts them, tried first on those that we have already read, as with 32 | It agrees with the reading by hand, or is dropped, and that is published | To do |
 
 ## Asked by people
 
