@@ -159,3 +159,12 @@ def test_what_the_example_of_r_printed_is_shown(monkeypatch):
     monkeypatch.setattr(tried, "_said", lambda argv, name, folder: (0, said))
     assert tried.tried("cran", "jqx") == "its own example jq ran"
     assert tried.usage("cran", "jqx") == ["library(jqx)", "jq(x)", "#=> [1] 7"]
+
+
+def test_a_readme_with_no_code_is_not_what_an_agent_is_sent_to(monkeypatch, tmp_path):
+    readme = tmp_path / "README.md"
+    monkeypatch.setattr(tried, "manual", lambda kind, name: str(readme))
+    readme.write_text("# File Magic\n\nSee the [LICENSE](LICENSE).\n")
+    assert tried.how_to_use("gem", "magic").startswith("the methods below")
+    readme.write_text("# Three\n\n```ruby\nThree.new\n```\n")
+    assert tried.how_to_use("gem", "three") == str(readme)

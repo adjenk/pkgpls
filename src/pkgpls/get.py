@@ -43,7 +43,7 @@ from .runner import (
 )
 from .sources import COMPILED, TAKES_SYSTEM
 from .survey import names_in, one_of_each, provider
-from .tried import RUBY_LOADS, manual, skipped_for, tried, usage
+from .tried import RUBY_LOADS, how_to_use, skipped_for, tried, usage
 from .turns import WAIT
 from .upstream import CRAN, Source, packages_for, read_all
 from .verify import OFFICIAL, Check, one_index, verify
@@ -237,7 +237,7 @@ def get(
     where: Callable[[str], str | None] = shutil.which,
     unsaid: Callable[[float], Mapping[str, str]] = links_unsaid,
     use: Callable[[str, str], str] = tried,
-    learn: Callable[[str, str], str] = manual,
+    learn: Callable[[str, str], str] = how_to_use,
     show: Callable[[str, str], list[str]] = usage,
     tree: Callable[..., dict[str, set[str]]] = cpan.graph,
     past: Callable[[str, str, str], Older | None] = older,

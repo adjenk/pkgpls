@@ -282,6 +282,19 @@ def manual(kind: str, name: str) -> str:
     return path if not code and "\n" not in path and path[:1] == "/" else ""
 
 
+def how_to_use(kind: str, name: str) -> str:
+    """Where to read it. The README of ruby-magic has no line of code, and gpt-6-luna, that was
+    sent to it, then read three files of the source."""
+    path = manual(kind, name)
+    if kind == "gem" and path:
+        with contextlib.suppress(OSError):
+            if not re.search(
+                r"^(?:```|~~~| {4}\S|\t\S)", Path(path).read_text(errors="replace"), re.M
+            ):
+                return "the methods below, for its README shows no use"
+    return path
+
+
 def usage(kind: str, name: str) -> list[str]:
     """The first lines of code that its own manual shows, so that no agent opens it to find them:
     after `get` gpt-6-luna read the manuals of two Perl modules in six commands, and Haiku 5.5 took
