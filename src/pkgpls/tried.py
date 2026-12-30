@@ -136,6 +136,7 @@ def tried(kind: str, name: str) -> str:
         if ran := re.search(r"^pkgpls-ran (.{1,80}?) *$", said, re.M):
             _CODE_OF[name] = re.findall(r"^ ?pkgpls-code (.*)$", said, re.M)
             without = re.findall(r"^pkgpls-without ([\w.]+)", said, re.M)
+            _WITHOUT[name] = without
             return f"{ran[1]} ran" + (
                 f", but for a part that works only with {' and '.join(without)}, which it suggests"
                 if without
@@ -150,9 +151,15 @@ def tried(kind: str, name: str) -> str:
     return ""
 
 
+_WITHOUT: dict[str, list[str]] = {}
 _WANTED_BY: dict[str, list[str]] = {}
 _MODULE = re.compile(r"\b(?:[A-Z]\w*(?:::\w+)+|DBI)\b")
 MAX_WANTED = 4
+
+
+def suggested(name: str) -> list[str]:
+    """The packages of R that its own example asks for and that are not here."""
+    return _WITHOUT.get(name, [])[:MAX_WANTED]
 
 
 def skipped_for(name: str) -> list[str]:
