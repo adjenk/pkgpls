@@ -121,6 +121,8 @@ def test_the_hook_tells_of_get_after_a_silent_look(here, monkeypatch, capsys):
         return capsys.readouterr().out
 
     assert "pkgpls get --no-posit" in after("command -v Rscript", "")
+    said = after("Rscript --version", "sh: 1: Rscript: not found")
+    assert "pkgpls get" in said.partition("apt-get install")[0] and "cpanm or gem itself" in said
     assert after("command -v Rscript", "/usr/bin/Rscript\n") == ""
     monkeypatch.setattr(hook, "is_installed", lambda name: True)
     assert after("command -v Rscript", "") == ""

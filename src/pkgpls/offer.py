@@ -106,8 +106,9 @@ def early(names: Sequence[str]) -> str:
 # Sonnet 5.6 looked at the command, saw that it can use Posit, which its user had not named, and
 # built all by hand. Who is offered a command that nobody asked for must know where it takes things
 _SOURCES = (
-    "It takes a project from the distribution's own repositories where they have it, and from"
-    " CRAN, CPAN or rubygems.org where they do not, and from nowhere else."
+    "It takes a project from the distribution's own repositories where they have it, and where they"
+    " do not it runs R's install.packages, cpanm or gem itself, from CRAN, CPAN or rubygems.org and"
+    " from nowhere else."
 )
 
 

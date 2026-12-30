@@ -69,10 +69,11 @@ MAX_NAMES, MAX_COMMAND = 60, 20_000
 MAX_ASKED = 8  # zypper takes seconds for each
 # Packages that are only recommended, from which on an install is stopped once to say so. In set
 # 5 of our benchmark three models waited 11 minutes for them, one of them for 1,536 packages, where
-# the three that left the recommended ones out waited one minute, one of them for 180
-MANY_RECOMMENDED = 150
-# Or less of them that are large: 363 packages, not all needed, took two minutes with 309 MB
-MUCH_RECOMMENDED = 100_000_000  # bytes to download
+# the three that left the recommended ones out waited one minute, one of them for 180.
+# An install of R with 133 of them, 85 MB, took 109 s, by our estimate a third of it for them
+MANY_RECOMMENDED = 100
+# Or fewer that are large
+MUCH_RECOMMENDED = 75_000_000  # bytes to download
 
 
 def to_install(command: str) -> tuple[str, list[str]]:

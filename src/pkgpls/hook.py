@@ -339,7 +339,9 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     if names and here:
         from .offer import early
 
-        parts.append(early(names))
+        # First, for Haiku and luna did what they read first, and the offer came after it
+        if offer := early(names):
+            parts = [f"{_list(names)} {_is(names)} not on this machine. {offer}", *parts]
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
     if not context:
         return None
