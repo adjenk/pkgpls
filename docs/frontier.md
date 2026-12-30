@@ -64,6 +64,7 @@ old four-core desktop with no GPU, busy with other work, so read their times as 
 | Did the error happen, or was it only read? (81 firings of the hook) | silences 25 of 36 false ones and 0 of 45 real ones | not measured | not measured |
 | Which word of the message is missing, with no rules (109 messages, answers of 0.9 and up) | 34 of 40 | not measured | not measured |
 | The same, on 42 messages written afterwards | 9 of 10 | not measured | not measured |
+| Which line of a failed build's log decides? (24 builds, the line marked by hand) | 23, 0.2 s | not measured | not measured |
 | Does this Python module come from the distribution or from PyPI? (499) | no use: said "distribution" to every one | not measured | not measured |
 
 What this says:

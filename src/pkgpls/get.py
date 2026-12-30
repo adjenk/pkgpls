@@ -69,6 +69,7 @@ TRIES_AT_ONCE = 3
 WORTH_ANOTHER = 300  # seconds; what takes longer to fail is not tried in another release
 _SAYS_VERSION = {
     "cran": ["Rscript", "-e", "cat(as.character(getRversion()))"],
+    "cpan": ["perl", "-e", "printf '%vd', $^V"],
     "gem": ["ruby", "-e", "print RUBY_VERSION"],
 }
 AT_ONCE = 60  # packages in one question to the package manager
@@ -700,7 +701,7 @@ def waits(pressure: Path = Path("/proc/pressure")) -> dict[str, float]:
 
 
 def own_version(kind: str) -> str:
-    """Of the R or the Ruby that is used here."""
+    """Of the R, the Perl or the Ruby that is used here."""
     try:
         done = subprocess.run(  # noqa: S603  # fixed words
             _SAYS_VERSION[kind], capture_output=True, text=True, timeout=MAX_LOAD
@@ -713,6 +714,8 @@ def own_version(kind: str) -> str:
 def building_older(one: Wanted, release: Older, at: str = CRAN) -> list[str]:
     if one.kind == "gem":
         return ["gem", "install", "--no-document", one.name, "-v", release.version]
+    if one.kind == "cpan":
+        return building("cpan", [release.address])
     # From an address R does not bring what it depends on
     needs = ", ".join(f'"{name}"' for name in release.brings)
     first = _R_GETS.format("", at, "").partition("install.packages")[0]

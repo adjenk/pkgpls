@@ -1,8 +1,9 @@
-"""An older release, of a package of CRAN or rubygems.org whose newest one does not get in here.
+"""An older release, of a package of CRAN, CPAN or rubygems.org whose newest does not get in.
 
-When the newest wants a newer R or Ruby than this system has, it is the last one that does not.
-When it does not compile, it is the last one of the series before it, for the releases of one
-series mostly want the same of the system's libraries. That is a guess: it is tried once, and said.
+When the newest wants a newer R, Perl or Ruby than this system has, it is the last one that does
+not. When it does not compile, it is the last one of the series before it, for the releases of one
+series mostly want the same of the system's libraries. In CPAN, whose versions have no series, it
+is the release before. That is a guess: it is tried once, and said.
 """
 
 from __future__ import annotations
@@ -15,10 +16,13 @@ import tarfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from http.client import HTTPException
+from urllib.parse import quote
 
 from .sources import MAX_SOURCE, fetched
 from .upstream import CRAN
 
+_METACPAN = "https://fastapi.metacpan.org/v1/"
+_CPAN = "https://cpan.metacpan.org/authors/id/"
 MAX_READ = 8  # sources of CRAN, one for each release, to know which R it wants
 _R_FIELD = re.compile(r"^(Depends|Imports|LinkingTo): (.*(?:\n[ \t].*)*)", re.M)
 _NAME = re.compile(r"(?:^|,)\s*([A-Za-z][\w.]*)")
@@ -35,10 +39,12 @@ class Older:
 
 
 def older(kind: str, name: str, here: str, get: Callable[[str], bytes] = fetched) -> Older | None:
-    """One to try in the place of the newest, for the R or the Ruby of this version."""
+    """One to try in the place of the newest, for the R, the Perl or the Ruby of this version."""
     try:
         if kind == "cran":
             return _of_cran(name, here, get)
+        if kind == "cpan":
+            return _of_cpan(name, here, get)
         if kind == "gem":
             return _of_gem(name, here, get)
     except (OSError, EOFError, HTTPException, ValueError, KeyError, TypeError, tarfile.TarError):
@@ -82,6 +88,45 @@ def _of_gem(name: str, here: str, get: Callable[[str], bytes]) -> Older | None:
         if allows(releases[version], here):
             return Older(version, newest, f"{newest} does not build here")
     return None
+
+
+def perl_numbers(version: str) -> list[int]:
+    """5.036001 is 5.36.1, and v5.36 is 5.36.0."""
+    whole, _, rest = version.partition(".")
+    if version.startswith("v") or "." in rest:
+        found = numbers(version)
+    else:
+        rest = rest.replace("_", "").ljust(6, "0")
+        found = [*numbers(whole), int(rest[:3]), int(rest[3:6])]
+    return (found + [0, 0])[:3]
+
+
+def _of_cpan(name: str, here: str, get: Callable[[str], bytes]) -> Older | None:
+    where = json.loads(get(f"{_METACPAN}download_url/{name}"))["distribution"]
+    asked = quote(f'distribution:"{where}" AND maturity:released')
+    fields = "version,status,download_url,dependency"
+    said = get(f"{_METACPAN}release/_search?q={asked}&size=50&sort=date:desc&_source={fields}")
+    releases = [one["_source"] for one in json.loads(said)["hits"]["hits"]]
+    # What its author took away is not in the mirrors
+    releases = [one for one in releases if one["status"] in ("latest", "cpan")]
+    wants = [_perl_of(one["dependency"]) for one in releases]
+    fits = [perl_numbers(asked) <= perl_numbers(here) for asked in wants]
+    newest = releases[0]["version"]
+    why = f"{newest} " + ("does not build here" if fits[0] else f"wants Perl {wants[0]}")
+    for one, fit in list(zip(releases, fits, strict=True))[1:]:
+        if fit and one["version"] != newest and one["download_url"].startswith(_CPAN):
+            return Older(one["version"], newest, why, one["download_url"])
+    return None
+
+
+def _perl_of(dependencies: Sequence[dict[str, str]]) -> str:
+    asked = [
+        found[0]
+        for one in dependencies
+        if one["module"] == "perl" and one["relationship"] == "requires"
+        if (found := re.search(r"v?\d[\d._]*", str(one["version"])))
+    ]
+    return max(asked, key=perl_numbers, default="0")
 
 
 def _of_cran(name: str, here: str, get: Callable[[str], bytes]) -> Older | None:

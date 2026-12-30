@@ -5,7 +5,7 @@ import tarfile
 
 import pytest
 
-from pkgpls.older import allows, older
+from pkgpls.older import allows, older, perl_numbers
 
 CRAN = "https://cloud.r-project.org/src/contrib"
 
@@ -69,6 +69,45 @@ def test_a_gem_for_a_newer_ruby_is_taken_from_before():
     assert (found.version, found.why) == ("2.10", "3.0 wants Ruby >= 3.4")
     assert older("gem", "fw", "3.4.1", get).version == "2.10"
     assert older("gem", "fw", "3.4.1", gems(("1.0", "ruby", ""))) is None
+
+
+def cpan(*releases):
+    said = [
+        {
+            "version": version,
+            "status": status,
+            "download_url": f"https://cpan.metacpan.org/authors/id/A/AA/AAA/Fw-{version}.tar.gz",
+            "dependency": [{"module": "perl", "relationship": "requires", "version": perl}],
+        }
+        for version, status, perl in releases
+    ]
+
+    def get(address):
+        if "/download_url/" in address:
+            return b'{"distribution": "Fw"}'
+        return json.dumps({"hits": {"hits": [{"_source": one} for one in said]}}).encode()
+
+    return get
+
+
+def test_a_module_for_a_newer_perl_is_taken_from_before():
+    get = cpan(
+        ("0.10", "latest", "5.042"),
+        ("0.09", "cpan", "v5.42.0"),
+        ("0.08", "backpan", "5.010"),
+        ("0.07", "cpan", "5.010001"),
+    )
+    found = older("cpan", "Fw", "5.40.1", get)
+    assert (found.version, found.why) == ("0.07", "0.10 wants Perl 5.042")
+    assert found.address.endswith("/Fw-0.07.tar.gz")
+    found = older("cpan", "Fw", "5.42.0", get)
+    assert (found.version, found.why) == ("0.09", "0.10 does not build here")
+    assert older("cpan", "Fw", "5.42.0", cpan(("1", "latest", "0"))) is None
+
+
+def test_both_ways_to_write_a_version_of_perl():
+    assert perl_numbers("5.010001") == perl_numbers("v5.10.1") == perl_numbers("5.10.1")
+    assert perl_numbers("5.006") == [5, 6, 0] and perl_numbers("5.6.0") == [5, 6, 0]
 
 
 def test_no_answer_is_none():
