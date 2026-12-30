@@ -22,6 +22,7 @@ from typing import Any
 
 from . import processor
 from .distro import Distro, find_distro, supported
+from .offer import instead
 from .survey import provider
 from .turns import at_work
 from .verify import Run, _apt_candidates, _run, package_manager
@@ -207,6 +208,9 @@ def answer(
         return _stop(waits)
     if large := processor.reason(command, str(payload.get("cwd") or "")):
         return _stop(large) if _first_time(session, command, folder) else None
+    # Once in a session, whatever the command: who read it and goes on by hand has a reason
+    if release and (better := instead(command, find_distro(release))):
+        return _stop(better) if _first_time(session, "the offer of get", folder) else None
     manager, names = to_install(command)
     if not names or not release or manager != package_manager():
         return None
