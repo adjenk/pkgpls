@@ -23,7 +23,7 @@ from typing import Any
 
 from . import processor
 from .distro import Distro, find_distro, supported
-from .offer import instead
+from .offer import by_hand, instead
 from .survey import provider
 from .turns import at_work
 from .verify import Run, _apt_candidates, _run, package_manager
@@ -218,6 +218,8 @@ def answer(
     manager, names = to_install(command)
     if not names or not release or manager != package_manager():
         return None
+    if (better := by_hand(names)) and _first_time(session, "the offer of get", folder):
+        return _stop(better)
     absent = missing(names, manager, run)
     if not absent:
         heavy = recommended(command, names, manager, run) or blind(command, manager, run)

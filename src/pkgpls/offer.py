@@ -137,6 +137,27 @@ def _can_run() -> bool:
     return bool(shutil.which("pkgpls") and (not os.geteuid() or shutil.which("sudo")))
 
 
+_BUILDER = re.compile(r"cpanminus|ruby-dev|r-base(?:-core|-dev)?")
+_HEADERS = re.compile(r"lib\S+-dev")
+
+
+def by_hand(names: Sequence[str]) -> str:
+    """What to say before an install of a language with headers of libraries, that comes before a
+    build by hand. Haiku 5.5 had read of `get` twice and spent 80 s so, until its build was
+    stopped: then it ran `get`, that does all of it."""
+    if not any(map(_BUILDER.fullmatch, names)) or not any(map(_HEADERS.fullmatch, names)):
+        return ""
+    if at_work() or not _can_run():
+        return ""
+    return (
+        "pkgpls stopped this command before it ran, to say this once. If these are for projects of"
+        f" CRAN, CPAN or RubyGems, `pkgpls get{_no_posit(['cran:'])} cran:NAME cpan:NAME gem:NAME`,"
+        " with all of them, installs what they want and nothing more, builds them side by side"
+        f" while it does, and loads and tests each one. {_SOURCES} If they are not, or you prefer"
+        " to go on by hand, the same command sent again is not stopped."
+    )
+
+
 def instead(command: str, distro: Distro) -> str:
     """What to say before such a command, or nothing where `get` would not help or cannot run."""
     names = wanted(command)
