@@ -60,8 +60,8 @@ class System:
             DEBIAN,
             read=lambda ones: {one: self.sources.get(one, Source(["compiled"])) for one in ones},
             where=self.programs.get,
-            progress=io.StringIO(),
             **{
+                "progress": io.StringIO(),
                 "wide": 1,
                 "check": self.check,
                 "build": self.build,
@@ -507,3 +507,11 @@ def test_a_module_that_the_distribution_has_is_taken_from_it_at_any_depth(tmp_pa
     assert "libdbi-perl" in got.installed
     built = [line[-1] for line in system.lines if "cpanm" in line]
     assert built.index("DBIx::Loop") < built.index("Punk") and built[-1] == "Punk"
+
+
+def test_what_loads_is_said_while_the_others_build(tmp_path):
+    said = io.StringIO()
+    system = System(tmp_path, {"libdbi-perl": "cpan:DBI"}, builds=["cpan:Fw"])
+    system.get("cpan:DBI", "cpan:Fw", progress=said)
+    assert "cpan:DBI can be used now, the report will show how" in said.getvalue()
+    assert "cpan:Fw can be used now" not in said.getvalue()  # the report comes with it

@@ -109,3 +109,46 @@ def test_a_folder_that_others_can_write_to_is_not_used(monkeypatch, tmp_path):
     folder.rmdir()
     folder.symlink_to(tmp_path)
     assert turns.in_turn(["a"], lambda: 3) == 3 and list(tmp_path.iterdir()) == [folder]
+
+
+WAITS = "import sys; from pkgpls.turns import wait; sys.exit(wait())"
+
+
+def _waiting(tmp_path):
+    env = os.environ | {"TMPDIR": str(tmp_path), "PYTHONPATH": str(Path("src").resolve())}
+    return subprocess.Popen(
+        [sys.executable, "-c", WAITS],
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def test_who_waits_gets_the_report_and_the_code_without_the_progress(start, tmp_path):
+    first = start("one")
+    _until(lambda: _count(tmp_path) == "x")
+    waiting = _waiting(tmp_path)
+    with pytest.raises(subprocess.TimeoutExpired):
+        waiting.wait(0.5)
+    (tmp_path / "go").touch()
+    assert first.wait(10) == waiting.wait(10) == 7
+    assert waiting.communicate()[0] == "begun\nthe report\n"  # what went to stderr is progress
+    after = _waiting(tmp_path)  # it asks when all is over
+    assert after.communicate(timeout=10)[0] == "begun\nthe report\n" and after.returncode == 7
+
+
+def test_with_none_at_work_it_says_so(tmp_path):
+    waiting = _waiting(tmp_path)
+    assert "none is at work" in waiting.communicate(timeout=10)[1] and waiting.returncode == 2
+
+
+def test_it_is_known_which_one_is_at_work(start, tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    assert turns.at_work() is None
+    first = start("one")
+    _until(lambda: _count(tmp_path) == "x")
+    assert turns.at_work()[0] == first.pid
+    (tmp_path / "go").touch()
+    first.wait(10)
+    assert turns.at_work() is None

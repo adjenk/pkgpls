@@ -43,8 +43,9 @@ from .runner import (
 from .sources import COMPILED
 from .survey import names_in, one_of_each, provider
 from .tried import RUBY_LOADS, manual, tried, usage
+from .turns import WAIT
 from .upstream import CRAN, Source, packages_for, read_all
-from .verify import OFFICIAL, Check, verify
+from .verify import OFFICIAL, Check, one_index, verify
 
 KINDS = {"cran": "CRAN", "cpan": "CPAN", "gem": "rubygems.org", "pypi": "PyPI"}
 _NAMES = {
@@ -96,10 +97,6 @@ _PERL_LOADS = 'print "version ", {0}->VERSION // "", "\\n"'
 _R_GETS = (
     "if (file.access(.libPaths()[1], 2)) {{ l <- Sys.getenv('R_LIBS_USER');"
     ' dir.create(l, FALSE, TRUE); .libPaths(l) }}; install.packages(c({}), repos="{}"{})'
-)
-WAIT = (
-    "this can take minutes. Wait for it to end, without reading its log or asking for its"
-    " processes: what matters is printed here then"
 )
 
 
@@ -222,6 +219,7 @@ def _load(wanted: Wanted, python: str) -> tuple[str, str]:
     return said[1], ""
 
 
+@one_index()
 def get(
     names: Sequence[str],
     distro: Distro,
@@ -260,12 +258,18 @@ def get(
             known.update(read(unread) if (unread := [o for o in ones if o not in known]) else {})
         return {one: known[one] for one in ones}
 
+    announced: set[str] = set()
+
     def look(ones: Iterable[Wanted], origin: str) -> list[Wanted]:
         """Those that do not load."""
         for one in ones:
             one.lacks = ""
             one.version, one.error = load(one, python)
             one.origin = "" if one.error else origin
+        ready_now = [str(one) for one in ones if not one.error and str(one) not in announced]
+        if ready_now and len(announced) + len(ready_now) < len(wanted):  # the last ones are at once
+            say(progress, f"{' '.join(ready_now)} can be used now, the report will show how")
+        announced.update(ready_now)
         return [one for one in ones if one.error]
 
     def is_of_system(kind: str) -> bool:

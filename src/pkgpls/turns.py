@@ -22,6 +22,11 @@ from typing import IO, Any
 INSIDE = "PKGPLS_RUNNING"  # a command of a run can be another run, and it must not wait for itself
 LOOK = 1.0  # seconds between two looks at the one that is running
 MAX_SAID = 1024 * 1024
+# What an agent reads first. Told only not to look at the log, one read our source to know why
+WAIT = (
+    "this can take minutes, and its report is printed here at the end. If your tool comes back"
+    " before that, run `pkgpls wait`: it ends when this ends, with the same report"
+)
 
 
 def in_turn(words: Sequence[str], work: Callable[[], int]) -> int:
@@ -35,14 +40,15 @@ def in_turn(words: Sequence[str], work: Callable[[], int]) -> int:
             if code is not None:
                 return code
         state: dict[str, Any] = {"command": mine, "pid": os.getpid(), "since": time.time()}
-        with _opened(place / "said") as said:
+        with _opened(place / "said") as said, _opened(place / "report") as report:
             said.truncate(0)
+            report.truncate(0)
             _write(place, state)
             out, err = sys.stdout, sys.stderr
             os.environ[INSIDE] = "1"
             try:
                 with (
-                    contextlib.redirect_stdout(_Both(out, said)),
+                    contextlib.redirect_stdout(_Both(out, said, report)),
                     contextlib.redirect_stderr(_Both(err, said)),
                 ):
                     state["code"] = work()
@@ -55,13 +61,14 @@ def in_turn(words: Sequence[str], work: Callable[[], int]) -> int:
 class _Both:
     """What goes to the user, kept for who asks for the same."""
 
-    def __init__(self, shown: IO[str], kept: IO[str]) -> None:
+    def __init__(self, shown: IO[str], *kept: IO[str]) -> None:
         self.shown, self.kept = shown, kept
 
     def write(self, text: str) -> int:
-        with contextlib.suppress(OSError):  # a full disk
-            self.kept.write(text)
-            self.kept.flush()
+        for kept in self.kept:
+            with contextlib.suppress(OSError):  # a full disk
+                kept.write(text)
+                kept.flush()
         return self.shown.write(text)
 
     def __getattr__(self, name: str) -> Any:
@@ -131,6 +138,36 @@ def _follow(lock: IO[str], place: Path, mine: list[str]) -> int | None:
     code = ended.get("code")
     # Stopped before its end, or it is a later one that ended: then this one does it
     return code if same and ended.get("since") == state.get("since") else None
+
+
+def wait() -> int:
+    """The report of the one that runs, when it ends, or of the last one. Without its progress:
+    who waits reads it all at once, and an agent pays for each line."""
+    place = _place()
+    if not place or not (place / "state").exists():
+        print("pkgpls: none is at work, and none was before", file=sys.stderr)
+        return 2
+    with _opened(place / "lock") as lock:
+        while not _taken(lock):
+            time.sleep(LOOK)
+        state = _state(place)
+        _show(place / "report", 0)
+    if "code" not in state:
+        print("pkgpls: it was stopped before its end: run it again", file=sys.stderr)
+        return 1
+    return int(state["code"])
+
+
+def at_work() -> tuple[int, float] | None:
+    """Which one is running now, and since when."""
+    place = _place()
+    if not place or not (place / "lock").exists():
+        return None
+    with _opened(place / "lock") as lock:
+        if _taken(lock):
+            return None
+    state = _state(place)
+    return int(state.get("pid", 0)), float(state.get("since", time.time()))
 
 
 def _show(said: Path, at: int) -> int:

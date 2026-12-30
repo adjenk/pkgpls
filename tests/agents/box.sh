@@ -154,7 +154,8 @@ inside() {
     (
         ulimit -v "${BOX_MEMORY:-2500000}" # KiB for one process: a build must not take the machine
         # BOX_GROUP: the memory group that the box runs in, seen in it as a container sees its own
-        exec bwrap --bind "$box/root" / --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
+        # What starts this from the background ignores them, and the tests of a project ask for them
+        exec env --default-signal=HUP,INT,QUIT,PIPE bwrap --bind "$box/root" / --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
             --dev /dev --proc /proc --bind "$box/tmp" /tmp --unshare-all --share-net --uid 0 --gid 0 \
             ${desk:+--bind "$desk" /run/desk} ${BOX_GROUP:+--ro-bind "$BOX_GROUP" /sys/fs/cgroup} --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
             --setenv PATH /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
@@ -184,7 +185,7 @@ new)
         chmod 755 "$box/root/usr/bin/$tool"
     done
     # rpm changes owners without that tool, and dpkg waits for the disk at each file, which would be
-    # most of what is measured on a slow one: OWN is own.c compiled with -shared -fPIC -nostdlib
+    # most of what is measured on a slow one: OWN is own.c, compiled as it says
     if [ -n "${OWN:-}" ]; then
         cp "$OWN" "$box/root/usr/lib/own.so" && echo /usr/lib/own.so >"$box/root/etc/ld.so.preload"
     fi

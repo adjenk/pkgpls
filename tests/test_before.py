@@ -244,3 +244,20 @@ def test_an_install_of_a_few_packages_is_not_stopped_for_the_recommended_ones():
     few = "'http://deb.debian.org/x_1_all.deb' x_1_all.deb 9 SHA256:0\n" * 40
     assert before.recommended("apt install gcc", ["gcc"], "apt", lambda argv: few) == ""
     assert before.recommended("dnf install gcc", ["gcc"], "dnf", lambda argv: few * 9) == ""
+
+
+def test_one_that_looks_at_a_get_is_told_once_how_to_wait_for_it(tmp_path, monkeypatch):
+    def asks(command, session="s"):
+        payload = {"session_id": session, "tool_input": {"command": command}}
+        said = before.answer(payload, "debian:13", run=index(), folder=tmp_path / "seen")
+        return said["hookSpecificOutput"]["permissionDecisionReason"] if said else ""
+
+    monkeypatch.setattr(before, "at_work", lambda: None)
+    assert asks("tail /tmp/pkgpls-get-a.log") == ""
+    monkeypatch.setattr(before, "at_work", lambda: (7, 1.0))
+    assert asks("pkgpls wait") == asks("cat README.md") == asks("ls | sleep 1") == ""
+    assert "pkgpls wait" in asks("tail -5 /root/.cpanm/work/1.2/build.log")
+    assert asks("ps -ef | tail") == ""  # it was told, and can have its reason
+    assert "pkgpls wait" in asks("ps -ef | tail", session="another")
+    monkeypatch.setattr(before, "at_work", lambda: (8, 1.0))
+    assert "pkgpls wait" in asks("tail /tmp/pkgpls-get-b.log")

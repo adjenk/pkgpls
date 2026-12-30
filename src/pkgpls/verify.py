@@ -10,12 +10,14 @@ names that passed the package-name check, never through a shell.
 from __future__ import annotations
 
 import configparser
+import contextlib
 import html
 import os
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Iterable, Sequence
+import tempfile
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -81,7 +83,30 @@ def verify(
     return [found.get(name) or refused[name] for name in names]
 
 
+_APT_CACHE = Path("/var/cache/apt/pkgcache.bin")
+_index: list[str] = []
+
+
+@contextlib.contextmanager
+def one_index() -> Iterator[None]:
+    """For what asks apt many times: Docker's images keep no cache of its index, so that each
+    question reads all of it, some 1 s. Here it is kept until the end, away from the system's.
+    apt sees by itself when the index is newer than the cache."""
+    if _index or _APT_CACHE.exists() or not shutil.which("apt-cache"):
+        yield
+        return
+    with tempfile.TemporaryDirectory(prefix="pkgpls-index-", ignore_cleanup_errors=True) as folder:
+        for name in ("pkgcache", "srcpkgcache"):
+            _index.extend(["-o", f"Dir::Cache::{name}={folder}/{name}.bin"])
+        try:
+            yield
+        finally:
+            _index.clear()
+
+
 def _run(argv: list[str]) -> str:
+    if argv[0] == "apt-cache":
+        argv = [argv[0], *_index, *argv[1:]]
     env = {key: value for key, value in os.environ.items() if key != "LANGUAGE"}
     env |= {"LC_ALL": "C", "LANG": "C"}  # the words parsed here are the untranslated ones
     try:

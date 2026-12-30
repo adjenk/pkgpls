@@ -31,7 +31,7 @@ from queue import Queue
 from threading import Condition
 from typing import IO, Any, NamedTuple
 
-from . import processor
+from . import processor, turns
 from .distro import Distro, find_distro
 from .hook import is_root
 from .memory import free as _free
@@ -162,7 +162,17 @@ _NOISE = re.compile(
     r"|Results logged to |To see why this extension failed|# [\d.]+ s$|# /\S+/mkmf\.log, from "
     r"|(?:Collecting|Downloading|Using cached) |.*(?:: started|finished with status '\w+')$)"
 )
-_ERROR = re.compile(r"\berror\b[^\w]*:|Error: |\*\*\* ", re.I)
+_ERROR = re.compile(
+    r"\berror\b[^\w]*:|Error: |Exception: |^\s*CMake Error at "
+    r"|\*\*\* (?!scikit-build|Configuring |Building |Installing |CMake )"
+    r"|: command not found|\bcannot find |^\s*\S+:\d+:\d+: .* not found$",
+    re.I,
+)
+_SURELY = re.compile(r"fatal error: Killed signal|^\s*thread '.*' .*panicked at ")
+# A line of source with the word in it, and what a tool says of another program's failure
+_NOT_THE_ERROR = re.compile(
+    r"\s*(?:#|\d+ \||...<\d+ lines>)|.*(?:Subprocess failed$|\braise |\*\*\* \[)"
+)
 # A Python project that another one imports and does not declare: no system package is the cause
 _PYTHON_ONLY = re.compile(r"No module named '([\w.]+)'")
 MAX_WIDTH = 300
@@ -632,11 +642,6 @@ _OWN_FILE = re.compile(
     r"|fatal error: ([\w+-][\w./+-]*\.(?:c|cc|cpp|cxx)): No such file"
     r"|include could not find requested file:\s+([\w./+-]+)"  # cryptoauthlib
     r"|\.p(?:yx|xd|xi):\d+:\d+: '([\w./+-]+\.pxi)' not found"  # Cython, cosmic-profiles
-)
-# An agent read the log 17 times while it waited, and its whole conversation again with each
-WAIT_FOR_IT = (
-    "this can take minutes. Wait for it to end, without reading its log or asking for its"
-    " processes: what matters is printed here then"
 )
 MEMORY = (
     "{0} has sources that the compiler has no memory for here beside others: they were compiled"
@@ -2063,7 +2068,7 @@ def run(
             for _ in range(MAX_ROUNDS):
                 report.rounds += 1
                 if report.rounds == 1 and (projects or others):
-                    say(progress, WAIT_FOR_IT)
+                    say(progress, turns.WAIT)
                 say(progress, f"round {report.rounds}: {shlex.join(command)[:MAX_WIDTH]}")
                 log.flush()
                 begins = log.tell()
@@ -3326,9 +3331,17 @@ def telling(text: str, most: int) -> list[str]:
     raw = [line.rstrip() for line in text.splitlines() if line.strip()]
     lines = [line.rstrip() for line in _FRAME.sub("", text).splitlines() if line.strip()]
     lines = [line for line in lines if not _NOISE.match(line)] or raw
-    first = next((i for i, line in enumerate(lines) if _ERROR.search(line)), len(lines))
+    errors = [i for i, line in enumerate(lines) if _ERROR.search(line)]
+    causes = [i for i in errors if not _NOT_THE_ERROR.match(lines[i])] or errors
+    # Without memory the assembler complains of the half that it was given, and cargo says that a
+    # program of the build failed before it says of what
+    sure = [i for i, line in enumerate(lines) if _SURELY.search(line)]
+    first = (sure or causes or [len(lines)])[0]
     if first < len(lines) - most:
-        lines = [lines[first], *lines[-(most - 1) :]]
+        # CMake and Rust say where in one line, and what in those after it
+        two = re.search(r"^\s*CMake Error at |\bpanicked at ", lines[first])
+        many = min(3, most - 1) if two else 1
+        lines = [*lines[first : first + many], *lines[-(most - many) :]]
     return [line[:MAX_WIDTH] for line in lines[-most:]]
 
 

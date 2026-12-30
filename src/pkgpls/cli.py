@@ -734,6 +734,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     getter.set_defaults(run=_get)
 
+    waiter = commands.add_parser(
+        "wait",
+        help="wait for the `get` or the `run --install` that is at work, and print its report",
+    )
+    waiter.set_defaults(run=_wait)
+
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("paths", nargs="+", type=Path, help="files or directories to read")
     common.add_argument(
@@ -858,6 +864,12 @@ def _get(args: argparse.Namespace) -> int:
     except NotAName as error:
         print(f"pkgpls: {error}", file=sys.stderr)
         return 2
+
+
+def _wait(args: argparse.Namespace) -> int:
+    from .turns import wait  # only this command needs it
+
+    return wait()
 
 
 def _run_command(args: argparse.Namespace) -> int:

@@ -14,6 +14,7 @@ import os
 import re
 import shlex
 import tempfile
+import time
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,6 +23,7 @@ from typing import Any
 from . import processor
 from .distro import Distro, find_distro, supported
 from .survey import provider
+from .turns import at_work
 from .verify import Run, _apt_candidates, _run, package_manager
 
 # What each package manager's install looks like after its name, and the options that take a word
@@ -199,6 +201,8 @@ def answer(
 ) -> dict[str, Any] | None:
     command = str((payload.get("tool_input") or {}).get("command", ""))
     session = str(payload.get("session_id"))
+    if waits := _peeks(command, session, folder):
+        return _stop(waits)
     if large := processor.reason(command, str(payload.get("cwd") or "")):
         return _stop(large) if _first_time(session, command, folder) else None
     manager, names = to_install(command)
@@ -221,6 +225,28 @@ def answer(
         ]
     )
     return _stop(reason)
+
+
+_PEEKS = re.compile(
+    r"/pkgpls-\S*|pkgpls/(?:get|runner|turns)\.py|\.cpanm/\S*build\.log|gem_make\.out|\bmkmf\.log"
+    r"|\bpgrep\b|\bps -|^\s*sleep \d+\s*$"
+)
+
+
+def _peeks(command: str, session: str, folder: Path | None) -> str:
+    """What to say to one that looks at how a `pkgpls get` goes, once for each `get`. An agent
+    did it 23 times in one, and its whole conversation is read again with each."""
+    if not _PEEKS.search(command) or re.search(r"\bpkgpls (?:get|run|wait)\b", command):
+        return ""
+    running = at_work()
+    if not running or not _first_time(session, f"pkgpls at work {running}", folder):
+        return ""
+    minutes = (time.time() - running[1]) / 60
+    return (
+        f"pkgpls is at work for {minutes:.0f} min, and its log says nothing that its report does"
+        " not. Run `pkgpls wait` with the longest time limit that your tool has: it ends when the"
+        " work ends, with the report. The same command sent again is not stopped."
+    )
 
 
 def recommended(command: str, names: Sequence[str], manager: str, run: Run = _run) -> str:

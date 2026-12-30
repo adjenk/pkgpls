@@ -98,7 +98,7 @@ def perl_numbers(version: str) -> list[int]:
     else:
         rest = rest.replace("_", "").ljust(6, "0")
         found = [*numbers(whole), int(rest[:3]), int(rest[3:6])]
-    return (found + [0, 0])[:3]
+    return [*found, 0, 0][:3]
 
 
 def _of_cpan(name: str, here: str, get: Callable[[str], bytes]) -> Older | None:

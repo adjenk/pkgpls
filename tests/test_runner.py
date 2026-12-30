@@ -333,6 +333,35 @@ def test_a_failure_that_is_all_noise_is_shown_as_it_is():
     assert runner.telling("Failed to build x\n", 4) == ["Failed to build x"]
 
 
+@pytest.mark.parametrize(
+    ("before", "cause"),
+    [
+        ("*** scikit-build-core 1.2.1 using CMake 4.5.1 (wheel)", "a.c:1:2: fatal error: x.h: No"),
+        ("*** Configuring CMake...", "CMake Error at a.cmake:9 (message):\n  Could NOT find FFTW"),
+        (
+            "#   AttributeError: 'module' object has no attribute 'a'",
+            "  a/b.pyx:4:8: 'c.pxd' not found",
+        ),
+        (
+            "ERROR:py_build_cmake.common:Subprocess failed",
+            "./build.sh: line 5: patch: command not found",
+        ),
+        (
+            "{standard input}:9: Error: no such instruction: `_zn`",
+            "c++: fatal error: Killed signal",
+        ),
+        (
+            "error: failed to run custom build command",
+            "thread 'main' (6) panicked at a.rs:1:2:\nNo clang",
+        ),
+    ],
+)
+def test_the_first_error_is_the_one_that_decides(before, cause):
+    after = "\n".join(f"and then {i}" for i in range(20))
+    shown = "\n".join(runner.telling(f"{before}\n{cause}\n{after}", 6))
+    assert cause in shown and before not in shown and "and then 19" in shown
+
+
 def test_less_of_the_output_is_shown_when_the_cause_is_known(tmp_path):
     log = tmp_path / "log"
     log.write_text("line\n" * 100)
@@ -4490,11 +4519,11 @@ def test_a_build_hears_the_signals_that_a_shell_in_the_background_took_away():
     assert "True" in said.stdout
 
 
-def test_who_waits_for_modules_of_perl_is_told_not_to_read_the_log(capsys):
+def test_who_waits_for_modules_of_perl_is_told_how_to(capsys):
     Machine({}).run(["cpanm", "X"])
-    assert "without reading its log" in capsys.readouterr().err
+    assert "pkgpls wait" in capsys.readouterr().err
     Machine({}).run(["make"])
-    assert "without reading its log" not in capsys.readouterr().err
+    assert "pkgpls wait" not in capsys.readouterr().err
 
 
 R = ["Rscript", "-e", 'install.packages(c("RODBC", "minpack.lm"), repos="https://x.org")']

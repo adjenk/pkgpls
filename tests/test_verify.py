@@ -1,5 +1,7 @@
 """Where a package would come from. The outputs are copied from clean images of each release."""
 
+import subprocess
+
 import pytest
 
 from pkgpls import verify
@@ -462,3 +464,25 @@ def test_dnf_tells_what_is_already_installed():
         manager="dnf",
     )
     assert [check.installed for check in checks] == ["2.9.9-26.fc45", ""]
+
+
+def test_one_index_is_kept_where_the_image_keeps_none(tmp_path, monkeypatch):
+    asked = []
+
+    def run(argv, **more):
+        asked.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(verify.subprocess, "run", run)
+    monkeypatch.setattr(verify.shutil, "which", lambda name: name)
+    monkeypatch.setattr(verify, "_APT_CACHE", tmp_path / "pkgcache.bin")
+    with verify.one_index(), verify.one_index():
+        verify._run(["apt-cache", "policy"])
+        verify._run(["apt-config", "dump"])
+    verify._run(["apt-cache", "policy"])
+    (tmp_path / "pkgcache.bin").touch()
+    with verify.one_index():  # this system has one
+        verify._run(["apt-cache", "policy"])
+    assert asked[0][1] == "-o" and asked[0][2].startswith("Dir::Cache::pkgcache=/")
+    assert asked[0][-1] == "policy" and asked[1] == ["apt-config", "dump"]
+    assert asked[2] == asked[3] == ["apt-cache", "policy"]
