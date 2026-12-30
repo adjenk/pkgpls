@@ -385,12 +385,12 @@ def get(
                 return
 
             def one_of_them(name: str) -> None:
-                home = tempfile.mkdtemp(
-                    dir=folder
-                )  # its log and its sources, apart from the others'
+                # Its log and its sources, apart from the others'. Those of what was asked for stay
+                # where cpanm keeps them, for their own tests are run from there
+                home = tempfile.mkdtemp(dir=folder)
+                own = [] if name in names else [f"PERL_CPANM_HOME={home}"]
                 with Path(home, "said").open("wb") as said:
-                    line = ["env", f"PERL_CPANM_HOME={home}", *building("cpan", [name])]
-                    execute(line, said)
+                    execute(["env", *own, *building("cpan", [name])], said)
 
             say(progress, f"{len(needs)} distributions of CPAN, {jobs} at a time")
             cpan.in_order(needs, one_of_them, jobs)

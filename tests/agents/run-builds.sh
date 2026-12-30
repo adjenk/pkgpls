@@ -1,5 +1,6 @@
 #!/bin/sh
 # Real builds by an agent in a bare Linux, with and without the pkgpls command in it, see box.sh.
+# MODES="without hook" compares with the hook alone, of which the agent is not told, see hooked.sh.
 #   BOXES=DIR IMAGES=DIR TASK=three tests/agents/run-builds.sh OUT debian-13 MODEL...
 # A model is claude-*, gpt-* or gemini-*. One at a time: a build takes the machine's memory. Every run has a
 # fresh copy of the same box, and the agent reaches it only by ./box, from its own sandbox.
@@ -8,12 +9,14 @@ out=$1 distro=$2
 shift 2
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out" && out=$(cd "$out" && pwd)
-for mode in without with; do
+modes=${MODES:-without with}
+for mode in $modes; do
     [ -e "$BOXES/base-$mode" ] && continue
-    if [ "$mode" = with ]; then export PKGPLS=1; else unset PKGPLS; fi
+    unset PKGPLS HOOK
+    case $mode in with) export PKGPLS=1 ;; hook) export HOOK=1 ;; esac
     bash "$here/box.sh" new "base-$mode" "$distro" || exit 1
 done
-unset PKGPLS
+unset PKGPLS HOOK
 # Processor time of the whole machine and of this battery (its control group), in hundredths of a second
 others() {
     group=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)
@@ -27,7 +30,7 @@ one() {
     model=$1 mode=$2 dir=$out/$1/$2 box=run-$1-$2
     [ -e "$dir/grade" ] && return
     rm -rf "${dir:?}" "${BOXES:?}/$box" && mkdir -p "$dir/work"
-    cp -a "$BOXES/base-$mode" "$BOXES/$box"
+    bash "$here/box.sh" copy "base-$mode" "$box" || exit 1
     prompt=$(RUN=./box bash "$here/box.sh" prompt "$box")
     sh "$here/serve-box.sh" "$box" "$dir/work" 2>"$dir/serve.err" &
     cd "$dir/work" || exit
@@ -70,9 +73,10 @@ one() {
     (cd "$here" && python3 -I $events "$dir/events.jsonl") >"$dir/use"
     bash "$here/box.sh" grade "$box" >"$dir/grade"
     bash "$here/box.sh" open "$box"
+    [ ! -e "$dir/work/.box/hook.log" ] || cp "$dir/work/.box/hook.log" "$dir/"
     cp "$BOXES/$box/calls.tsv" "$dir/" && rm -rf "${BOXES:?}/$box"
     echo "$model $mode ${seconds}s $(cat "$dir/use") | $(tr '\n' ' ' <"$dir/grade") | $(cat "$dir/others")"
 }
 for model; do
-    for mode in without with; do one "$model" "$mode"; done
+    for mode in $modes; do one "$model" "$mode"; done
 done

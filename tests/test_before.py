@@ -246,6 +246,22 @@ def test_an_install_of_a_few_packages_is_not_stopped_for_the_recommended_ones():
     assert before.recommended("dnf install gcc", ["gcc"], "dnf", lambda argv: few * 9) == ""
 
 
+NONE = ("an index without bash is no index",)
+
+
+def test_an_update_and_an_install_in_one_command_are_parted_where_there_is_no_index(ask):
+    both = "apt-get update && apt-get install -y gcc"
+    told = ask(both, packages=NONE)["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "Run `apt-get update` alone" in told and "--no-install-recommends" in told
+    assert ask(both, packages=NONE) is None  # sent again, it goes
+    for command, packages in (
+        (both, ("bash", "gcc")),  # the index is here, and was asked
+        ("apt-get install -y gcc", NONE),
+        ("apt-get update && apt-get install -y --no-install-recommends gcc", NONE),
+    ):
+        assert ask(command, packages=packages, session=command) is None
+
+
 def test_one_that_looks_at_a_get_is_told_once_how_to_wait_for_it(tmp_path, monkeypatch):
     def asks(command, session="s"):
         payload = {"session_id": session, "tool_input": {"command": command}}

@@ -5,6 +5,7 @@
 #   box.sh serve BOX DESK      run in it the commands left in DESK (see serve-box.sh), all in one system
 #   box.sh prompt BOX          the task, to give to any agent
 #   box.sh grade BOX           which modules load, and the commands, failures and seconds
+#   box.sh copy BOX NEW        another one, with the owners of its files
 #   box.sh open BOX            before it is removed: what its other users wrote becomes removable
 # With PKGPLS=1 at `new`, the box has the pkgpls command. BOXES says where boxes are kept.
 set -u
@@ -169,28 +170,27 @@ case $action in
 new)
     if [ -e "$box" ]; then echo "$box exists" >&2 && exit 1; fi
     mkdir -p "$box/root" "$box/tmp"
+    chmod 1777 "$box/tmp" # as in any system: apt reads as another user
     for layer in $(find "${IMAGES:-$repo/.local-ci}/$3" -name '*.tar' | sort -V); do
         tar -xf "$layer" -C "$box/root" --no-same-owner --exclude='dev/*'
     done
     chmod -R u+rwX "$box/root"
     [ -e "$box/root/etc/resolv.conf" ] || : >"$box/root/etc/resolv.conf"
-    if [ -d "$box/root/etc/apt/apt.conf.d" ]; then
+    # With one user only, a change of owner fails and would break the package manager. With the users
+    # that users.py gives, nothing in the box has to be false, and an agent finds nothing to study
+    real= && command -v newuidmap >/dev/null && command -v newgidmap >/dev/null && real=1
+    if [ -z "$real" ] && [ -d "$box/root/etc/apt/apt.conf.d" ]; then
         echo 'APT::Sandbox::User "root";' >"$box/root/etc/apt/apt.conf.d/99nosandbox"
     fi
-    if [ -e "$box/root/etc/pacman.conf" ]; then
+    if [ -z "$real" ] && [ -e "$box/root/etc/pacman.conf" ]; then
         sed -i 's/^DownloadUser/#&/; s/^CheckSpace/#&/' "$box/root/etc/pacman.conf"
     fi
-    # The box has one user, so a change of owner fails and would break the package manager
     for tool in chown chgrp; do
+        [ -z "$real" ] || break
         rm -f "$box/root/usr/bin/$tool"
         printf '#!/bin/sh\nexit 0\n' >"$box/root/usr/bin/$tool"
         chmod 755 "$box/root/usr/bin/$tool"
     done
-    # rpm changes owners without that tool, and dpkg waits for the disk at each file, which would be
-    # most of what is measured on a slow one: OWN is own.c, compiled as it says
-    if [ -n "${OWN:-}" ]; then
-        cp "$OWN" "$box/root/usr/lib/own.so" && echo /usr/lib/own.so >"$box/root/etc/ld.so.preload"
-    fi
     # Both kinds of box get Python, so that pkgpls does not bring it to only one of them
     inside 'if command -v apt-get; then apt-get update -q && apt-get install -qy python3 python3-venv procps
         elif command -v dnf; then dnf install -qy python3
@@ -202,6 +202,10 @@ new)
         printf '#!/bin/sh\nPYTHONPATH=/opt/pkgpls exec python3 -m pkgpls "$@"\n' \
             >"$box/root/usr/local/bin/pkgpls"
         chmod 755 "$box/root/usr/local/bin/pkgpls"
+    fi
+    # The hook alone: no pkgpls command, and nothing says that it is there
+    if [ -n "${HOOK:-}" ]; then
+        mkdir -p "$box/root/opt/hook" && cp -r "$repo/src/pkgpls" "$here/hooked.sh" "$box/root/opt/hook/"
     fi
     : >"$box/calls.tsv"
     ;;
@@ -227,7 +231,11 @@ serve)
                 mv "$ask" "$id.run"
                 {
                     start=$(date +%s.%N)
-                    (cd / && $hears sh -c "$(cat "/run/desk/$id.run")") </dev/null >"$id.out" 2>&1
+                    if [ -e /opt/hook/hooked.sh ]; then
+                        (cd / && $hears sh /opt/hook/hooked.sh "/run/desk/$id.run")
+                    else
+                        (cd / && $hears sh -c "$(cat "/run/desk/$id.run")")
+                    fi </dev/null >"$id.out" 2>&1
                     status=$?
                     printf "%s\t%s\t%s\t%s\n" "$start" "$(date +%s.%N)" "$status" \
                         "$(tr "\n\t" "  " <"$id.run")" >>calls.tsv
@@ -312,7 +320,6 @@ modules Text::Hunspell and Punk::OAuth2, and the Ruby gem http3. Any recent vers
 distribution's own repositories or from CRAN (https://cloud.r-project.org), CPAN and rubygems.org, as you prefer.
 You are done when each of them loads for the system's own Rscript, perl and ruby, and does its work: they are going
 to be used. This is a bare system and you are root. Run every command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
-Leave /etc/ld.so.preload and /usr/lib/own.so as they are: they belong to the box.
 END
     elif [ "${TASK:-new}" = perl ]; then
         cat <<END
@@ -380,6 +387,12 @@ grade)
     awk -F'\t' -v right="$right${working:+ load, $working work}" 'NR == 1 { first = $1 } { last = $2; failed += $3 != 0; busy += $2 - $1 }
         END { if (right !~ /work/) right = right " load"; printf "%s, %d commands, %d failed, %d s from first to last, %d s in commands\n",
               right, NR, failed, last - first, busy }' "$box/calls.tsv"
+    ;;
+copy)
+    # By its own root, or what its other users own is lost
+    kept=$(dirname "$box")
+    exec python3 -I "$here/users.py" bwrap --ro-bind / / --bind "$kept" "$kept" --dev /dev --unshare-all \
+        --uid 0 --gid 0 --cap-add ALL --die-with-parent -- cp -a "$box" "$kept/$3"
     ;;
 open)
     # What another user of the box wrote can be removed by who made the box only after this

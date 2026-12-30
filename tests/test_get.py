@@ -506,6 +506,9 @@ def test_a_module_that_the_distribution_has_is_taken_from_it_at_any_depth(tmp_pa
 
     got = system.get("cpan:Punk", wide=2, tree=tree, execute=execute)
     assert "libdbi-perl" in got.installed
+    # The tests of what was asked for are run where cpanm built it, and the others' folders go away
+    apart = {line[-1]: any("CPANM_HOME" in w for w in line) for line in system.lines}
+    assert apart["DBIx::Loop"] and not apart["Punk"]
     built = [line[-1] for line in system.lines if "cpanm" in line]
     assert built.index("DBIx::Loop") < built.index("Punk") and built[-1] == "Punk"
 

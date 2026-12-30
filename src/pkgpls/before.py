@@ -210,7 +210,7 @@ def answer(
         return None
     absent = missing(names, manager, run)
     if not absent:
-        heavy = recommended(command, names, manager, run)
+        heavy = recommended(command, names, manager, run) or blind(command, manager, run)
         return _stop(heavy) if heavy and _first_time(session, command, folder) else None
     if not _first_time(session, command, folder):
         return None
@@ -268,6 +268,25 @@ def recommended(command: str, names: Sequence[str], manager: str, run: Run = _ru
         " is downloaded later. If the recommended ones are wanted, the same command sent again is"
         " not stopped."
     )
+
+
+def blind(command: str, manager: str, run: Run = _run) -> str:
+    """What to say of `apt-get update && apt-get install` where there is no index yet: neither the
+    names nor what they bring can be seen before it runs. One run in five of agents began so, and
+    they waited up to 11 minutes for packages that were only recommended."""
+    if manager != "apt" or "recommends" in command.lower() or not _UPDATES.search(command):
+        return ""
+    if in_index([_CONTROL], manager, run):
+        return ""
+    return (
+        "pkgpls stopped this command before it ran: apt has no index here yet, so nothing could be"
+        " checked of what it installs. Run `apt-get update` alone, and then the install with"
+        " --no-install-recommends: without that, apt also brings what is only recommended, at times"
+        " more than a thousand packages. The same command sent again is not stopped."
+    )
+
+
+_UPDATES = re.compile(r"\bapt(?:-get)?\s[^;&|]*\bupdate\b")
 
 
 def _brought_by(uris: str) -> int:
