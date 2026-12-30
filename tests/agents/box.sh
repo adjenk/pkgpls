@@ -5,6 +5,7 @@
 #   box.sh serve BOX DESK      run in it the commands left in DESK (see serve-box.sh), all in one system
 #   box.sh prompt BOX          the task, to give to any agent
 #   box.sh grade BOX           which modules load, and the commands, failures and seconds
+#   box.sh open BOX            before it is removed: what its other users wrote becomes removable
 # With PKGPLS=1 at `new`, the box has the pkgpls command. BOXES says where boxes are kept.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -153,9 +154,26 @@ fi
 inside() {
     (
         ulimit -v "${BOX_MEMORY:-2500000}" # KiB for one process: a build must not take the machine
-        # BOX_GROUP: the memory group that the box runs in, seen in it as a container sees its own
-        # What starts this from the background ignores them, and the tests of a project ask for them
-        exec env --default-signal=HUP,INT,QUIT,PIPE bwrap --bind "$box/root" / --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
+        # Real users, where newuidmap can give them: some tests of projects become `nobody` and look
+        # in /proc that they did. Without them who runs tests loses time that a real system does not take
+        users=()
+        if command -v newuidmap >/dev/null && command -v newgidmap >/dev/null; then
+            pipes=$(mktemp -d) && mkfifo "$pipes/info" "$pipes/go"
+            (
+                pid=$(timeout 10 sed -n 's/.*"child-pid": *\([0-9]*\).*/\1/p;/child-pid/q' "$pipes/info")
+                first() { awk -F: -v who="$(id -un)" '$1 == who {print $2; exit}' "$1"; }
+                newuidmap "$pid" 0 "$(id -u)" 1 1 "$(first /etc/subuid)" 65535 &&
+                    newgidmap "$pid" 0 "$(id -g)" 1 1 "$(first /etc/subgid)" 65535 &&
+                    echo >"$pipes/go"
+                rm -rf "$pipes"
+            ) &
+            users=(--unshare-user --info-fd 8 --userns-block-fd 9)
+            exec 8<>"$pipes/info" 9<>"$pipes/go"
+        fi
+        # BOX_GROUP: the memory group that the box runs in, seen in it as a container sees its own.
+        # What starts this from the background ignores signals, and the tests of a project ask for them
+        exec env --default-signal=HUP,INT,QUIT,PIPE bwrap "${users[@]}" --bind "$box/root" / \
+            --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
             --dev /dev --proc /proc --bind "$box/tmp" /tmp --unshare-all --share-net --uid 0 --gid 0 \
             ${desk:+--bind "$desk" /run/desk} ${BOX_GROUP:+--ro-bind "$BOX_GROUP" /sys/fs/cgroup} --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
             --setenv PATH /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
@@ -375,6 +393,10 @@ grade)
     awk -F'\t' -v right="$right${working:+ load, $working work}" 'NR == 1 { first = $1 } { last = $2; failed += $3 != 0; busy += $2 - $1 }
         END { if (right !~ /work/) right = right " load"; printf "%s, %d commands, %d failed, %d s from first to last, %d s in commands\n",
               right, NR, failed, last - first, busy }' "$box/calls.tsv"
+    ;;
+open)
+    # What another user of the box wrote can be removed by who made the box only after this
+    inside 'find / /tmp -xdev ! -user 0 ! -type l -exec chmod a+rwx {} +'
     ;;
 *) echo "unknown: $action" >&2 && exit 2 ;;
 esac

@@ -69,6 +69,7 @@ one() {
     # shellcheck disable=SC2086 # the script and its option
     (cd "$here" && python3 -I $events "$dir/events.jsonl") >"$dir/use"
     bash "$here/box.sh" grade "$box" >"$dir/grade"
+    bash "$here/box.sh" open "$box"
     cp "$BOXES/$box/calls.tsv" "$dir/" && rm -rf "${BOXES:?}/$box"
     echo "$model $mode ${seconds}s $(cat "$dir/use") | $(tr '\n' ' ' <"$dir/grade") | $(cat "$dir/others")"
 }
