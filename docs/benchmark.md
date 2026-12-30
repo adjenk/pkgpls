@@ -546,6 +546,29 @@ run with nothing was stopped and left no count of tokens. **luna missed the time
 - This is the third version tried on the same six projects. What was corrected in between was the hook and the report, and not the projects,
   but only new ones will tell how much of it is general.
 
+**Set 12, projects never tried before** (glpsol, jqr, Punk::Observe, Time::Keeper::Recurrence, libdeflate, ruby-magic), on the same Debian 13. The
+version after the third, with a faster `get`. It was made on the eleventh set, and these six were drawn and frozen, with the goal, before
+pkgpls was tried with any of them. pkgpls is installed and the request does not name it. The goal, for the sum of two rounds in each model: at
+least 60% less time than with nothing, fewer input tokens, as many projects that work, and `get` used in every run.
+
+| Model | Time, round 1 | Time, round 2 | Time, both | Input tokens | Cost | Used `get` |
+|---|---|---|---|---|---|---|
+| Claude Sonnet 5.6 | stopped at 1,501 → 280 s | 1,495 → 293 s | at least −81% | 0.85 → 0.31 M, round 2 | $0.428 → $0.214, round 2 | 2 of 2 |
+| gpt-6-luna | 534 → 227 s | 516 → 229 s | **−57%** | 4.10 → 0.43 M | | 2 of 2 |
+| Claude Haiku 5.5 | 696 → 317 s | 613 → 292 s | **−53%** | 2.36 → 1.64 M | $0.057 → $0.045 | 2 of 2 |
+| **All** | | | **at least −69%** | | | **6 of 6** |
+
+All six work in the twelve runs. **The goal of time was missed by two of three models**, by 36 s in luna and 85 s in Haiku. The gain is there in
+projects that nothing was made for. Read it with this:
+
+- `get` took from 158 to 191 s in each run, most of what luna spent. It built libdeflate twice, for it did not see that it wants CMake.
+- Haiku read the offer twice in the first round and went on by hand for some 80 s, until its build was stopped.
+- After `get` Haiku tried each project itself, in 12 and 20 commands, though the report said which had run their own tests.
+- jqr answers without jsonlite, but cannot print the answer. Four of the six runs with pkgpls installed it by hand.
+- Sonnet with nothing ran the tests of everything that CPAN brings. With pkgpls it ran all those of the two modules that were asked for, and
+  not those of the others: part of the difference is there.
+- One run with nothing was stopped by the limit of 1,500 s and left no count of tokens, so its model is compared by the second round there.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
