@@ -72,6 +72,7 @@ class System:
                 "show": lambda kind, name: [],
                 "past": lambda kind, name, here: None,
                 "tree": lambda names, **more: {},
+                "lacking_data": lambda packages: {},
                 "compiled_by_posit": lambda at, versions, r: set(),
                 **more,
             },
@@ -525,3 +526,20 @@ def test_the_first_help_says_what_changes_the_system(capsys):
     assert "signed repositories" in said and "Every command\nthat they run is in the log" in said
     for name in ("debian:13", "ubuntu:24.04"):
         assert "--no-remove" in find_distro(name).install_command(["gcc"], unattended=True)
+
+
+def test_data_that_a_library_recommends_is_named_and_not_installed(tmp_path):
+    asked = []
+
+    def lacking(packages):
+        asked.extend(packages)
+        return {"hunspell-en-us": "libhunspell-1.7-0"}
+
+    system = System(tmp_path, {"libtext-hunspell-perl": "cpan:Text::Hunspell"})
+    got = system.get("cpan:Text::Hunspell", lacking_data=lacking)
+    assert "libtext-hunspell-perl" in asked
+    assert "hunspell-en-us" not in got.installed
+    assert any(
+        line.startswith("not installed: hunspell-en-us, data that libhunspell-1.7-0 recommends")
+        for line in get.told(got)
+    )

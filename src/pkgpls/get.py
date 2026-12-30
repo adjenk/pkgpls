@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import IO
 
 from . import cpan, kept, posit
+from .data import left_out
 from .distro import Distro
 from .memory import free
 from .older import Older, older
@@ -128,6 +129,7 @@ class Got:
     installed: list[str] = field(default_factory=list)
     why: dict[str, str] = field(default_factory=dict)  # what asked for a package
     unasked: set[str] = field(default_factory=set)  # that no project speaks of
+    data: dict[str, str] = field(default_factory=dict)  # not installed, and the library for it
     refused: list[Check] = field(default_factory=list)
     reports: list[Report] = field(default_factory=list)  # of what was compiled and failed
     stages: dict[str, float] = field(default_factory=dict)  # seconds of each, for a slow run
@@ -239,6 +241,7 @@ def get(
     tree: Callable[..., dict[str, set[str]]] = cpan.graph,
     past: Callable[[str, str, str], Older | None] = older,
     compiled_by_posit: Callable[[str, Mapping[str, str], str], set[str]] = posit.compiled,
+    lacking_data: Callable[[Iterable[str]], dict[str, str]] = left_out,
     no_posit: bool = False,
     cache: Path | None = None,  # of what other runs compiled
     progress: IO[str] | None = None,
@@ -617,6 +620,11 @@ def get(
                 one.usage = [] if one.lacks else show(one.kind, one.name)
 
             list(pool.map(tries, [one for one in wanted if not one.error]))
+        # Of the projects, for a compiler and its like have libraries that nobody asked about
+        theirs = [p for p in dict.fromkeys(got.installed) if p in offers or p in got.why]
+        if theirs:
+            with got.timed("looking for data that is not here"):
+                got.data = lacking_data(theirs)
         for package in dict.fromkeys(got.installed):
             log.write(f"# {package}: {got.why.get(package, 'asked for, or a tool')}\n".encode())
         spent = ", ".join(f"{stage} {seconds:.0f} s" for stage, seconds in got.stages.items())
@@ -752,6 +760,11 @@ def told(got: Got) -> list[str]:
     if got.installed:
         lines.append(f"installed: {' '.join(dict.fromkeys(got.installed))}")
     lines += [f"  {package}: {got.why[package]}" for package in sorted(got.unasked)]
+    lines += [
+        f"not installed: {package}, data that {library} recommends. Install it if what you do"
+        " needs it"
+        for package, library in got.data.items()
+    ]
     for one in got.wanted:
         if one.error:
             said = one.error.expandtabs(1).splitlines()
