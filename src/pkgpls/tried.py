@@ -111,6 +111,8 @@ end
 walk = lambda do |mod, deep|
   return if deep > 4 || seen.size > 11
   own = mod.singleton_methods(false).reject { |name| name.end_with?("=") }
+  # What takes something does the work: of ruby-magic it showed version_array, and not buffer
+  own = own.partition { |name| mod.method(name).parameters.any? { |kind, _| kind == :req } }.flatten
   seen << "#{mod}.#{own.first(6).map { |name| asks.(mod, name) }.join(", .")}" if own.any?
   mod.constants(false).sort.each do |c|
     one = mod.const_get(c) rescue next
