@@ -581,6 +581,18 @@ round, on the same six projects, and stopped there for its goal was lost: `get` 
 The hook had told Sonnet to install nothing before `get`, and in the same answer how to install R and Ruby by hand. The new stop then said that
 it may go on by hand, and it did. The stop is taken out, and the answer says one thing.
 
+**And the version after it, two rounds.** The goal was 60% less time in each model and `get` in every run. Two models met it, and Haiku did not.
+
+| Model | With nothing | With pkgpls | Time | Input tokens |
+|---|---|---|---|---|
+| gpt-6-luna | 534 + 516 s | 198 + 202 s | -62% | -83% |
+| Claude Sonnet 5.6 | 1,501 (stopped) + 1,495 s | 214 + 223 s | at least -85% | -82%, second round only |
+| Claude Haiku 5.5 | 696 + 613 s | **434 + 577 s** | **-23%** | -37% |
+
+Haiku used `get` after 99 s in the first run, and **not at all** in the second. These are the projects that the corrections were made with, so
+this says that they work, and not what to expect of others. In these runs what the hook says is printed with the output of the command, where
+an agent has reason not to trust it, and not given by Claude Code as in an installed plugin. That will be changed, and measured again.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
