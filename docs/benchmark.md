@@ -501,6 +501,27 @@ and its help, saw that `get` can take packages from Posit, which the request doe
 what the hook offers now takes nothing from Posit, and says each place that it takes from. After `get`, Haiku spent 115 s and luna
 some 70 s on what `get` had left out: a dictionary, the modules without which some tests skip, and a server to try http3.
 
+**The same with the corrected version**, two rounds. The goal, as before: for the sum of each model at least 60% less time than with nothing,
+fewer input tokens, as many projects that work, and `get` used in every run.
+
+| Model | Time, round 1 | Time, round 2 | Time, both | Input tokens | Cost | Used `get` |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 670 → 315 s | 1,087 → 557 s | −50% | 2.02 → **3.53 M** | $0.051 → **$0.075** | 1 of 2 |
+| Claude Sonnet 5.6 | stopped, 4 of 6 → 290 s | 992 → 478 s | at least −69% | 0.47 → **0.63 M**, round 2 | $0.265 → **$0.305**, round 2 | 2 of 2 |
+| gpt-6-luna | 475 → 265 s | 608 → 328 s | −45% | 7.32 → 2.66 M | | 2 of 2 |
+| **All** | | | **at least −58%** | | | **5 of 6** |
+
+All six work in the six runs, against 34 of 36 with nothing. **The goal was missed.** Only Sonnet met the time, only luna the tokens, and
+Haiku did not use `get` in the second round. Read it with this:
+
+- Haiku read the offer twice and kept to `cpanm` and `gem`, for the request names CPAN and rubygems.org. The offer did not say that `get`
+  runs those same programs.
+- **With pkgpls Haiku read 75% more tokens and cost 45% more.** The most of it is in its second round, 53 commands, that tried http3 with a
+  client of its own. In the first round it also gave 24 commands after `get`.
+- Sonnet spent 250 s of its second round after `get`, most of them on http3, and it told its user of a fault that it found there.
+- luna looked for R with `command -v`, that prints nothing, and so heard of `get` only after it had installed R by hand, in both rounds.
+- The runs with nothing are those of the hook alone, above, of the same day and machine. They were not run again.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
