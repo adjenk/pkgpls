@@ -12,6 +12,7 @@ _FORMAT = "\\t".join(f"${{{name}}}" for name in _FIELDS) + "\\n"
 _INSTALLED = ["dpkg-query", "-W", f"-f={_FORMAT}"]
 _SHOW = ["apt-cache", "show", "--no-all-versions"]
 MAX_WAIT = 20  # seconds
+SMALL = 2_000_000  # bytes to download. A dictionary of hunspell has 280 thousand
 
 
 def _said(command: Sequence[str]) -> str:
@@ -64,3 +65,15 @@ def left_out(
         if name and re.search(r"^Architecture: all$", record, re.M):
             data.add(name[1])
     return {name: library for name, library in wanted.items() if name in data}
+
+
+def small(packages: Iterable[str], ask: Callable[[Sequence[str]], str] = _said) -> list[str]:
+    """Those of them that cost next to nothing. Every model installed the dictionary by hand."""
+    names = sorted(packages)
+    found = []
+    for record in ask([*_SHOW, *names]).split("\n\n") if names else ():
+        name = re.search(r"^Package: (\S+)$", record, re.M)
+        size = re.search(r"^Size: (\d+)$", record, re.M)
+        if name and size and name[1] in names and int(size[1]) <= SMALL:
+            found.append(name[1])
+    return found

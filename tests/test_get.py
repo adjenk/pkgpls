@@ -73,6 +73,7 @@ class System:
                 "past": lambda kind, name, here: None,
                 "tree": lambda names, **more: {},
                 "lacking_data": lambda packages: {},
+                "light": lambda packages: [],
                 "compiled_by_posit": lambda at, versions, r: set(),
                 **more,
             },
@@ -538,7 +539,18 @@ def test_the_first_help_says_what_changes_the_system(capsys):
         assert "--no-remove" in find_distro(name).install_command(["gcc"], unattended=True)
 
 
-def test_data_that_a_library_recommends_is_named_and_not_installed(tmp_path):
+def test_small_data_that_a_library_recommends_is_installed(tmp_path):
+    system = System(tmp_path, {"libtext-hunspell-perl": "cpan:Text::Hunspell"})
+    got = system.get(
+        "cpan:Text::Hunspell",
+        lacking_data=lambda packages: {"hunspell-en-us": "libhunspell-1.7-0"},
+        light=list,
+    )
+    assert "hunspell-en-us" in got.installed and not got.data
+    assert "  hunspell-en-us: data that libhunspell-1.7-0 recommends" in get.told(got)
+
+
+def test_large_data_that_a_library_recommends_is_named_and_not_installed(tmp_path):
     asked = []
 
     def lacking(packages):

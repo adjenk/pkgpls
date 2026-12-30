@@ -137,7 +137,9 @@ def tried(kind: str, name: str) -> str:
             _CODE_OF[name] = re.findall(r"^ ?pkgpls-code (.*)$", said, re.M)
             without = re.findall(r"^pkgpls-without ([\w.]+)", said, re.M)
             return f"{ran[1]} ran" + (
-                f", but for a part that wants cran:{' cran:'.join(without)}" if without else ""
+                f", without a part for {' and '.join(without)}, which it does not need"
+                if without
+                else ""
             )
         stops = re.search(r"^pkgpls-not (.{1,160})", said, re.M)
         # It wants another package, that it only suggests: this says nothing of it

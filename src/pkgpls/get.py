@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import IO
 
 from . import cpan, kept, posit
-from .data import left_out
+from .data import left_out, small
 from .distro import Distro
 from .memory import free
 from .older import Older, older
@@ -242,6 +242,7 @@ def get(
     past: Callable[[str, str, str], Older | None] = older,
     compiled_by_posit: Callable[[str, Mapping[str, str], str], set[str]] = posit.compiled,
     lacking_data: Callable[[Iterable[str]], dict[str, str]] = left_out,
+    light: Callable[[Iterable[str]], list[str]] = small,
     no_posit: bool = False,
     cache: Path | None = None,  # of what other runs compiled
     progress: IO[str] | None = None,
@@ -636,6 +637,10 @@ def get(
         if theirs:
             with got.timed("looking for data that is not here"):
                 got.data = lacking_data(theirs)
+                few = light(got.data)
+            for package in install(few) & set(few):
+                got.unasked.add(package)
+                got.why[package] = f"data that {got.data.pop(package)} recommends"
         for package in dict.fromkeys(got.installed):
             log.write(f"# {package}: {got.why.get(package, 'asked for, or a tool')}\n".encode())
         spent = ", ".join(f"{stage} {seconds:.0f} s" for stage, seconds in got.stages.items())
@@ -772,8 +777,7 @@ def told(got: Got) -> list[str]:
         lines.append(f"installed: {' '.join(dict.fromkeys(got.installed))}")
     lines += [f"  {package}: {got.why[package]}" for package in sorted(got.unasked)]
     lines += [
-        f"not installed: {package}, data that {library} recommends. Install it if what you do"
-        " needs it"
+        f"not installed: {package}, data that {library} recommends, and nothing here asked for it"
         for package, library in got.data.items()
     ]
     for one in got.wanted:
