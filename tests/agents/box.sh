@@ -154,25 +154,9 @@ fi
 inside() {
     (
         ulimit -v "${BOX_MEMORY:-2500000}" # KiB for one process: a build must not take the machine
-        # Real users, where newuidmap can give them: some tests of projects become `nobody` and look
-        # in /proc that they did. Without them who runs tests loses time that a real system does not take
-        users=()
-        if command -v newuidmap >/dev/null && command -v newgidmap >/dev/null; then
-            pipes=$(mktemp -d) && mkfifo "$pipes/info" "$pipes/go"
-            (
-                pid=$(timeout 10 sed -n 's/.*"child-pid": *\([0-9]*\).*/\1/p;/child-pid/q' "$pipes/info")
-                first() { awk -F: -v who="$(id -un)" '$1 == who {print $2; exit}' "$1"; }
-                newuidmap "$pid" 0 "$(id -u)" 1 1 "$(first /etc/subuid)" 65535 &&
-                    newgidmap "$pid" 0 "$(id -g)" 1 1 "$(first /etc/subgid)" 65535 &&
-                    echo >"$pipes/go"
-                rm -rf "$pipes"
-            ) &
-            users=(--unshare-user --info-fd 8 --userns-block-fd 9)
-            exec 8<>"$pipes/info" 9<>"$pipes/go"
-        fi
         # BOX_GROUP: the memory group that the box runs in, seen in it as a container sees its own.
         # What starts this from the background ignores signals, and the tests of a project ask for them
-        exec env --default-signal=HUP,INT,QUIT,PIPE bwrap "${users[@]}" --bind "$box/root" / \
+        exec env --default-signal=HUP,INT,QUIT,PIPE python3 -I "$here/users.py" bwrap --bind "$box/root" / \
             --ro-bind "$(readlink -f /etc/resolv.conf)" /etc/resolv.conf \
             --dev /dev --proc /proc --bind "$box/tmp" /tmp --unshare-all --share-net --uid 0 --gid 0 \
             ${desk:+--bind "$desk" /run/desk} ${BOX_GROUP:+--ro-bind "$BOX_GROUP" /sys/fs/cgroup} --cap-add ALL --die-with-parent --clearenv --setenv HOME /root --setenv LANG C.UTF-8 \
