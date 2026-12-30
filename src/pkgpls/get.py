@@ -41,7 +41,7 @@ from .runner import (
     say,
     tail,
 )
-from .sources import COMPILED
+from .sources import COMPILED, TAKES_SYSTEM
 from .survey import names_in, one_of_each, provider
 from .tried import RUBY_LOADS, manual, skipped_for, tried, usage
 from .turns import WAIT
@@ -416,10 +416,23 @@ def get(
             ):
                 ready_made = kind == "cran" and any(one.name in at_posit for one in mine)
                 at = repository if ready_made else CRAN
-                line = building(kind, [one.name for one in mine], python, jobs=jobs, at=at)
+                # libdeflate took 16 s with a copy of its own library, and 2 with the system's, that
+                # is there. If it does not build or load so, it is built the other way after this
+                linked = [
+                    one.name
+                    for one in mine
+                    if kind == "gem" and TAKES_SYSTEM in known.get((kind, one.name), Source()).asks
+                ]
+                if linked:
+                    option = TAKES_SYSTEM.partition(":")[2]
+                    line = [*building(kind, linked), "--", option]
+                    execute([*quicker(kind, jobs, folder), *line], part)
+                others = [one.name for one in mine if one.name not in linked]
+                line = building(kind, others, python, jobs=jobs, at=at)
                 if kind == "cpan" and jobs > 1:
                     cpan_together([one.name for one in mine], jobs, folder)
-                execute([*quicker(kind, jobs, folder), *line], part)
+                if others:
+                    execute([*quicker(kind, jobs, folder), *line], part)
                 part.seek(0)
                 said = part.read()
             failed = look(mine, KINDS[kind])

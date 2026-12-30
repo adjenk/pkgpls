@@ -55,6 +55,9 @@ def test_the_source_says_what_it_asks_for(pack):
 def test_a_gem_that_builds_its_library_with_cmake_says_so():
     files = {"ext/x/extconf.rb": "recipe = MiniPortileCMake.new('libdeflate', '1.18')\n"}
     assert "runs:cmake" in sources.names_of_source(_tar(files))
+    files["ext/x/extconf.rb"] += "unless arg_config('--use-system-libraries')\n"
+    names = sources.names_of_source(_tar(files))
+    assert "runs:cmake" not in names and sources.TAKES_SYSTEM in names
     files = {"ext/x/extconf.rb": "recipe = MiniPortile.new('libdeflate', '1.18')\n"}
     assert "runs:cmake" not in sources.names_of_source(_tar(files))
 

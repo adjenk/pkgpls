@@ -577,6 +577,27 @@ def test_what_an_r_package_calls_and_only_suggests_comes_if_it_is_ready(tmp_path
     assert "r-cran-json" not in system.get("cran:fw", light=lambda ones: []).installed
 
 
+@pytest.mark.parametrize("loads", [True, False])
+def test_a_gem_is_linked_with_the_library_of_the_system_if_it_takes_that(tmp_path, loads):
+    system = System(tmp_path, {}, builds=["gem:def"])
+    system.sources["gem", "def"] = Source(["zlib.h", get.TAKES_SYSTEM])
+    real = system.execute
+
+    def execute(argv, log):
+        if argv[-1] == "--use-system-libraries" and loads:
+            system.here.add("gem:def")
+        elif argv[-1] == "pf2":
+            system.here.add("gem:pf2")
+        return real(argv, log)
+
+    got = system.get("gem:def", "gem:pf2", wide=2, execute=execute)
+    assert origins(got) == {"gem:def": "rubygems.org", "gem:pf2": "rubygems.org"}
+    lines = [" ".join(line) for line in system.lines if "gem" in line]
+    assert lines[0].endswith("gem install --no-document def -- --use-system-libraries")
+    assert lines[1].endswith("gem install --no-document pf2")
+    assert bool(system.built) is not loads  # the way of before, where that did not do
+
+
 def test_what_its_tests_skip_without_is_installed_and_they_run_again(tmp_path):
     offers = {"libdbd-sqlite3-perl": "perl:DBD::SQLite"}
     system, runs = System(tmp_path, offers, builds=["cpan:Punk"]), []

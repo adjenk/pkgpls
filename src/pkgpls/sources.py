@@ -104,6 +104,7 @@ _PROGRAM = re.compile(
 )
 # The same, called by the project's own setup.py: the build stops without them
 RUNS = "runs:"
+TAKES_SYSTEM = "takes:--use-system-libraries"  # an option of a gem, instead of a copy of its own
 _CALL = r"(?:\bwhich|\b(?:run|call|check_call|check_output|Popen|system))\(\s*[\[(]?\s*f?['\"]"
 _FIRST = r"\[\s*['\"](?=\w+['\"],\s*(?:['\"]-|[a-z_]))"  # and options, or a variable
 _RUNS = re.compile(rf"(?:{_CALL}|{_FIRST})(cmake|msgfmt)(?=['\" ])")
@@ -361,7 +362,10 @@ def names_of_source(archive: bytes) -> list[str]:
         if path.suffix == ".rb" and _RUNS_AUTOTOOLS.search(text):
             names["bin:autoreconf"] = None
         # The gem libdeflate names CMake only so, and its build stopped at the first try
-        if path.suffix == ".rb" and "MiniPortileCMake.new" in text:
+        # It can also be linked with the library of the system, and then runs no CMake
+        if path.suffix == ".rb" and "--use-system-libraries" in text:
+            names[TAKES_SYSTEM] = None
+        elif path.suffix == ".rb" and "MiniPortileCMake.new" in text:
             runs.add("cmake")
         if text.startswith(_BY_CYTHON_0) and path.with_suffix(".pyx") in files:
             names[OLD_CYTHON] = None
