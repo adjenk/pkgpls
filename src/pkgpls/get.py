@@ -76,6 +76,7 @@ _SAYS_VERSION = {
 }
 AT_ONCE = 60  # packages in one question to the package manager
 MAX_READ = 40  # sources of what others bring
+MANY_OF_CPAN = 8  # to build one after another, so that they begin before the packages of R come
 _OF_SYSTEM = ("/usr/bin/", "/bin/", "/usr/sbin/")
 
 # How each distribution names them: {} as it is written, {low} in small letters, {dash} without the
@@ -476,18 +477,25 @@ def get(
             brings = {ready_name(Wanted(*b), distro) for b in source.brings if is_named(b)}
             return {*brings, *packages_for("cran", name, source, distro)} <= set(got.installed)
 
-        def of_r_first(ones: Sequence[Wanted]) -> Future[bytes]:
-            """R takes the longest to compile, so its packages are installed first, and it compiles
-            while those of the other languages are. gpt-6.3-astra did so alone."""
-            tools = {f"bin:{_PROGRAMS['cran']}"}
+        def these_first(ones: Sequence[Wanted]) -> Future[bytes]:
+            """What takes the longest to compile has its packages installed first, and compiles
+            while those of the others are. gpt-6.3-astra did so alone, with R."""
+            kinds = list(dict.fromkeys(one.kind for one in ones))
+            tools = {f"bin:{_PROGRAMS[kind]}" for kind in kinds}
             packages = ahead(ones, tools)
             lacking = [name for name in tools if not where(name.partition(":")[2])]
             install([*packages, *(provider(name, distro) for name in lacking)])
             say(progress, f"compiling while the rest is installed: {' '.join(map(str, ones))}")
 
             def build_them() -> bytes:
-                with got.timed("builds of R, beside the rest"):
-                    return compiled("cran", ones)
+                def of(kind: str) -> bytes:
+                    return compiled(kind, [one for one in ones if one.kind == kind])
+
+                with (
+                    got.timed("builds beside the rest"),
+                    ThreadPoolExecutor(len(kinds)) as builders,
+                ):
+                    return b"".join(builders.map(of, kinds))
 
             pool = ThreadPoolExecutor(1)
             building_them = pool.submit(build_them)
@@ -572,6 +580,28 @@ def get(
                         packages |= {HEADERS_OF_R.get(distro.name, "")}
             return packages
 
+        looked_at: set[str] = set()
+
+        def with_their_data() -> None:
+            """What the libraries of the projects recommend and is only data. Of the projects, for
+            a compiler and its like have libraries that nobody asked about."""
+            theirs = [
+                p
+                for p in dict.fromkeys(got.installed)
+                if (p in offers or p in got.why) and p not in looked_at
+            ]
+            looked_at.update(theirs)
+            if not theirs:
+                return
+            with got.timed("looking for data that is not here"):
+                data = lacking_data(theirs)
+                few = light(data)
+            for package in install(few) & set(few):
+                got.unasked.add(package)
+                got.why[package] = f"data that {data.pop(package)} recommends"
+                looked_at.add(package)
+            got.data |= data
+
         def look_up(names: Sequence[str]) -> list[Check]:
             """What the package manager says of them. Its index is brought once: a name that is
             not there after that is not there."""
@@ -626,14 +656,22 @@ def get(
                 at_posit |= compiled_by_posit(repository, versions, version_of_r)
         slow = [one for one in of_r if {one.name, *versions} - at_posit]
         beside = None
-        if slow and others and (wide or min(languages_at_once(), room())) > 1:
-            beside = of_r_first(of_r)
-            rest = [one for one in rest if one not in of_r]
+        several = (wide or min(languages_at_once(), room())) > 1
+        first = of_r if slow and others else []
+        # R brings 50 s of packages, and 22 distributions of CPAN waited for them
+        of_cpan = [one.name for one in rest if one.kind == "cpan"]
+        waits_for_r = f"bin:{_PROGRAMS['cran']}" in needs
+        if several and waits_for_r and of_cpan and len(deeper(of_cpan)[1]) >= MANY_OF_CPAN:
+            first = [one for one in rest if one.kind in ("cpan", "gem")]
+        if several and first:
+            beside = these_first(first)
+            rest = [one for one in rest if one not in first]
         with turn:
             before = ahead(rest, needs) if rest else set()
             lacking = (name for name in needs if not where(name.partition(":")[2]))
             tools = (provider(name, distro) for name in lacking)
             entered = install([*offers, *packed, *before, *tools])
+            with_their_data()
         for bundle in bundles:
             day = time.strftime("%Y-%m-%d", time.localtime(bundle.made))
             ones = [one for one in left if one.kind == bundle.kind and one.name in bundle.names]
@@ -645,7 +683,7 @@ def get(
             make(loading(one, python))
             look([one], f"{distro.id}, ready")
         left = [one for one in left if one.error or not one.origin]
-        left = [one for one in left if not beside or one not in of_r]
+        left = [one for one in left if not beside or one not in first]
         if not python:
             for one in left:
                 if one.kind == "pypi":
@@ -682,15 +720,7 @@ def get(
                     got.why.setdefault(package, f"{named_by[package]}, for tests of {one}")
                     again += [one] * (one not in again)
             list(pool.map(tries, again))
-        # Of the projects, for a compiler and its like have libraries that nobody asked about
-        theirs = [p for p in dict.fromkeys(got.installed) if p in offers or p in got.why]
-        if theirs:
-            with got.timed("looking for data that is not here"):
-                got.data = lacking_data(theirs)
-                few = light(got.data)
-            for package in install(few) & set(few):
-                got.unasked.add(package)
-                got.why[package] = f"data that {got.data.pop(package)} recommends"
+        with_their_data()  # of what came after the first look
         for package in dict.fromkeys(got.installed):
             log.write(f"# {package}: {got.why.get(package, 'asked for, or a tool')}\n".encode())
         spent = ", ".join(f"{stage} {seconds:.0f} s" for stage, seconds in got.stages.items())

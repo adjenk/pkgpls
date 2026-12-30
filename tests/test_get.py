@@ -184,6 +184,31 @@ def test_r_compiles_while_the_packages_of_the_others_are_installed(tmp_path):
     assert "r-base-core" in first and "ruby-dev" not in first
 
 
+def test_many_of_cpan_compile_while_the_packages_of_r_are_installed(tmp_path):
+    system = System(tmp_path, {})
+    real, began, installed = system.execute, threading.Event(), threading.Event()
+    many = {f"M{i}": set() for i in range(get.MANY_OF_CPAN)}
+
+    def execute(argv, log):
+        if "cpanm" in argv and argv[-1] == "Punk":
+            began.set()
+            assert installed.wait(10)  # it is still compiling when the packages of R come
+            system.here.add("cpan:Punk")
+        elif "install" in argv and "r-base-core" in argv:
+            assert began.wait(10)
+            installed.set()
+        elif "Rscript" in argv:
+            system.here.add("cran:fw")
+        return real(argv, log)
+
+    system.execute = execute
+    tree = lambda names, **more: many | {"Punk": set(many)}  # noqa: E731
+    got = system.get("cran:fw", "cpan:Punk", wide=2, tree=tree)
+    assert origins(got) == {"cran:fw": "CRAN", "cpan:Punk": "CPAN"} and not system.built
+    first = next(line for line in system.lines if "install" in line)
+    assert "cpanminus" in first and "r-base-core" not in first
+
+
 def test_what_a_library_is_linked_with_comes_when_its_package_does_not_say_it(tmp_path):
     system = System(tmp_path, {"r-cran-rcurl": "cran:RCurl"})
     # As if it did not help: it is asked for once
