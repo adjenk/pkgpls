@@ -1,0 +1,31 @@
+{
+  "name": "pkgpls",
+  "version": "0.5.9",
+  "description": "When a command or a build fails for a missing Linux library, header, module or program, names the package, checks that it comes from the distribution's signed repositories, and gives the agent the install command.",
+  "author": {
+    "name": "lucas-gonzales-dev",
+    "url": "https://github.com/lucas-gonzales-dev"
+  },
+  "homepage": "https://github.com/lucas-gonzales-dev/pkgpls",
+  "repository": "https://github.com/lucas-gonzales-dev/pkgpls",
+  "license": "MIT",
+  "keywords": [
+    "linux",
+    "packages",
+    "dependencies",
+    "apt",
+    "dnf",
+    "supply-chain",
+    "mcp"
+  ],
+  "hooks": "./.codex-plugin/hooks.json",
+  "mcpServers": {
+    "pkgpls": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "PATH=\"$PATH:$HOME/.local/bin\"; command -v pkgpls >/dev/null && exec pkgpls mcp; command -v uvx >/dev/null && exec uvx pkgpls mcp; exec pipx run pkgpls mcp"
+      ]
+    }
+  }
+}

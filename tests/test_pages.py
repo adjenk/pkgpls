@@ -16,7 +16,11 @@ README = (ROOT / "README.md").read_text()
 def test_every_manifest_has_this_version():
     server = json.loads((ROOT / "server.json").read_text())
     versions = [server["version"], *(package["version"] for package in server["packages"])]
-    for name in (".claude-plugin/plugin.json", "gemini-extension.json"):
+    for name in (
+        ".claude-plugin/plugin.json",
+        ".codex-plugin/plugin.json",
+        "gemini-extension.json",
+    ):
         versions.append(json.loads((ROOT / name).read_text())["version"])
     assert set(versions) == {VERSION}
     assert len(server["description"]) <= 100  # the registry's limit
@@ -72,3 +76,14 @@ def test_the_plugin_finds_what_pipx_installed_when_path_lacks_it(tmp_path):
     env["HOME"] = "/nonexistent"
     quiet = subprocess.run(commands[1], env=env, capture_output=True, text=True)
     assert (quiet.returncode, quiet.stdout, quiet.stderr) == (0, "", "")
+
+
+def test_codex_gets_the_same_hooks_and_server_as_claude_code():
+    claude = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
+    codex = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
+    hooks = json.loads((ROOT / codex["hooks"]).read_text())["hooks"]
+    assert codex["mcpServers"] == claude["mcpServers"]
+    assert set(hooks) == {"PreToolUse", "PostToolUse"}  # Codex has no event only for failures
+    for event, [entry] in hooks.items():
+        assert entry["matcher"] == "^Bash$"
+        assert entry["hooks"] == claude["hooks"][event][0]["hooks"]

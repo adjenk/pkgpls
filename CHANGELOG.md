@@ -182,6 +182,7 @@ for, in that build only: the header it forgot, or as a warning what other system
 
 What a build gets for itself alone, and is told about in the report, now also covers:
 
+- A plugin for OpenAI's Codex, with the hooks and the MCP server: no more editing of `config.toml`.
 - `get` takes the packages of R that the distribution does not have as Posit compiled them for the system, and
   says so. `--no-posit` or `PKGPLS_NO_POSIT=1` compiles them, and what does not load is compiled from CRAN.
 - `get` compiles the packages of R while those of the other languages are installed, and more files at once.

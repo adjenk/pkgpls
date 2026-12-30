@@ -617,23 +617,19 @@ Claude Code without the plugin:
 claude mcp add pkgpls -- pkgpls mcp
 ```
 
-Codex, in `~/.codex/config.toml`:
+Codex, with the hooks and the MCP server:
 
-```toml
-[mcp_servers.pkgpls]
-command = "pkgpls"
-args = ["mcp"]
-
-[[hooks.PostToolUse]]
-matcher = "^Bash$"
-[[hooks.PostToolUse.hooks]]
-type = "command"
-command = "pkgpls hook"
-timeout = 60
+```bash
+codex plugin marketplace add lucas-gonzales-dev/pkgpls && codex plugin add pkgpls@pkgpls
 ```
 
-The hook is the part that matters: in our runs the GPT models used the MCP server when asked to, but
-did not call it on their own. Codex asks you to review a new hook before it runs: type `/hooks`.
+The hooks are the part that matters: in our runs the GPT models used the MCP server when asked to, but
+did not call it on their own. One names the package in the output of the command that failed, the other
+stops an install of a name that does not exist before it runs. They need the `pkgpls` program
+(`pipx install pkgpls`), and Codex asks you to review new hooks before they run: type `/hooks`.
+
+What it costs: the instructions and the five tools are some 5,600 characters, about 1,400 tokens in each
+conversation. An agent that loads the tools only when it needs them pays some 300 at the start.
 
 Cursor and VS Code in one click (needs [uv](https://docs.astral.sh/uv/)):
 

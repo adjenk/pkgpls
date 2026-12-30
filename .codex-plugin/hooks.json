@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "IN=$(cat); case $IN in *install*|*zypper*|*pacman*) ;; *) exit 0 ;; esac; PATH=\"$PATH:$HOME/.local/bin\"; command -v pkgpls-hook >/dev/null 2>&1 || exit 0; printf %s \"$IN\" | pkgpls-hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"$PATH:$HOME/.local/bin\"; command -v pkgpls-hook >/dev/null 2>&1 || exit 0; exec pkgpls-hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
