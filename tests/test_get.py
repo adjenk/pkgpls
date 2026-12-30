@@ -495,7 +495,7 @@ def test_a_module_that_the_distribution_has_is_taken_from_it_at_any_depth(tmp_pa
     def tree(names, lacks=None):
         if lacks:
             assert lacks({"DBIx::Loop": "0", "DBI": "1.6"}) == {"DBIx::Loop"}
-        return {"Punk": {"DBIx::Loop"}, "DBIx::Loop": set(), "Eshu": set()} if not lacks else {}
+        return {"Punk": {"DBIx::Loop"}, "DBIx::Loop": set(), "Eshu": set()}
 
     real = system.execute
 
@@ -504,7 +504,14 @@ def test_a_module_that_the_distribution_has_is_taken_from_it_at_any_depth(tmp_pa
             system.here.add("cpan:Punk")
         return real(argv, log)
 
+    system.sources["cpan", "Eshu"] = Source(["expat.h", "-lexpat"])
     got = system.get("cpan:Punk", wide=2, tree=tree, execute=execute)
+    # What a module that it brings wants is there before the first build, and it is not built twice
+    order = [" ".join(line) for line in system.lines]
+    headers = next(i for i, line in enumerate(order) if "libexpat1-dev" in line)
+    assert headers < next(
+        i for i, line in enumerate(order) if "cpanm" in line and "--notest" in line
+    )
     assert "libdbi-perl" in got.installed
     # The tests of what was asked for are run where cpanm built it, and the others' folders go away
     apart = {line[-1]: any("CPANM_HOME" in w for w in line) for line in system.lines}

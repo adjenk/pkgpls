@@ -459,10 +459,12 @@ def get(
                 for said in pool.map(one_language, dict.fromkeys(one.kind for one in ones)):
                     log.write(said)
 
-        def deeper(names: Sequence[str]) -> set[tuple[str, str]]:
+        def deeper(names: Sequence[str]) -> tuple[set[tuple[str, str]], set[str]]:
             """The modules of the distribution that these bring, at any depth: DBI was compiled for
-            Punk::OAuth2, that brings Punk, that brings DBIx::Loop, that brings it."""
+            Punk::OAuth2, that brings Punk, that brings DBIx::Loop, that brings it. And those that
+            have to be built, one of each distribution."""
             offered: set[tuple[str, str]] = set()
+            built: set[str] = set()
 
             def not_offered(asked: Mapping[str, str]) -> set[str]:
                 there = {name for name in asked if provider(f"perl:{name}", distro)}
@@ -471,8 +473,8 @@ def get(
 
             if names:
                 with got.timed("reading what CPAN's bring"):
-                    tree(names, lacks=not_offered)
-            return offered
+                    built.update(tree(names, lacks=not_offered))
+            return offered, built - set(names)
 
         def ahead(rest: Sequence[Wanted], needs: set[str]) -> set[str]:
             """The packages that their sources ask for, and what the distribution has of what they
@@ -485,8 +487,10 @@ def get(
                     needs.add("bin:make")
             sources = sources_of([(one.kind, one.name) for one in rest])
             brought = {b for source in sources.values() for b in source.brings if is_named(b)}
+            built: set[str] = set()
             if not newest and is_of_system("cpan"):
-                brought |= deeper([one.name for one in rest if one.kind == "cpan"])
+                offered, built = deeper([one.name for one in rest if one.kind == "cpan"])
+                brought |= offered
             brought -= set(sources)
             names = {}
             if not newest:
@@ -496,6 +500,8 @@ def get(
             there = {c.package for c in checks if c.verdict == OFFICIAL}
             # What R brings itself is compiled too. Of the others only the first level is known
             more = [b for b in brought if b[0] == "cran" and names.get(b) not in there]
+            # Fetch, that Punk::OAuth2 brings, wants the headers of OpenSSL: it was built twice
+            more += [("cpan", name) for name in sorted(built)]
             sources |= sources_of(more[:MAX_READ])
             # What a module of CPAN brings can be C where the module is not
             if any(b[0] == "cpan" and names.get(b) not in there for b in brought):
