@@ -233,11 +233,20 @@ def test_an_install_of_many_recommended_packages_is_stopped_once(monkeypatch, tm
 
     out = ask("apt-get install -y r-base")["hookSpecificOutput"]
     assert out["permissionDecision"] == "deny"
-    assert "1536 packages, and 1356 of them" in out["permissionDecisionReason"]
+    assert "1536 packages, and 1356 of them, 0 MB, are" in out["permissionDecisionReason"]
     assert "it brings 180" in out["permissionDecisionReason"]
     assert ask("apt-get install -y r-base") is None  # sent again, they are wanted
     asked.clear()
     assert ask("apt-get install -y --no-install-recommends r-base") is None and not asked
+
+
+def test_a_few_recommended_packages_that_are_large_are_said_too():
+    def run(argv):
+        few = 250 if "--no-install-recommends" in argv else 363
+        return "'http://deb.debian.org/x_1_all.deb' x_1_all.deb 900000 SHA256:0\n" * few
+
+    said = before.recommended("apt install r-base", ["r-base"], "apt", run)
+    assert "it brings 363 packages, and 113 of them, 102 MB, are only recommended" in said
 
 
 def test_an_install_of_a_few_packages_is_not_stopped_for_the_recommended_ones():

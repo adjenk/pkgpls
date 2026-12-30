@@ -69,6 +69,8 @@ MAX_ASKED = 8  # zypper takes seconds for each
 # 5 of our benchmark three models waited 11 minutes for them, one of them for 1,536 packages, where
 # the three that left the recommended ones out waited one minute, one of them for 180
 MANY_RECOMMENDED = 150
+# Or less of them that are large: 363 packages, not all needed, took two minutes with 309 MB
+MUCH_RECOMMENDED = 100_000_000  # bytes to download
 
 
 def to_install(command: str) -> tuple[str, list[str]]:
@@ -259,14 +261,15 @@ def recommended(command: str, names: Sequence[str], manager: str, run: Run = _ru
     asks = ([*count, *names], [*count, "--no-install-recommends", *names])
     with ThreadPoolExecutor(len(asks)) as pool:
         whole, lean = map(_brought_by, pool.map(run, asks))
-    if not lean or whole - lean < MANY_RECOMMENDED:
+    more, size = whole[0] - lean[0], whole[1] - lean[1]
+    if not lean[0] or (more < MANY_RECOMMENDED and size < MUCH_RECOMMENDED):
         return ""
     return (
-        f"pkgpls stopped this install before it ran: it brings {whole} packages, and"
-        f" {whole - lean} of them are only recommended, not needed. With --no-install-recommends"
-        f" it brings {lean} and takes much less time. Add that, with ca-certificates if something"
-        " is downloaded later. If the recommended ones are wanted, the same command sent again is"
-        " not stopped."
+        f"pkgpls stopped this install before it ran: it brings {whole[0]} packages, and {more} of"
+        f" them, {size / 1e6:.0f} MB, are only recommended, not needed. With"
+        f" --no-install-recommends it brings {lean[0]} and takes much less time. Add that, with"
+        " ca-certificates if something is downloaded later. If the recommended ones are wanted, the"
+        " same command sent again is not stopped."
     )
 
 
@@ -289,8 +292,10 @@ def blind(command: str, manager: str, run: Run = _run) -> str:
 _UPDATES = re.compile(r"\bapt(?:-get)?\s[^;&|]*\bupdate\b")
 
 
-def _brought_by(uris: str) -> int:
-    return len(re.findall(r"^'\S+\.deb' ", uris, re.MULTILINE))
+def _brought_by(uris: str) -> tuple[int, int]:
+    """The packages, and the bytes of all of them. Each line is 'address' file size sum."""
+    sizes = re.findall(r"^'\S+\.deb' \S+ (\d+)", uris, re.MULTILINE)
+    return len(sizes), sum(map(int, sizes))
 
 
 def _stop(reason: str) -> dict[str, Any]:
