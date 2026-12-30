@@ -409,7 +409,8 @@ def test_a_build_of_many_files_uses_the_processors(monkeypatch, tmp_path):
     env, jobs, flags = get.quicker("cran", 3, str(tmp_path))
     assert (env, jobs) == ("env", "MAKEFLAGS=-j3")
     assert "CXX17FLAGS += -g0" in Path(flags.partition("=")[2]).read_text()
-    assert get.quicker("gem", 3, str(tmp_path)) == ["env", "MAKEFLAGS=-j3"]
+    assert get.quicker("gem", 3, "") == ["env", "MAKEFLAGS=-j3 -- debugflags=-g0"]
+    assert get.quicker("cpan", 3, "") == ["env", "MAKEFLAGS=-j3 -- PERLTYPE=-g0"]
     assert get.quicker("cran", 1, str(tmp_path)) == []
     (tmp_path / ".R").mkdir()
     (tmp_path / ".R/Makevars").write_text("CFLAGS = -O3")  # the user's own flags stay

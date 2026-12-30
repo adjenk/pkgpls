@@ -393,7 +393,8 @@ def get(
                 # Its log and its sources, apart from the others'. Those of what was asked for stay
                 # where cpanm keeps them, for their own tests are run from there
                 home = tempfile.mkdtemp(dir=folder)
-                own = [] if name in names else [f"PERL_CPANM_HOME={home}"]
+                own = [f"MAKEFLAGS={_WITHOUT_DEBUG['cpan']}"]
+                own += [] if name in names else [f"PERL_CPANM_HOME={home}"]
                 since = time.monotonic()
                 with Path(home, "said").open("wb") as said:
                     execute(["env", *own, *building("cpan", [name])], said)
@@ -730,7 +731,7 @@ def quicker(kind: str, most: int, folder: str) -> list[str]:
     another it left three processors of four with nothing to do."""
     if most < 2:
         return []
-    said = [f"MAKEFLAGS=-j{most}"] if kind != "pypi" else []
+    said = [f"MAKEFLAGS=-j{most}{_WITHOUT_DEBUG.get(kind, '')}"] if kind != "pypi" else []
     own = "R_MAKEVARS_USER" in os.environ or (Path.home() / ".R/Makevars").exists()
     if kind == "cran" and not own:
         flags = Path(folder, "Makevars")
@@ -739,6 +740,9 @@ def quicker(kind: str, most: int, folder: str) -> list[str]:
     return ["env", *said] if said else []
 
 
+# Debian's Perl compiles with -g too, and Ruby with -ggdb3. PERLTYPE is empty, and comes after the
+# flags that a module chooses for itself, which stay as they are; so does what a gem adds to CFLAGS
+_WITHOUT_DEBUG = {"cpan": " -- PERLTYPE=-g0", "gem": " -- debugflags=-g0"}
 # R of Debian compiles with -g, and that is a third of the time and the memory of a file of C++
 _NO_DEBUG = "".join(
     f"{flags} += -g0\n"
