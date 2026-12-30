@@ -121,3 +121,41 @@ def test_the_example_of_r_that_ran_is_shown(monkeypatch):
     assert tried.tried("cran", "SuperGauss") == "its own example T ran"
     lines = ["library(SuperGauss)", "Tz <- Toeplitz$new(acf = acf)", "dim(Tz)"]
     assert tried.usage("cran", "SuperGauss") == lines
+
+
+@pytest.mark.parametrize(
+    ("code", "runs"),
+    [
+        ("require 'deflate'\nz = Deflate.pack('Hello, World!')\nDeflate.unpack(z)", True),
+        ("require 'deflate'\nrequire 'rack'\nDeflate.pack('a')", False),  # another project
+        ("require 'deflate'\nFile.open('x')", False),
+        ("require 'deflate'\nDeflate.read('/etc/passwd')", False),
+        ("require 'deflate'\nDeflate::Server.new.run", False),
+        ("require 'deflate'\nputs `ls`", False),
+        ("require 'deflate'\nDeflate.fetch 'https://a.example'", False),
+        ("require 'deflate'", False),  # that it loads is known
+    ],
+)
+def test_the_code_of_a_readme_is_run_only_if_it_calls_nothing_but_the_gem(
+    monkeypatch, tmp_path, code, runs
+):
+    readme, ran = tmp_path / "README.md", []
+    readme.write_text(f"```ruby\n{code}\n```\n")
+    monkeypatch.setattr(tried, "manual", lambda kind, name: str(readme))
+
+    def said(argv, *more):
+        ran.append(argv)
+        return 0, '\npkgpls-ran\npkgpls-gives "Hello, World!"\n'
+
+    monkeypatch.setattr(tried, "_said", said)
+    assert tried.tried("gem", "deflate") == ("the example of its README ran" if runs else "")
+    assert bool(ran) is runs
+    if runs:
+        assert tried.usage("gem", "deflate")[-1] == '#=> "Hello, World!"'
+
+
+def test_what_the_example_of_r_printed_is_shown(monkeypatch):
+    said = "pkgpls-code jq(x)\n\npkgpls-gives [1] 7\n\npkgpls-ran its own example jq\n"
+    monkeypatch.setattr(tried, "_said", lambda argv, name, folder: (0, said))
+    assert tried.tried("cran", "jqx") == "its own example jq ran"
+    assert tried.usage("cran", "jqx") == ["library(jqx)", "jq(x)", "#=> [1] 7"]

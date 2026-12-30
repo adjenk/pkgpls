@@ -24,27 +24,42 @@ MAX_SAID = 1 << 20
 MAX_LINES, MAX_WIDE = 12, 110  # of a manual
 _NAME = "PKGPLS_NAME"
 _CODE_OF: dict[str, list[str]] = {}  # of the example that ran, for each package of R
+_GAVE: dict[str, list[str]] = {}  # the last lines that an example printed
 
-# The help that has the name of the package comes first, and then the others until one runs. What
+# The help that has the name of the package comes first, and then those that use most of it, until
+# one runs: of glpsol it was glpk_version(), and no agent took that for its work. What it prints is
+# shown, for Haiku 5.5 tried by hand all that was only said to have run. What
 # their authors do not run by default, \\dontrun and \\donttest, is not run here either
 _R_TRIES = """
 p <- Sys.getenv("PKGPLS_NAME"); suppressPackageStartupMessages(library(p, character.only = TRUE))
 grDevices::pdf(NULL); why <- NULL; tries <- 0
 db <- tools::Rd_db(p); names(db) <- sub("[.]Rd$", "", names(db))
-for (one in unique(c(intersect(p, names(db)), names(db)))) {
+codes <- list(); much <- numeric()
+for (one in names(db)) {
   code <- tempfile()
   tools::Rd2ex(db[[one]], code, commentDontrun = TRUE, commentDonttest = TRUE)
   if (!file.exists(code)) next
   lines <- tryCatch(parse(code), error = function(e) NULL)
   uses <- intersect(all.names(lines), getNamespaceExports(p))
-  if (!length(uses) || (tries <- tries + 1) > 5) next
-  failed <- tryCatch({ setTimeLimit(elapsed = 6, transient = TRUE)
-    capture.output(suppressWarnings(suppressMessages(source(code, new.env(globalenv())))))
-    NULL }, error = conditionMessage)
+  if (!length(uses)) next
+  codes[[one]] <- code; much[[one]] <- (one == p) * 1000 + length(uses) + min(length(lines), 9) / 10
+}
+gives <- character()
+run <- function(code, shows) tryCatch({ setTimeLimit(elapsed = 6, transient = TRUE)
+  gives <<- capture.output(suppressWarnings(suppressMessages(
+    source(code, new.env(globalenv()), print.eval = shows))))
+  NULL }, error = conditionMessage)
+for (one in names(sort(-much))) {
+  if ((tries <- tries + 1) > 5) break
+  code <- codes[[one]]
+  failed <- run(code, TRUE)
+  if (!is.null(failed)) failed <- run(code, FALSE)  # what prints it can be only suggested
   setTimeLimit()
   if (is.null(failed)) {
     code <- readLines(code, warn = FALSE); code <- code[!grepl("^(###|[[:space:]]*#|$)", code)]
     cat("\\n", paste0("pkgpls-code ", head(code, 12), "\\n"), sep = "")
+    gives <- substr(gives[nzchar(trimws(gives))], 1, 90)
+    cat("\\n", paste0("pkgpls-gives ", utils::tail(gives, 3), "\\n")[length(gives) > 0], sep = "")
     asks <- unlist(regmatches(code, gregexpr("requireNamespace[(][\\"'][A-Za-z0-9.]+", code)))
     for (other in unique(gsub("^.*[\\"']", "", asks)))
       if (!nzchar(system.file(package = other))) cat("\\npkgpls-without", other, "\\n")
@@ -137,11 +152,14 @@ def _said(argv: Sequence[str], name: str, folder: str | Path, most: float = 15) 
 
 def tried(kind: str, name: str) -> str:
     """What was run and how it ended, or nothing if it brings nothing to run in a short time."""
+    if kind == "gem":
+        return _of_readme(name)
     if kind == "cran":
         with tempfile.TemporaryDirectory(prefix="pkgpls-try-") as folder:
             _, said = _said(["Rscript", "-e", _R_TRIES], name, folder)
         if ran := re.search(r"^pkgpls-ran (.{1,80}?) *$", said, re.M):
             _CODE_OF[name] = re.findall(r"^ ?pkgpls-code (.*)$", said, re.M)
+            _GAVE[name] = re.findall(r"^ ?pkgpls-gives (.*)$", said, re.M)
             without = re.findall(r"^pkgpls-without ([\w.]+)", said, re.M)
             return f"{ran[1]} ran" + (
                 f", but for a part that works only with {' and '.join(without)}, which it suggests:"
@@ -161,6 +179,38 @@ def tried(kind: str, name: str) -> str:
 _WANTED_BY: dict[str, list[str]] = {}
 _MODULE = re.compile(r"\b(?:[A-Z]\w*(?:::\w+)+|DBI)\b")
 MAX_WANTED = 4
+
+
+# The first code of a README is run if all it does is to call the gem: nothing of files, of other
+# programs, of the network or of what stays running. http3's begins a server
+_REACHES_OUT = re.compile(
+    r"`|%x|\$|\.\.\.|://|[\"'][^\"'\n]*/[^\"'\n]*[\"']|\b(?:File|IO|Dir|Pathname|FileUtils|Tempfile"
+    r"|Kernel|Process|Net|URI|ENV|ARGV|Thread|Signal|Rails|ActiveRecord|system|exec|spawn|fork|open"
+    r"|eval|load|require_relative|gets|sleep|loop|at_exit|exit|abort|trap|\w*(?i:http|tcp|udp|socket"
+    r"|server|client|connect|listen|bind|delete|remove|unlink|write|save|start|run|path|host)\w*)\b"
+)
+_RUNS_README = """x = TOPLEVEL_BINDING.eval(ENV["PKGPLS_CODE"])
+puts "", "pkgpls-ran", "pkgpls-gives #{x.inspect[0, 90].tr("\\n", " ")}"
+"""
+
+
+def _of_readme(name: str) -> str:
+    code: list[str] = []
+    if path := manual("gem", name):
+        with contextlib.suppress(OSError):
+            code = _example(Path(path).read_text(errors="replace"))
+    names = {name, name.replace("-", "/"), name.replace("-", "_"), name.removeprefix("ruby-")}
+    asked = {word for line in code for word in re.findall(r"^\s*require\s+[\"']([^\"']+)", line)}
+    rest = "\n".join(line for line in code if not re.match(r"\s*(?:require\b|#)", line))
+    if not rest.strip() or not asked <= names or _REACHES_OUT.search(rest):
+        return ""
+    with tempfile.TemporaryDirectory(prefix="pkgpls-try-") as folder:
+        run = ["env", "PKGPLS_CODE=" + "\n".join(code), "ruby", "-e", _RUNS_README]
+        status, said = _said(run, name, folder, MAX_TESTS)
+    if status or not re.search(r"^pkgpls-ran$", said, re.M):
+        return ""  # it is not known whose fault it is, and the code is shown
+    _GAVE[name] = re.findall(r"^pkgpls-gives (.*)$", said, re.M)
+    return "the example of its README ran"
 
 
 def skipped_for(name: str) -> list[str]:
@@ -235,7 +285,7 @@ def usage(kind: str, name: str) -> list[str]:
     after `get` gpt-6-luna read the manuals of two Perl modules in six commands, and Haiku 5.5 took
     ten to learn three packages of R. Of those it is the example that ran."""
     if kind == "cran" and (code := _CODE_OF.get(name)):
-        return _short([f"library({name})", *code])
+        return [*_short([f"library({name})", *code]), *_gave(name)]
     if kind == "cpan" and (path := manual(kind, name)):
         with contextlib.suppress(OSError):
             return _short(_synopsis(Path(path).read_text(errors="replace")))
@@ -243,12 +293,16 @@ def usage(kind: str, name: str) -> list[str]:
         if path := manual(kind, name):
             with contextlib.suppress(OSError):
                 if shown := _example(Path(path).read_text(errors="replace")):
-                    return _short(shown)
+                    return [*_short(shown), *_gave(name)]
         script = "before = Object.constants\n" + RUBY_LOADS.format(name) + _RUBY_HAS
         _, said = _said(["ruby", "-e", script], name, "/")
         needs = re.findall(r"^pkgpls-require (\S+)$", said, re.M)
         return _short([f'require "{needs[0]}"', *_has(said)]) if needs else []
     return []
+
+
+def _gave(name: str) -> list[str]:
+    return [f"#=> {line}" for line in _GAVE.get(name, [])]
 
 
 def _has(said: str) -> list[str]:
