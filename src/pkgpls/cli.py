@@ -669,6 +669,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pkgpls",
         description="Find the system packages your project's native binaries need.",
+        epilog=WHAT_IT_CHANGES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action=_ShowVersion, nargs=0, help="show it and exit")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -807,6 +809,14 @@ The program itself is installed too, if it is missing. What matters is printed w
 for that, without reading its log.
 """
 
+
+WHAT_IT_CHANGES = """\
+Only `get` and `run --install` change this system. The system packages that they install come from
+the distribution's own signed repositories, and on Debian and Ubuntu apt is told to remove none.
+`get` also installs the projects that you name, and what they depend on, from the distribution,
+CRAN, Posit, CPAN, rubygems.org or PyPI, as apt, R, cpanm, gem and pip do by hand. Every command
+that they run is in the log that they name.
+"""
 
 GET_HELP = """\
 All in one command, whatever the language. Root, or sudo without a password, is needed:

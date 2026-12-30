@@ -515,3 +515,13 @@ def test_what_loads_is_said_while_the_others_build(tmp_path):
     system.get("cpan:DBI", "cpan:Fw", progress=said)
     assert "cpan:DBI can be used now, the report will show how" in said.getvalue()
     assert "cpan:Fw can be used now" not in said.getvalue()  # the report comes with it
+
+
+def test_the_first_help_says_what_changes_the_system(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    said = capsys.readouterr().out
+    assert "Only `get` and `run --install` change this system." in said
+    assert "signed repositories" in said and "Every command\nthat they run is in the log" in said
+    for name in ("debian:13", "ubuntu:24.04"):
+        assert "--no-remove" in find_distro(name).install_command(["gcc"], unattended=True)
