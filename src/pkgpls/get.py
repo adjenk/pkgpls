@@ -780,6 +780,20 @@ def told(got: Got) -> list[str]:
     right = sum(not one.error for one in got.wanted)
     count = f"all {right}" if right == len(got.wanted) else f"{right} of {len(got.wanted)}"
     lines.append(f"{count} loaded just now, {got.seconds:.0f} s, log {got.log}")
+    # Haiku 5.5 tried again, in 24 commands, what the lines above say that ran
+    ran = [
+        str(one)
+        for one in got.wanted
+        if one.tried and not (one.error or one.lacks or re.search(r" stops, | fails$", one.tried))
+    ]
+    left = [str(one) for one in got.wanted if one.manual and not one.error]
+    if ran and left:
+        lines.append(
+            f"{' '.join(ran)} did their own work just now, as said above."
+            f" Only {' '.join(left)} {'is' if len(left) == 1 else 'are'} left to try"
+        )
+    elif ran and len(ran) == len(got.wanted):
+        lines.append("each of them did its own work just now, as said above: none is left to try")
     for one in got.wanted:
         if one.usage:
             lines += [f"{one}, from its own manual:", *(f"  | {line}" for line in one.usage)]

@@ -593,3 +593,20 @@ def test_what_a_module_brings_can_want_a_compiler_that_it_does_not(tmp_path, bri
     system.get("cpan:Punk::OAuth2")
     installed = {word for line in system.lines if "install" in line for word in line}
     assert installed & {"make", "gcc", "g++"} == asked
+
+
+def test_the_report_says_what_is_left_to_try(tmp_path):
+    system = System(tmp_path, {}, builds=["cran:fw", "gem:own"])
+    says = {"fw": "its own example fw ran", "own": ""}
+    got = system.get(
+        "cran:fw", "gem:own", use=lambda kind, name: says[name], learn=lambda kind, name: "/README"
+    )
+    assert any("Only gem:own is left to try" in line for line in get.told(got))
+    says["own"] = "its own example own ran"
+    system = System(tmp_path, {}, builds=["cran:fw", "gem:own"])
+    got = system.get("cran:fw", "gem:own", use=lambda kind, name: says[name])
+    assert any("none is left to try" in line for line in get.told(got))
+    says["own"] = "its own example stops, no such file"
+    system = System(tmp_path, {}, builds=["cran:fw", "gem:own"])
+    got = system.get("cran:fw", "gem:own", use=lambda kind, name: says[name])
+    assert not any("left to try" in line for line in get.told(got))
