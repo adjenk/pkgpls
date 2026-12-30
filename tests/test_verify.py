@@ -1,6 +1,7 @@
 """Where a package would come from. The outputs are copied from clean images of each release."""
 
 import subprocess
+import time
 
 import pytest
 
@@ -486,3 +487,20 @@ def test_one_index_is_kept_where_the_image_keeps_none(tmp_path, monkeypatch):
     assert asked[0][1] == "-o" and asked[0][2].startswith("Dir::Cache::pkgcache=/")
     assert asked[0][-1] == "policy" and asked[1] == ["apt-config", "dump"]
     assert asked[2] == asked[3] == ["apt-cache", "policy"]
+
+
+def test_one_question_writes_the_index_before_the_others_ask(tmp_path, monkeypatch):
+    monkeypatch.setattr(verify.shutil, "which", lambda name: name)
+    monkeypatch.setattr(verify, "_APT_CACHE", tmp_path / "pkgcache.bin")
+    asked, first_ended = [], []
+
+    def run(argv):
+        first_ended.append(bool(asked))
+        time.sleep(0.05 if not asked else 0)
+        asked.append(argv)
+        return ""
+
+    with verify.one_index():
+        verify._apt(["gcc"], run, tmp_path)
+    assert asked[0] == ["apt-cache", "policy", "gcc"] and len(asked) == 3
+    assert first_ended == [False, True, True]
