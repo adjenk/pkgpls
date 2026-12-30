@@ -88,10 +88,14 @@ def wanted(command: str) -> list[str]:
 _LANGUAGES = {"R", "Rscript", "cpanm", "cpan", "ruby", "gem"}
 
 
+def is_language(name: str) -> bool:
+    return name.removeprefix("bin:") in _LANGUAGES
+
+
 def early(names: Sequence[str]) -> str:
     """What to add when a language is missing. Agents look for it first, and go on as they are told
     there: the offer before the build comes after they have installed half of it by hand."""
-    if not _LANGUAGES & {name.removeprefix("bin:") for name in names}:
+    if not any(map(is_language, names)):
         return ""
     if at_work() or not _can_run():
         return ""
@@ -108,7 +112,8 @@ def early(names: Sequence[str]) -> str:
 _SOURCES = (
     "It takes a project from the distribution's own repositories where they have it, and where they"
     " do not it runs R's install.packages, cpanm or gem itself, from CRAN, CPAN or rubygems.org and"
-    " from nowhere else."
+    " from nowhere else. Its report says where each one came from, and its log has every command"
+    " that it ran and what that said."
 )
 
 
@@ -135,27 +140,6 @@ def silent(command: str, output: str) -> list[str]:
 
 def _can_run() -> bool:
     return bool(shutil.which("pkgpls") and (not os.geteuid() or shutil.which("sudo")))
-
-
-_BUILDER = re.compile(r"cpanminus|ruby-dev|r-base(?:-core|-dev)?")
-_HEADERS = re.compile(r"lib\S+-dev")
-
-
-def by_hand(names: Sequence[str]) -> str:
-    """What to say before an install of a language with headers of libraries, that comes before a
-    build by hand. Haiku 5.5 had read of `get` twice and spent 80 s so, until its build was
-    stopped: then it ran `get`, that does all of it."""
-    if not any(map(_BUILDER.fullmatch, names)) or not any(map(_HEADERS.fullmatch, names)):
-        return ""
-    if at_work() or not _can_run():
-        return ""
-    return (
-        "pkgpls stopped this command before it ran, to say this once. If these are for projects of"
-        f" CRAN, CPAN or RubyGems, `pkgpls get{_no_posit(['cran:'])} cran:NAME cpan:NAME gem:NAME`,"
-        " with all of them, installs what they want and nothing more, builds them side by side"
-        f" while it does, and loads and tests each one. {_SOURCES} If they are not, or you prefer"
-        " to go on by hand, the same command sent again is not stopped."
-    )
 
 
 def instead(command: str, distro: Distro) -> str:

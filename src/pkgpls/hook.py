@@ -337,15 +337,28 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     if not _only_reads(command) and not ELSEWHERE.search(command):
         parts.append(_python_modules(command, output, str(payload.get("cwd") or ".")))
     if names and here:
-        from .offer import early
+        from .offer import early, is_language
 
-        # First, for Haiku and luna did what they read first, and the offer came after it
+        # First, for Haiku and luna did what they read first, and the offer came after it. And not
+        # with the line that installs the languages: Sonnet 5.6 was told to install nothing before
+        # `get`, and below that to install R and Ruby. It did, and went on by hand for 25 minutes
         if offer := early(names):
+            others = [name for name in names if not is_language(name)]
+            parts[0] = _context(others, command, more) if others else _packages_of(names)
             parts = [f"{_list(names)} {_is(names)} not on this machine. {offer}", *parts]
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
     if not context:  # another error in the same output is no reason to say nothing of these
         return _of_the_silent(event, command, output)
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
+
+
+def _packages_of(names: Sequence[str]) -> str:
+    from .distro import find_distro
+    from .survey import provider
+
+    release = host_distro_id()
+    packages = [p for n in names if release and (p := provider(n, find_distro(release)))]
+    return f"For any other use, they are in {_list(packages)}." if packages else ""
 
 
 def _of_the_silent(event: str, command: str, output: str) -> dict[str, Any] | None:

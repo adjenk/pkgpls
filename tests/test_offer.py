@@ -65,21 +65,6 @@ def test_get_is_not_offered_where_it_does_not_help_or_cannot_run(here, monkeypat
     assert offer.instead("cpanm Moose", DEBIAN) == ""
 
 
-def test_get_is_offered_before_a_language_is_installed_with_headers(here, monkeypatch, tmp_path):
-    monkeypatch.setattr(before, "package_manager", lambda: "apt")
-
-    def ask(command, session="s"):
-        payload = {"session_id": session, "tool_input": {"command": command}}
-        said = before.answer(payload, "debian:13", run=lambda argv: "", folder=tmp_path / "seen")
-        return said["hookSpecificOutput"]["permissionDecisionReason"] if said else ""
-
-    command = "apt-get update -qq && apt-get install -y r-base-core ruby-dev libjq-dev cpanminus"
-    assert "`pkgpls get --no-posit cran:NAME" in ask(command)
-    assert "pkgpls get" not in ask(command)  # it is said once
-    assert "pkgpls get" not in ask("apt-get install -y ruby-dev", session="b")
-    assert "pkgpls get" not in ask("apt-get install -y gcc libjq-dev", session="c")
-
-
 def test_get_is_told_where_a_language_is_looked_for(here, monkeypatch):
     said = offer.early(["bin:Rscript", "bin:ruby"])
     assert "`pkgpls get --no-posit cran:NAME" in said and "from nowhere else" in said
@@ -144,3 +129,24 @@ def test_the_hook_tells_of_get_after_a_silent_look(here, monkeypatch, capsys):
     assert after("command -v Rscript", "/usr/bin/Rscript\n") == ""
     monkeypatch.setattr(hook, "is_installed", lambda name: True)
     assert after("command -v Rscript", "") == ""
+
+
+def test_the_offer_of_get_does_not_come_with_how_to_install_the_language(here, monkeypatch):
+    monkeypatch.setattr(hook, "installing", lambda: "")
+    monkeypatch.setattr(hook, "is_installed", lambda name: False)
+    monkeypatch.setattr(hook, "host_distro_id", lambda: "debian:13")
+
+    def after(output):
+        payload = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "Rscript --version; ruby -v; jq --version"},
+            "tool_response": {"stdout": output, "stderr": ""},
+        }
+        return hook._answer(payload)["hookSpecificOutput"]["additionalContext"]
+
+    said = after("sh: 1: Rscript: not found\nsh: 1: ruby: not found\n")
+    assert "install nothing before" in said and "apt-get install" not in said
+    assert "For any other use, they are in r-base-core and ruby." in said
+    said = after("sh: 1: Rscript: not found\nsh: 1: jq: not found\n")
+    assert "install nothing before" in said and "jq" in said.partition("apt-get install")[2]
+    assert "r-base-core" not in said
