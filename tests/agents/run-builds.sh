@@ -1,6 +1,7 @@
 #!/bin/sh
 # Real builds by an agent in a bare Linux, with and without the pkgpls command in it, see box.sh.
 # MODES="without hook" compares with the hook alone, of which the agent is not told, see hooked.sh.
+# With "installed" the pkgpls command is there too, and only the hook tells the agent of it.
 #   BOXES=DIR IMAGES=DIR TASK=three tests/agents/run-builds.sh OUT debian-13 MODEL...
 # A model is claude-*, gpt-* or gemini-*. One at a time: a build takes the machine's memory. Every run has a
 # fresh copy of the same box, and the agent reaches it only by ./box, from its own sandbox.
@@ -13,7 +14,8 @@ modes=${MODES:-without with}
 for mode in $modes; do
     [ -e "$BOXES/base-$mode" ] && continue
     unset PKGPLS HOOK
-    case $mode in with) export PKGPLS=1 ;; hook) export HOOK=1 ;; esac
+    case $mode in with) export PKGPLS=1 ;; hook) export HOOK=1 ;;
+    installed) export HOOK=1 PKGPLS=1 ;; esac
     bash "$here/box.sh" new "base-$mode" "$distro" || exit 1
 done
 unset PKGPLS HOOK

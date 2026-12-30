@@ -11,6 +11,7 @@ import os
 import re
 import shlex
 import shutil
+from collections.abc import Sequence
 
 from .distro import Distro
 from .needs import named, needs_of
@@ -84,14 +85,34 @@ def wanted(command: str) -> list[str]:
     return list(dict.fromkeys(names))[:MAX_NAMES]
 
 
+_LANGUAGES = {"R", "Rscript", "cpanm", "cpan", "ruby", "gem"}
+
+
+def early(names: Sequence[str]) -> str:
+    """What to add when a language is missing. Agents look for it first, and go on as they are told
+    there: the offer before the build comes after they have installed half of it by hand."""
+    if not _LANGUAGES & {name.removeprefix("bin:") for name in names}:
+        return ""
+    if at_work() or not _can_run():
+        return ""
+    return (
+        "If it is to install projects of CRAN, CPAN or RubyGems, install nothing before: one"
+        " `pkgpls get cran:NAME cpan:NAME gem:NAME`, with all of them, does it all. It brings the"
+        " language, takes each project from the distribution where it has it, installs what the"
+        " others want, builds them side by side, and loads and tests each one."
+    )
+
+
+def _can_run() -> bool:
+    return bool(shutil.which("pkgpls") and (not os.geteuid() or shutil.which("sudo")))
+
+
 def instead(command: str, distro: Distro) -> str:
     """What to say before such a command, or nothing where `get` would not help or cannot run."""
     names = wanted(command)
     # Most gems are only Ruby, and `gem install` is as good for them
     worth = [n for n in names if not n.startswith("gem:") or needs_of([named(n)], distro)]
-    if not worth or at_work() or not shutil.which("pkgpls"):
-        return ""
-    if os.geteuid() and not shutil.which("sudo"):
+    if not worth or at_work() or not _can_run():
         return ""
     return (
         "pkgpls stopped this command before it ran, to say this once: `pkgpls get"

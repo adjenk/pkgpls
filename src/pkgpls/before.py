@@ -13,6 +13,7 @@ import hashlib
 import os
 import re
 import shlex
+import shutil
 import tempfile
 import time
 from collections.abc import Mapping, Sequence
@@ -206,6 +207,8 @@ def answer(
     session = str(payload.get("session_id"))
     if waits := _peeks(command, session, folder):
         return _stop(waits)
+    if waits := _looks_at_manager(command, session, folder):
+        return _stop(waits)
     if large := processor.reason(command, str(payload.get("cwd") or "")):
         return _stop(large) if _first_time(session, command, folder) else None
     # Once in a session, whatever the command: who read it and goes on by hand has a reason
@@ -237,6 +240,29 @@ _PEEKS = re.compile(
     r"/pkgpls-\S*|pkgpls/(?:get|runner|turns)\.py|\.cpanm/\S*build\.log|gem_make\.out|\bmkmf\.log"
     r"|\bpgrep\b|\bps -|^\s*sleep \d+\s*$"
 )
+
+
+_LOOKS = re.compile(
+    r"\b(?:pgrep|pidof|ps)\b.*\b(?:apt|apt-get|dpkg|dnf5?|yum|zypper|pacman|apk)\b"
+    r"|^\s*sleep \d+\s*$",
+    re.DOTALL,
+)
+
+
+def _looks_at_manager(command: str, session: str, folder: Path | None) -> str:
+    """To one that looks whether its own apt-get has ended: Haiku did it five times in one."""
+    if not _LOOKS.search(command) or not shutil.which("pkgpls"):
+        return ""
+    from .hook import installing
+
+    manager = installing()
+    if not manager or not _first_time(session, "a package manager at work", folder):
+        return ""
+    return (
+        f"pkgpls stopped this command before it ran, to say this once: {manager} is still at work."
+        " Run `pkgpls wait` in the place of looking again: it ends when the installation does."
+        " The same command sent again is not stopped."
+    )
 
 
 def _peeks(command: str, session: str, folder: Path | None) -> str:

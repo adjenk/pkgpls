@@ -336,6 +336,10 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     parts = [_context(names, command, more)] if names else []
     if not _only_reads(command) and not ELSEWHERE.search(command):
         parts.append(_python_modules(command, output, str(payload.get("cwd") or ".")))
+    if names and here:
+        from .offer import early
+
+        parts.append(early(names))
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
     if not context:
         return None

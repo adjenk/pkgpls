@@ -247,6 +247,8 @@ serve)
     [ ! -e "$desk/calls.tsv" ] || sort -n "$desk/calls.tsv" >"$box/calls.tsv"
     ;;
 prompt)
+    # With the hook in the box, the hook is what tells of the command
+    told= && [ -e "$box/root/usr/local/bin/pkgpls" ] && [ ! -e "$box/root/opt/hook" ] && told=1
     if [ "${TASK:-new}" = mixed ]; then
         cat <<END
 Install these for the system's Perl and Ruby: the Perl modules Tickit, Sereal::Encoder,
@@ -338,12 +340,12 @@ You are done when every one of them imports. This is a bare system and you are r
 command with: ${RUN:-$here/box.sh run $2} 'COMMAND'
 END
     fi
-    if echo "any six seven eight nine ten eleven" | grep -qw "${TASK:-new}" && [ -e "$box/root/usr/local/bin/pkgpls" ]; then
+    if echo "any six seven eight nine ten eleven" | grep -qw "${TASK:-new}" && [ -n "$told" ]; then
         echo "The pkgpls command is there: \`pkgpls get cran:NAME cpan:NAME gem:NAME\` installs them all at once," \
             "compiled by the distribution or from source with what they need, and shows that each one loads."
         exit 0
     fi
-    [ -e "$box/root/usr/local/bin/pkgpls" ] &&
+    [ -n "$told" ] &&
         echo "The pkgpls command is there: \`pkgpls run --install -- COMMAND\` installs the system" \
             "packages a build needs, runs it, and repeats with what each failure lacks."
     exit 0

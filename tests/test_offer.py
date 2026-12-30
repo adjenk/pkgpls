@@ -1,6 +1,6 @@
 import pytest
 
-from pkgpls import before, offer
+from pkgpls import before, cli, hook, offer, turns
 from pkgpls.distro import find_distro
 
 DEBIAN = find_distro("debian:13")
@@ -59,3 +59,34 @@ def test_get_is_not_offered_where_it_does_not_help_or_cannot_run(here, monkeypat
     monkeypatch.setattr(offer, "at_work", lambda: None)
     monkeypatch.setattr(offer.shutil, "which", lambda name: None)
     assert offer.instead("cpanm Moose", DEBIAN) == ""
+
+
+def test_get_is_told_where_a_language_is_looked_for(here, monkeypatch):
+    assert "`pkgpls get cran:NAME" in offer.early(["bin:Rscript", "bin:ruby"])
+    assert offer.early(["bin:curl", "libGL.so.1"]) == ""
+    monkeypatch.setattr(offer.shutil, "which", lambda name: None)
+    assert offer.early(["bin:Rscript"]) == ""
+
+
+def test_who_looks_at_a_package_manager_is_told_once_to_wait(here, monkeypatch, tmp_path):
+    def ask(command, session="s"):
+        payload = {"session_id": session, "tool_input": {"command": command}}
+        said = before.answer(payload, "debian:13", run=lambda argv: "", folder=tmp_path / "seen")
+        return said["hookSpecificOutput"]["permissionDecisionReason"] if said else ""
+
+    look = "sleep 60; pgrep -a apt-get | head -3; tail -5 /tmp/apt.log"
+    monkeypatch.setattr(hook, "installing", lambda: "")
+    assert ask(look) == ""
+    monkeypatch.setattr(hook, "installing", lambda: "apt-get")
+    assert ask("ls /tmp") == ask("pgrep nginx") == ""
+    assert "`pkgpls wait`" in ask(look)
+    assert ask(look) == ""
+
+
+def test_wait_ends_with_the_package_manager(monkeypatch, capsys):
+    left = ["apt-get", "apt-get", ""]
+    monkeypatch.setattr(hook, "installing", lambda: left.pop(0))
+    monkeypatch.setattr(turns, "at_work", lambda: None)
+    monkeypatch.setattr(turns, "LOOK", 0)
+    assert cli.main(["wait"]) == 0
+    assert "apt-get has ended" in capsys.readouterr().out

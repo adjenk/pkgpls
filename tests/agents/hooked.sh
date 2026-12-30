@@ -1,7 +1,6 @@
 #!/bin/sh
 # hooked.sh FILE.run, in a box served with the hook alone (see box.sh serve): what Claude Code does around
-# a command that has pkgpls as its hook. The agent is told nothing before, and has no pkgpls command: it
-# only reads what the hook says. What the command says goes to FILE.out, as without the hook.
+# a command that has pkgpls as its hook. The agent is told nothing before: it only reads what the hook says. What the command says goes to FILE.out, as without the hook.
 ask=$(cat "$1") said=${1%.run}.out
 event() { python3 -I -c '
 import json, sys

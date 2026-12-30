@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import textwrap
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from urllib.parse import urlencode
@@ -739,7 +740,7 @@ def _parser() -> argparse.ArgumentParser:
 
     waiter = commands.add_parser(
         "wait",
-        help="wait for the `get` or the `run --install` that is at work, and print its report",
+        help="wait for the `get`, `run --install` or package manager that is at work",
     )
     waiter.set_defaults(run=_wait)
 
@@ -878,8 +879,14 @@ def _get(args: argparse.Namespace) -> int:
 
 
 def _wait(args: argparse.Namespace) -> int:
-    from .turns import wait  # only this command needs it
+    from .hook import installing  # only this command needs them
+    from .turns import LOOK, at_work, wait
 
+    if not at_work() and (manager := installing()):
+        while installing():
+            time.sleep(LOOK)
+        print(f"{manager} has ended. What it said is where its command sent it")
+        return 0
     return wait()
 
 
