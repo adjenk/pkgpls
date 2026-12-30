@@ -62,7 +62,11 @@ def test_get_is_not_offered_where_it_does_not_help_or_cannot_run(here, monkeypat
 
 
 def test_get_is_told_where_a_language_is_looked_for(here, monkeypatch):
-    assert "`pkgpls get cran:NAME" in offer.early(["bin:Rscript", "bin:ruby"])
+    said = offer.early(["bin:Rscript", "bin:ruby"])
+    assert "`pkgpls get --no-posit cran:NAME" in said and "from nowhere else" in said
+    assert "--no-posit cran:poisbinom`" in offer.instead(
+        "Rscript -e 'install.packages(\"poisbinom\")'", DEBIAN
+    )
     assert offer.early(["bin:curl", "libGL.so.1"]) == ""
     monkeypatch.setattr(offer.shutil, "which", lambda name: None)
     assert offer.early(["bin:Rscript"]) == ""

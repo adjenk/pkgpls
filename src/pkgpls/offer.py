@@ -97,10 +97,22 @@ def early(names: Sequence[str]) -> str:
         return ""
     return (
         "If it is to install projects of CRAN, CPAN or RubyGems, install nothing before: one"
-        " `pkgpls get cran:NAME cpan:NAME gem:NAME`, with all of them, does it all. It brings the"
-        " language, takes each project from the distribution where it has it, installs what the"
-        " others want, builds them side by side, and loads and tests each one."
+        f" `pkgpls get{_no_posit(['cran:'])} cran:NAME cpan:NAME gem:NAME`, with all of them, does"
+        " it all. It brings the language, installs what they want, builds them side by side, and"
+        f" loads and tests each one. {_SOURCES}"
     )
+
+
+# Sonnet 5.6 looked at the command, saw that it can use Posit, which its user had not named, and
+# built all by hand. Who is offered a command that nobody asked for must know where it takes things
+_SOURCES = (
+    "It takes a project from the distribution's own repositories where they have it, and from"
+    " CRAN, CPAN or rubygems.org where they do not, and from nowhere else."
+)
+
+
+def _no_posit(names: Sequence[str]) -> str:
+    return " --no-posit" if any(name.startswith("cran:") for name in names) else ""
 
 
 def _can_run() -> bool:
@@ -116,10 +128,10 @@ def instead(command: str, distro: Distro) -> str:
         return ""
     return (
         "pkgpls stopped this command before it ran, to say this once: `pkgpls get"
-        f" {' '.join(names)}` does this and what comes before and after it. It takes each project"
-        " from the distribution where it has it, installs the libraries, headers and compilers that"
-        " the others want, builds them side by side, and then loads each one and runs its own tests"
-        " or example. Add to it every other project of R, Perl or Ruby that you still want, as"
+        f"{_no_posit(names)} {' '.join(names)}` does this and what comes before and after it. It"
+        " installs the libraries, headers and compilers that they want, builds them side by side,"
+        f" and then loads each one and runs its own tests or example. {_SOURCES} Add"
+        " to it every other project of R, Perl or Ruby that you still want, as"
         " cran:NAME, cpan:NAME or gem:NAME: together they take little more than the slowest one."
         " The same command sent again is not stopped."
     )
