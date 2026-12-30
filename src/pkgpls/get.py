@@ -26,6 +26,7 @@ from typing import IO
 from . import posit
 from .distro import Distro
 from .memory import free
+from .older import Older, older
 from .runner import (
     HEADERS_OF_R,
     MAX_LOAD,
@@ -65,6 +66,11 @@ MEMORY_OF_A_LANGUAGE = 640 * 1024 * 1024
 # fit is stopped by the guard and built again alone
 MEMORY_OF_A_FILE = 520 * 1024 * 1024
 TRIES_AT_ONCE = 3
+WORTH_ANOTHER = 300  # seconds; what takes longer to fail is not tried in another release
+_SAYS_VERSION = {
+    "cran": ["Rscript", "-e", "cat(as.character(getRversion()))"],
+    "gem": ["ruby", "-e", "print RUBY_VERSION"],
+}
 AT_ONCE = 60  # packages in one question to the package manager
 MAX_READ = 40  # sources of what others bring
 _OF_SYSTEM = ("/usr/bin/", "/bin/", "/usr/sbin/")
@@ -231,12 +237,14 @@ def get(
     use: Callable[[str, str], str] = tried,
     learn: Callable[[str, str], str] = manual,
     show: Callable[[str, str], list[str]] = usage,
+    past: Callable[[str, str, str], Older | None] = older,
     compiled_by_posit: Callable[[str, Mapping[str, str], str], set[str]] = posit.compiled,
     no_posit: bool = False,
     progress: IO[str] | None = None,
     wide: int = 0,  # builds at the same time, or as many as this machine takes
 ) -> Got:
     start = time.monotonic()
+    waited = waits()
     descriptor, path = tempfile.mkstemp(prefix="pkgpls-get-", suffix=".log")
     wanted = list({str(one): one for one in map(read_name, names)}.values())
     got = Got(wanted, Path(path))
@@ -306,10 +314,29 @@ def get(
 
         def repaired(kind: str, ones: Sequence[Wanted]) -> None:
             say(progress, f"from {KINDS[kind]}: {' '.join(one.name for one in ones)}")
+            began = time.monotonic()
             report = make(building(kind, [one.name for one in ones], python))
-            if look(ones, KINDS[kind]):
+            failed = look(ones, KINDS[kind])
+            if failed and time.monotonic() - began < WORTH_ANOTHER:
+                failed = [one for one in failed if not from_the_past(one)]
+            if failed:
                 got.reports.append(report)
             completed(kind, ones, report.log.read_text(errors="replace"))
+
+        def from_the_past(one: Wanted) -> bool:
+            """Whether an older release loads, where the newest does not."""
+            error = one.error
+            if one.kind not in _SAYS_VERSION or not (here := own_version(one.kind)):
+                return False
+            if not (release := past(one.kind, one.name, here)):
+                return False
+            say(progress, f"{one}: {release.why}, trying {release.version}")
+            make(building_older(one, release, repository or CRAN))
+            if look([one], KINDS[one.kind]):
+                one.error = error  # of the newest, that is what was asked for
+                return False
+            one.origin += f", an older release: {release.why}"
+            return True
 
         def completed(kind: str, ones: Sequence[Wanted], said: str) -> None:
             """What loads and says that a part of it is not there is built again with what its own
@@ -520,7 +547,13 @@ def get(
         for package in dict.fromkeys(got.installed):
             log.write(f"# {package}: {got.why.get(package, 'asked for, or a tool')}\n".encode())
         spent = ", ".join(f"{stage} {seconds:.0f} s" for stage, seconds in got.stages.items())
-        log.write(f"\n# {spent}; all of it {time.monotonic() - start:.0f} s\n".encode())
+        whole = time.monotonic() - start
+        held = [f"{what} {waits()[what] - before:.0f} s" for what, before in waited.items()]
+        if held:  # one get took 381 s, and nothing said what the machine was doing
+            log.write(f"\n# programs of this machine waited for: {', '.join(held)}\n".encode())
+        if not any(one.error for one in wanted):
+            log.write(b"# every one loads: an error above is of a try that was repaired\n")
+        log.write(f"# {spent}; all of it {whole:.0f} s\n".encode())
     got.seconds = time.monotonic() - start
     return got
 
@@ -586,6 +619,42 @@ def building(
     if kind == "gem":
         return ["gem", "install", "--no-document", *names]
     return [python, "-m", "pip", "install", *names]
+
+
+def waits(pressure: Path = Path("/proc/pressure")) -> dict[str, float]:
+    """The seconds, since the machine began, in which some program of it waited for each."""
+    said = {}
+    for what, file in (("processors", "cpu"), ("disk", "io"), ("memory", "memory")):
+        with contextlib.suppress(OSError):
+            if found := re.search(r"^some .*total=(\d+)", (pressure / file).read_text(), re.M):
+                said[what] = int(found[1]) / 1_000_000
+    return said
+
+
+def own_version(kind: str) -> str:
+    """Of the R or the Ruby that is used here."""
+    try:
+        done = subprocess.run(  # noqa: S603  # fixed words
+            _SAYS_VERSION[kind], capture_output=True, text=True, timeout=MAX_LOAD
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip() if re.fullmatch(r"[\d.]+", done.stdout.strip()) else ""
+
+
+def building_older(one: Wanted, release: Older, at: str = CRAN) -> list[str]:
+    if one.kind == "gem":
+        return ["gem", "install", "--no-document", one.name, "-v", release.version]
+    # From an address R does not bring what it depends on
+    needs = ", ".join(f'"{name}"' for name in release.brings)
+    first = _R_GETS.format("", at, "").partition("install.packages")[0]
+    says = "" if at == CRAN else posit.SAYS_WHAT_IT_IS
+    others = (
+        f"n <- setdiff(c({needs}), rownames(installed.packages()));"
+        f' if (length(n)) install.packages(n, repos="{at}"); '
+    )
+    own = f'install.packages("{release.address}", repos=NULL, type="source")'
+    return ["Rscript", "-e", says + first + (others if needs else "") + own]
 
 
 def told(got: Got) -> list[str]:

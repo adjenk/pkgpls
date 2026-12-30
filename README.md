@@ -418,6 +418,8 @@ distribution has and does not load is repaired, or else compiled.
   13, Ubuntu, RHEL 8 to 10 and openSUSE 15.6. That is neither CRAN nor your distribution, so their lines say
   "compiled by Posit", and `--no-posit` or `PKGPLS_NO_POSIT=1` compiles them here. One that does not load is
   compiled from CRAN.
+- When the newest release of a package of R or a gem wants a newer R or Ruby than yours, the last one that does
+  not is installed. When it does not build here, the last of the series before it is tried once. The line says so.
 - A Ruby, Perl or R of your own (rbenv, plenv) does not see the distribution's packages, so for them
   everything comes from the language's own index.
 - CPAN modules are installed without running their own tests, which can take longer than all the rest.

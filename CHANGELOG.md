@@ -182,6 +182,9 @@ for, in that build only: the header it forgot, or as a warning what other system
 
 What a build gets for itself alone, and is told about in the report, now also covers:
 
+- `get` takes an older release of a package of R or a gem when the newest wants a newer R or Ruby than the
+  system's, or does not build, and its line says which and why.
+- The log of `get` says what the machine waited for, and whether an error in it was repaired.
 - A plugin for OpenAI's Codex, with the hooks and the MCP server: no more editing of `config.toml`.
 - `get` takes the packages of R that the distribution does not have as Posit compiled them for the system, and
   says so. `--no-posit` or `PKGPLS_NO_POSIT=1` compiles them, and what does not load is compiled from CRAN.

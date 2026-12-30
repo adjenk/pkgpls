@@ -6,6 +6,7 @@ import pytest
 
 from pkgpls import cli, get, posit
 from pkgpls.distro import find_distro
+from pkgpls.older import Older
 from pkgpls.runner import Report
 from pkgpls.upstream import Source
 from pkgpls.verify import NOT_FOUND, OFFICIAL, Check
@@ -69,6 +70,7 @@ class System:
                 "use": lambda kind, name: "",
                 "learn": lambda kind, name: "",
                 "show": lambda kind, name: [],
+                "past": lambda kind, name, here: None,
                 "compiled_by_posit": lambda at, versions, r: set(),
                 **more,
             },
@@ -449,3 +451,37 @@ def test_posit_can_be_left_out(tmp_path, monkeypatch):
     assert not asked
     monkeypatch.setenv("PKGPLS_NO_POSIT", "1")
     assert posit.repository(DEBIAN) == ""
+
+
+def test_an_older_release_gets_in_where_the_newest_does_not(tmp_path, monkeypatch):
+    monkeypatch.setattr(get, "own_version", lambda kind: "4.5.0")
+    system = System(tmp_path, {})
+    release = Older("1.0", "2.0", "2.0 wants R >= 4.6", "https://x/fw_1.0.tar.gz", ["Rcpp"])
+    real = system.build
+
+    def build(command, distro, **more):
+        if release.address in command[-1]:
+            assert 'setdiff(c("Rcpp")' in command[-1]
+            system.here.add("cran:fw")
+        return real(command, distro, **more)
+
+    got = system.get("cran:fw", build=build, past=lambda kind, name, here: release)
+    said = get.told(got)
+    assert said[0] == "cran:fw  loads, 1.0, CRAN, an older release: 2.0 wants R >= 4.6"
+    assert not got.reports
+    # And one that does not get in either says what the newest did
+    system = System(tmp_path, {})
+    got = system.get("gem:fw", past=lambda kind, name, here: Older("1", "2", "2 does not"))
+    assert got.wanted[0].error == "it does not load"
+    assert system.built[-1][-3:] == ["fw", "-v", "1"] and got.reports
+
+
+def test_the_log_says_what_the_machine_waited_for_and_what_was_repaired(tmp_path):
+    (tmp_path / "io").write_text(
+        "some avg10=1.0 avg60=3.7 avg300=9.7 total=2500000\nfull avg10=0 total=9\n"
+    )
+    assert get.waits(tmp_path) == {"disk": 2.5}
+    assert get.waits(tmp_path / "none") == {}
+    system = System(tmp_path, {}, builds=["gem:pg"])
+    assert "# every one loads: an error above" in system.get("gem:pg").log.read_text()
+    assert "# every one loads" not in System(tmp_path, {}).get("gem:pg").log.read_text()
