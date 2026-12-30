@@ -43,7 +43,7 @@ from .runner import (
 )
 from .sources import COMPILED
 from .survey import names_in, one_of_each, provider
-from .tried import RUBY_LOADS, manual, skipped_for, suggested, tried, usage
+from .tried import RUBY_LOADS, manual, skipped_for, tried, usage
 from .turns import WAIT
 from .upstream import CRAN, Source, packages_for, read_all
 from .verify import OFFICIAL, Check, one_index, verify
@@ -245,7 +245,6 @@ def get(
     lacking_data: Callable[[Iterable[str]], dict[str, str]] = left_out,
     light: Callable[[Iterable[str]], list[str]] = small,
     skips: Callable[[str], list[str]] = skipped_for,
-    suggests: Callable[[str], list[str]] = suggested,
     no_posit: bool = False,
     cache: Path | None = None,  # of what other runs compiled
     progress: IO[str] | None = None,
@@ -439,43 +438,17 @@ def get(
                 with turn:
                     completed(kind, whole, said.decode(errors="replace"))
             if kind == "cran":
+                # R is ready long before CPAN, so its examples run meanwhile. What they ask for
+                # that is only suggested is not built: it took 30 s from everyone, 166 s without it
                 for one in mine:
                     if not one.error and not one.lacks:
-                        said += with_its_example(one)
+                        tries(one)
             return said
 
         def tries(one: Wanted) -> None:
             one.tried = "" if one.lacks else use(one.kind, one.name)
             one.manual = "" if one.tried else learn(one.kind, one.name)
             one.usage = [] if one.lacks else show(one.kind, one.name)
-
-        def with_its_example(one: Wanted) -> bytes:
-            """R is ready long before CPAN, so its examples run meanwhile, with what they ask for:
-            Sonnet 5.6 and Haiku 5.5 ran `get` again for it, 10 to 37 s each time."""
-            tries(one)
-            few = [name for name in suggests(one.name) if stands_alone(name)]
-            if not few:
-                return b""
-            with tempfile.TemporaryFile() as part:
-                # With what the others leave of the processor: beside them it took 30 s from all
-                line = building("cran", few, python, jobs=1, at=CRAN)
-                execute(["nice", "-n", "19", *line], part)
-                part.seek(0)
-                said = part.read()
-            tries(one)
-            for name in set(few) - set(suggests(one.name)):
-                got.unasked.add(f"cran:{name}")
-                got.why[f"cran:{name}"] = f"{one} suggests it, and its example asks for it"
-            return said
-
-        def stands_alone(name: str) -> bool:
-            """It wants nothing that is not here: what is only suggested is not worth a long build,
-            nor a library of the system."""
-            source = sources_of([("cran", name)]).get(("cran", name))
-            if not source or source.unread:
-                return False
-            brings = {ready_name(Wanted(*b), distro) for b in source.brings if is_named(b)}
-            return {*brings, *packages_for("cran", name, source, distro)} <= set(got.installed)
 
         def these_first(ones: Sequence[Wanted]) -> Future[bytes]:
             """What takes the longest to compile has its packages installed first, and compiles

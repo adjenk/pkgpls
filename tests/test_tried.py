@@ -14,7 +14,7 @@ from pkgpls import tried
         (
             "pkgpls-without geographiclib \n\npkgpls-ran its own example densify \n",
             "its own example densify ran, but for a part that works only with geographiclib,"
-            " which it suggests",
+            " which it suggests: if you use it, pkgpls get cran:geographiclib",
         ),
         (
             "pkgpls-not plot: x must be positive \n",

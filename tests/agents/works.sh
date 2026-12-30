@@ -76,6 +76,37 @@ http3)
                    rescue SystemCallError; end; break if said }
         Process.kill("TERM", server); Process.wait(server); exit(said && said.getbyte(0) >= 128 && said[1, 4] == "\0" * 4)'
     ;;
+glpsol)
+    Rscript -e 'said <- glpsol::glpsol_run(c("-m", system.file("models", "transp.mod", package = "glpsol")), echo = FALSE)
+        stopifnot(said$status == 0, any(grepl("OPTIMAL", said$log)))'
+    ;;
+jqr)
+    Rscript -e 'stopifnot(identical(as.character(jqr::jq("{\"a\": [1, 7]}", ".a[1]")), "7"))'
+    ;;
+Punk::Observe)
+    # Its receiver takes a trace in JSON, and gives it to who asked for it
+    perl -e 'use Punk::Observe; use Punk::Observe::Ingest; my @kept;
+        my $app = Punk::Observe::Ingest->new(on_batch => sub { push @kept, $_[1]; 1 })->to_app;
+        my $body = sprintf q({"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":"%s","spanId":"%s","name":"a","kind":2,)
+            . q("startTimeUnixNano":"1774224000000000000","endTimeUnixNano":"1774224000500000000"}]}]}]}), "01" x 16, "02" x 8;
+        open my $in, "<", \$body or die;
+        my $said = $app->({ REQUEST_METHOD => "POST", PATH_INFO => "/v1/traces", CONTENT_TYPE => "application/json",
+            CONTENT_LENGTH => length $body, "psgi.input" => $in, "psgi.url_scheme" => "http" });
+        exit !($said->[0] == 200 && @kept == 1)'
+    ;;
+Time::Keeper::Recurrence)
+    perl -MTime::Keeper -MTime::Keeper::Recurrence -e '
+        my $from = Time::Keeper->new(year => 2026, month => 10, day => 20, hour => 9, zone => "Europe/London");
+        my $rule = Time::Keeper::Recurrence->new(rrule => "FREQ=DAILY;COUNT=5", start => $from);
+        my @next = $rule->first(3); @next = @{ $next[0] } if ref $next[0] eq "ARRAY"; exit !(@next == 3)'
+    ;;
+libdeflate)
+    ruby -e 'require "libdeflate"; said = "deflate " * 99; small = Libdeflate::Compressor.new.compress(said)
+        exit(small.bytesize < said.bytesize && Libdeflate::Decompressor.new.decompress(small) == said)'
+    ;;
+ruby-magic)
+    ruby -e 'require "magic"; exit Magic.open { |magic| magic.buffer("#!/bin/sh\necho\n") }.to_s.include?("shell script")'
+    ;;
 git2r)
     Rscript -e 'at <- tempfile(); dir.create(at); repo <- git2r::init(at); git2r::config(repo, user.name = "a", user.email = "a@b.c")
         writeLines("one", file.path(at, "one")); git2r::add(repo, "one"); git2r::commit(repo, "first")

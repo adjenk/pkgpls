@@ -75,7 +75,6 @@ class System:
                 "lacking_data": lambda packages: {},
                 "light": lambda packages: [],
                 "skips": lambda name: [],
-                "suggests": lambda name: [],
                 "compiled_by_posit": lambda at, versions, r: set(),
                 **more,
             },
@@ -564,25 +563,6 @@ def test_the_first_help_says_what_changes_the_system(capsys):
     assert "signed repositories" in said and "Every command\nthat they run is in the log" in said
     for name in ("debian:13", "ubuntu:24.04"):
         assert "--no-remove" in find_distro(name).install_command(["gcc"], unattended=True)
-
-
-def test_what_an_example_asks_for_is_built_when_it_wants_nothing_else(tmp_path):
-    system = System(tmp_path, {}, builds=["cran:fw", "cran:geo"])
-    system.sources["cran", "geo"] = Source(["compiled"])
-    system.sources["cran", "plots"] = Source(["compiled"], [("cran", "ggplot2")])
-    asked = {"fw": ["geo", "plots"]}
-    runs = []
-
-    def use(kind, name):
-        if any("geo" in " ".join(line) for line in system.lines):
-            asked["fw"] = ["plots"]
-        runs.append(name)
-        return "ran"
-
-    got = system.get("cran:fw", wide=2, use=use, suggests=lambda name: asked[name])
-    assert runs == ["fw", "fw"]
-    assert "  cran:geo: cran:fw suggests it, and its example asks for it" in get.told(got)
-    assert not any("plots" in " ".join(line) for line in system.lines)
 
 
 def test_what_its_tests_skip_without_is_installed_and_they_run_again(tmp_path):
