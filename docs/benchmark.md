@@ -486,6 +486,21 @@ met the time and the projects, but its tokens are known for one round only, for 
 - Two rounds are few: alone, Haiku took 670 s and then 1,087 s. The projects were not new to us, but the hook knows nothing of them.
 - With `get`, in set 11, the same models took 229 to 356 s. The hook alone is far from that.
 
+**pkgpls installed, and not named.** The same again, with the command and the hook of a newer version in the box, and not a word of either in
+the request: the agent hears of `pkgpls get` from the hook. One round, against the runs with nothing of the first round above. The goal,
+written before: at least 60% less time over two rounds, fewer input tokens, and `get` used in every run.
+
+| Model | Time | Input tokens | Used `get` |
+|---|---|---|---|
+| Claude Haiku 5.5 | 670 → 324 s, −52% | 0.84 → 0.72 M | yes |
+| Claude Sonnet 5.6 | stopped, 4 of 6 → 1,293 s | not known → 0.57 M | **no** |
+| gpt-6-luna | 475 → 300 s, −37% | 3.32 → 0.41 M | yes |
+
+All six work in the three runs. **The goal was missed, and we stopped after one round**, for the cause was known. Sonnet read our command
+and its help, saw that `get` can take packages from Posit, which the request does not name as a source, and did it all by hand. It was right:
+what the hook offers now takes nothing from Posit, and says each place that it takes from. After `get`, Haiku spent 115 s and luna
+some 70 s on what `get` had left out: a dictionary, the modules without which some tests skip, and a server to try http3.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

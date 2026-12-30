@@ -153,6 +153,9 @@ the hook. They are compared with the runs with nothing of the set before, of the
 For the sum of two rounds of each model: as many projects that work, at least 60% less time than with nothing, fewer
 input tokens, and `get` used in every run.
 
+**Result:** missed, after one round: Sonnet did not use `get`, for it can take from Posit. See 73 to 76, and the table in
+[benchmark.md](benchmark.md). The next version has the same goal and the same conditions, two rounds, written before its first run.
+
 ## When we stop: the limit
 
 Time and tokens on R, Perl, Ruby and Python come first, until there is no more to take. We say that the
