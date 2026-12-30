@@ -216,7 +216,10 @@ serve)
     # One system for all the commands, as a machine is: each sees the processes of the others, and what
     # one leaves running goes on. Several at once, for agents read the log of a build while it runs
     desk=$3
+    # A shell makes what it runs with & deaf to these two signals, and a terminal does not
     inside 'cd /run/desk
+        hears="env --default-signal=INT,QUIT"
+        $hears true 2>/dev/null || hears=
         while [ ! -e stop ]; do
             for ask in *.ask; do
                 [ -e "$ask" ] || continue
@@ -224,7 +227,7 @@ serve)
                 mv "$ask" "$id.run"
                 {
                     start=$(date +%s.%N)
-                    (cd / && sh -c "$(cat "/run/desk/$id.run")") </dev/null >"$id.out" 2>&1
+                    (cd / && $hears sh -c "$(cat "/run/desk/$id.run")") </dev/null >"$id.out" 2>&1
                     status=$?
                     printf "%s\t%s\t%s\t%s\n" "$start" "$(date +%s.%N)" "$status" \
                         "$(tr "\n\t" "  " <"$id.run")" >>calls.tsv
