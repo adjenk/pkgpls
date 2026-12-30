@@ -150,6 +150,16 @@ def tried(kind: str, name: str) -> str:
     return ""
 
 
+_WANTED_BY: dict[str, list[str]] = {}
+_MODULE = re.compile(r"\b(?:[A-Z]\w*(?:::\w+)+|DBI)\b")
+MAX_WANTED = 4
+
+
+def skipped_for(name: str) -> list[str]:
+    """The modules without which some of its tests skipped, as they say it."""
+    return _WANTED_BY.get(name, [])[:MAX_WANTED]
+
+
 def _tested(built: Path, name: str) -> str:
     """Those of its tests that end in a few seconds in all: Game::Brandubh has 37 files, and some
     of them take ten."""
@@ -169,6 +179,7 @@ def _tested(built: Path, name: str) -> str:
         passed, skipped = passed + (not skips), skipped + bool(skips)
         if skips and skips[1] and not re.search(r"\bauthor|\brelease", skips[1], re.I):
             reasons.append(skips[1].strip()[:80])
+    _WANTED_BY[name] = list(dict.fromkeys(m for said in reasons for m in _MODULE.findall(said)))
     if not passed:
         return ""
     # Opus 5.6 read the log to know why 14 of 48 had not run

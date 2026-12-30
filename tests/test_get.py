@@ -74,6 +74,7 @@ class System:
                 "tree": lambda names, **more: {},
                 "lacking_data": lambda packages: {},
                 "light": lambda packages: [],
+                "skips": lambda name: [],
                 "compiled_by_posit": lambda at, versions, r: set(),
                 **more,
             },
@@ -537,6 +538,21 @@ def test_the_first_help_says_what_changes_the_system(capsys):
     assert "signed repositories" in said and "Every command\nthat they run is in the log" in said
     for name in ("debian:13", "ubuntu:24.04"):
         assert "--no-remove" in find_distro(name).install_command(["gcc"], unattended=True)
+
+
+def test_what_its_tests_skip_without_is_installed_and_they_run_again(tmp_path):
+    offers = {"libdbd-sqlite3-perl": "perl:DBD::SQLite"}
+    system, runs = System(tmp_path, offers, builds=["cpan:Punk"]), []
+
+    def use(kind, name):
+        runs.append("libdbd-sqlite3-perl" in str(system.lines))
+        return "ran"
+
+    got = system.get(
+        "cpan:Punk", use=use, light=list, skips=lambda name: ["DBD::SQLite", "Not::Offered"]
+    )
+    assert runs == [False, True] and "libdbd-sqlite3-perl" in got.installed
+    assert "  libdbd-sqlite3-perl: DBD::SQLite, for tests of cpan:Punk" in get.told(got)
 
 
 def test_small_data_that_a_library_recommends_is_installed(tmp_path):

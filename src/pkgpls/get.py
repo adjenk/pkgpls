@@ -43,7 +43,7 @@ from .runner import (
 )
 from .sources import COMPILED
 from .survey import names_in, one_of_each, provider
-from .tried import RUBY_LOADS, manual, tried, usage
+from .tried import RUBY_LOADS, manual, skipped_for, tried, usage
 from .turns import WAIT
 from .upstream import CRAN, Source, packages_for, read_all
 from .verify import OFFICIAL, Check, one_index, verify
@@ -243,6 +243,7 @@ def get(
     compiled_by_posit: Callable[[str, Mapping[str, str], str], set[str]] = posit.compiled,
     lacking_data: Callable[[Iterable[str]], dict[str, str]] = left_out,
     light: Callable[[Iterable[str]], list[str]] = small,
+    skips: Callable[[str], list[str]] = skipped_for,
     no_posit: bool = False,
     cache: Path | None = None,  # of what other runs compiled
     progress: IO[str] | None = None,
@@ -632,6 +633,16 @@ def get(
                 one.usage = [] if one.lacks else show(one.kind, one.name)
 
             list(pool.map(tries, [one for one in wanted if not one.error]))
+            # Five models installed DBD::SQLite by hand, to run the tests that skip without it
+            again = []
+            for one in [one for one in wanted if one.kind == "cpan" and one.tried]:
+                named_by = {p: m for m in skips(one.name) if (p := provider(f"perl:{m}", distro))}
+                few = light(named_by)
+                for package in install(few) & set(few) & set(got.installed):
+                    got.unasked.add(package)
+                    got.why.setdefault(package, f"{named_by[package]}, for tests of {one}")
+                    again += [one] * (one not in again)
+            list(pool.map(tries, again))
         # Of the projects, for a compiler and its like have libraries that nobody asked about
         theirs = [p for p in dict.fromkeys(got.installed) if p in offers or p in got.why]
         if theirs:
