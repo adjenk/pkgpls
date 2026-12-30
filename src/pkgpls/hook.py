@@ -63,6 +63,7 @@ SIGNS = (
     "Could not load library",
     "run custom build command",
     "not in your PATH",
+    "You probably need to have '",
     "Unable to get page count",
     "failed to execute",
     "Couldn't find ",

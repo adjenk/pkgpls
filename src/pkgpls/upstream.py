@@ -158,6 +158,8 @@ def _of_cpan(name: str, get: Get, _: object) -> Source:
     source = Source(brings=[("cpan", other) for other in needs if other != "perl"])
     if where["download_url"].startswith(_CPAN):
         source.asks = names_of_source(get(where["download_url"]))
+        if "perl.h" in source.asks:  # it has C, and Perl can go on without it only at times
+            source.asks.append(COMPILED)
     return source
 
 

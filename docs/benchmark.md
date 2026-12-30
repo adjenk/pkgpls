@@ -414,6 +414,52 @@ tokens than alone, by 8% and 16%, and only one run of twelve had at most one com
   3% more tokens.
 - Small checks of ours, of some 13 s, also ran beside Opus's first run without pkgpls, which took 696 s. It was not repeated.
 
+**Set 11, projects never tried before** (xslt, bigcurve, poisbinom, Text::Hunspell, Punk::OAuth2, http3), on the same Debian 13.
+A run is stopped at 1,500 s. With pkgpls all six work in all 12 runs. Without it they work in 10 of 12: two runs were stopped, with
+five and four projects working.
+
+| Model | Time, round 1 | Time, round 2 | Time, both | Input tokens | Cost | Commands after `get` |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 1,186 → 254 s | 1,100 → 272 s | −77% | 2.08 → 0.38 M | $0.054 → $0.014 | 3, 3 |
+| Claude Sonnet 5.6 | 1,183 → 286 s | stopped, 4 of 6 → 356 s | at least −76% | 0.39 → 0.23 M, round 1 | $0.322 → $0.166, round 1 | 5, 7 |
+| Claude Opus 5.6 | 1,233 → 280 s | 1,445 → 279 s | −79% | 1.08 → 0.42 M | $1.536 → $0.800 | 8, 9 |
+| gpt-6-luna | 519 → 235 s | stopped, 5 of 6 → 229 s | at least −77% | 1.45 → 0.15 M, round 1 | | 0, 0 |
+| gpt-6.2-sol | 916 → 276 s | 987 → 280 s | −71% | 7.34 → 1.67 M | | 5, 3 |
+| gpt-6.3-astra | 317 → 318 s | 255 → **262 s** | **+1%** | 1.53 → 1.26 M | | 2, 2 |
+| **All** | **5,354 → 1,649 s** | **6,791 → 1,678 s** | **at least −73%** | **13.87 → 4.11 M** | | |
+
+A stopped run left no count of its tokens, so its pair is out of the tokens and the cost, and its time is counted as the 1,502 s
+at which it was stopped. In the ten pairs that remain, 70% fewer input tokens and, for the Claude models, 49% less cost. **The goal was
+missed in two of its parts:** astra was not faster, where the goal was 15%, and only luna had at most one command after `get`.
+Read it with this:
+
+- **One project of the six favours us.** Punk::OAuth2 brings many modules. sol and Opus ran the tests of every one, for 863 and
+  1,002 s in the second round, and the second run of Sonnet was stopped in the middle of it. `get` runs the tests of
+  Punk::OAuth2 itself, and not those of what it brings: **it checks less, and part of the time saved is that.** Haiku, alone,
+  did as `get` does in the second round, and that command took 162 s.
+- In five of the twelve runs without pkgpls one install took 603 to 649 s, for it brought the packages that Debian only
+  recommends. For luna, Sonnet and Haiku that is much of the difference.
+- What is left of the time is mostly not ours: `get` took 212 to 230 s in eleven of the runs, and 279 s in the other, on a busy machine.
+- astra alone already does most of what `get` does: it builds several at once, while Debian's packages are being installed.
+- `get` took two packages of R compiled by Posit, that the request did not name among its sources. Sonnet saw it and left them out
+  with `--no-posit`. sol built them again from CRAN.
+- **The choice of the six hid a defect of `get`.** After the set we asked for Punk::OAuth2 without the Ruby gem, on the same bare
+  Debian, and it did not load: `get` had not seen that a module of CPAN with C wants a compiler. In the set the gem had brought one.
+- After `get`, the Claude models installed a dictionary for Text::Hunspell. In the second round Opus and Sonnet also installed
+  the module for which some tests of Punk::OAuth2 had skipped, and tried the server of http3. In the next release the
+  report names the first two.
+- sol and astra do not wait for `get`: in the second round sol ran 18 commands while it worked, and used
+  1.21 M tokens against 0.45 M in the first.
+- **Our test system had a defect, and we threw away four runs of sol and two unfinished ones of Opus.** It started the
+  commands deaf to two signals, and had no other users, so that some tests of what Punk::OAuth2 brings failed or hung there
+  and not on a real machine. The four of sol, without and with: 679 → 254 s, and 935 → 515 s; in the last one it did not use `get`. The pairs of astra and luna
+  are from before the last corrections of it. astra left the tests of those modules out, and luna's second run was
+  still going from module to module when it was stopped.
+- The first pair of astra was run while a remote screen used more than a processor, and was repeated: 300 → **757 s**, 0.90 → 1.13 M
+  tokens. In the first pair of the table other programs still took a whole processor, on both sides.
+- The request had a sentence about a file of our test system, and it made sol, Sonnet and Haiku look into it. The next set has
+  a system without it.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

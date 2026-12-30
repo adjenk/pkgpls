@@ -481,6 +481,8 @@ def get(
                 needs.update(_INSTALLERS[one.kind])
                 if one.kind == "gem":  # mini_portile2 changes the library that it builds with it
                     needs.add("bin:patch")
+                if one.kind == "cpan":  # each of them has a Makefile, also one without C
+                    needs.add("bin:make")
             sources = sources_of([(one.kind, one.name) for one in rest])
             brought = {b for source in sources.values() for b in source.brings if is_named(b)}
             if not newest and is_of_system("cpan"):
@@ -495,6 +497,9 @@ def get(
             # What R brings itself is compiled too. Of the others only the first level is known
             more = [b for b in brought if b[0] == "cran" and names.get(b) not in there]
             sources |= sources_of(more[:MAX_READ])
+            # What a module of CPAN brings can be C where the module is not
+            if any(b[0] == "cpan" and names.get(b) not in there for b in brought):
+                needs.update(_COMPILERS)
             packages = {name for name in names.values() if name in there}
             got.why |= {name: f"{b[0]}:{b[1]}" for b, name in names.items() if name in there}
             for (kind, name), source in sources.items():

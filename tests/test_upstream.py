@@ -155,3 +155,12 @@ def test_a_config_program_and_a_header_of_one_library_bring_it():
     asks = ["bin:gsl-config", "gsl/gsl_rng.h", "stdio.h"]
     assert upstream.packages_for("cran", "x", upstream.Source(asks), debian) == {"libgsl-dev"}
     assert upstream.packages_for("cran", "x", upstream.Source(asks[:1]), debian) == set()
+
+
+def test_a_module_of_perl_with_c_says_that_it_is_compiled():
+    """Punk::OAuth2 did not load on a system where nothing else had brought a compiler."""
+    at = "https://cpan.metacpan.org/authors/A-B-1.tar.gz"
+    for code, compiled in (('#include "perl.h"\n#include "XSUB.h"\n', True), ("", False)):
+        pages = {**PAGES, at: packed({"A-B-1/B.xs": code})}
+        asks = upstream.read_all([("cpan", "A::B")], pages.__getitem__)["cpan", "A::B"].asks
+        assert (sources.COMPILED in asks) is compiled

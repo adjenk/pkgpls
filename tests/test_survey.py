@@ -825,6 +825,11 @@ MISSING_PROGRAMS = [
     ),
     ("gyp ERR! stack Error: not found: make", ["bin:make"]),
     (
+        "Configuring File-Raw-0.19 ... ! Can't configure the distribution. You probably need to"
+        " have 'make'. See /root/.cpanm/work/1/build.log for details.",
+        ["bin:make"],
+    ),
+    (
         "CMake Error at cmake/Packages.cmake:43 (find_library):\n  Could not find A_GMP_LIBRARY"
         " using the following names: gmp, gmp10\nCall Stack (most recent call first):",
         ["-lgmp"],

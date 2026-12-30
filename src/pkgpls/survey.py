@@ -522,6 +522,10 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         ),
         (r"No time zone (found) with key", "tzdata"),
         (r"failed to exec (fusermount3?):", "bin:{}"),
+        (
+            r"Can't configure the distribution\. You probably need to have '(make)'",
+            "bin:{}",
+        ),  # cpanm
         (r"Cannot find '([\w-]+)' in path", "bin:{}"),  # libvirt
         # Python packages that run a program or open a library of the system
         (

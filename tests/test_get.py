@@ -543,3 +543,15 @@ def test_data_that_a_library_recommends_is_named_and_not_installed(tmp_path):
         line.startswith("not installed: hunspell-en-us, data that libhunspell-1.7-0 recommends")
         for line in get.told(got)
     )
+
+
+@pytest.mark.parametrize(
+    ("brings", "asked"),
+    [([("cpan", "File::Raw")], {"make", "gcc", "g++"}), ([], {"make"})],
+)
+def test_what_a_module_brings_can_want_a_compiler_that_it_does_not(tmp_path, brings, asked):
+    system = System(tmp_path, {}, builds=["cpan:Punk::OAuth2"])
+    system.sources[("cpan", "Punk::OAuth2")] = Source([], brings)
+    system.get("cpan:Punk::OAuth2")
+    installed = {word for line in system.lines if "install" in line for word in line}
+    assert installed & {"make", "gcc", "g++"} == asked
