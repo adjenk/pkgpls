@@ -29,8 +29,10 @@ _GAVE: dict[str, list[str]] = {}  # the last lines that an example printed
 # The help that has the name of the package comes first, and then those that use most of it, until
 # one runs: of glpsol it was glpk_version(), and no agent took that for its work. What it prints is
 # shown, for Haiku 5.5 tried by hand all that was only said to have run. What
-# their authors do not run by default, \\dontrun and \\donttest, is not run here either
-_R_TRIES = """
+# their authors do not run by default, \\dontrun and \\donttest, is not run here either. It runs where
+# R runs it, in the global environment, and what is ours is in another: what Rserve's defined was
+# not found by Rserve, and that error was shown as its result
+_R_TRIES = """local({
 p <- Sys.getenv("PKGPLS_NAME"); suppressPackageStartupMessages(library(p, character.only = TRUE))
 grDevices::pdf(NULL); why <- NULL; tries <- 0
 db <- tools::Rd_db(p); names(db) <- sub("[.]Rd$", "", names(db))
@@ -46,8 +48,9 @@ for (one in names(db)) {
 }
 gives <- character()
 run <- function(code, shows) tryCatch({ setTimeLimit(elapsed = 6, transient = TRUE)
+  rm(list = ls(globalenv()), envir = globalenv())
   gives <<- capture.output(suppressWarnings(suppressMessages(
-    source(code, new.env(globalenv()), print.eval = shows))))
+    source(code, globalenv(), print.eval = shows))))
   NULL }, error = conditionMessage)
 for (one in names(sort(-much))) {
   if ((tries <- tries + 1) > 5) break
@@ -68,7 +71,7 @@ for (one in names(sort(-much))) {
   if (is.null(why)) why <- paste0(one, ": ", failed)
 }
 if (!is.null(why)) cat("\\npkgpls-not", gsub("\\n", " ", why), "\\n")
-"""
+})"""
 _PERL_SAYS = """
 my $m = $ENV{PKGPLS_NAME}; (my $f = "$m.pm") =~ s{::}{/}g; require $f;
 (my $pod = $INC{$f}) =~ s/pm$/pod/; print -e $pod ? $pod : $INC{$f}
