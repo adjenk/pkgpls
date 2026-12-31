@@ -237,6 +237,9 @@ itself brought all six at the first try, in 78 s, with nothing made for them.
 **Set 13 again, with 103 and 105 to 107:** the same goal, two rounds from the beginning with pkgpls, against the same runs with nothing and those
 of the second round. What was corrected is how commands are read, and nothing of these projects, but this is no longer a first try.
 
+**Result of the second version in set 13:** luna 582 s to 276 (-53%, lost), Haiku 1,492 to 865 (-42%, lost), Sonnet 1,612 to 262 (-84%, met).
+`get` in six runs of six, all projects work. What is left after `get` is the servers that agents install and begin to try a client: 104 and 108.
+
 ## When we stop: the limit
 
 Time and tokens on R, Perl, Ruby and Python come first, until there is no more to take. We say that the

@@ -615,6 +615,19 @@ each model and `get` in every run, before pkgpls was tried with any of them. **T
 All six projects work in the five runs. Haiku never used `get`. The first offer did not reach it, for a fault of the test, and then pkgpls did not
 know its `install.packages(..., lib=...)` for a build, and offered a module that does not exist. `get` itself brought the six at the first try, in 78 s.
 
+**The second version, on the same projects**, so no longer a first try. How commands are read was corrected, and nothing of these projects. The runs
+with nothing of the first round are the ones above. Sums of two rounds:
+
+| Model | With nothing | With pkgpls | Time | Input tokens | Cost | Goal of 60% |
+|---|---|---|---|---|---|---|
+| gpt-6-luna | 268 + 314 s | 145 + 131 s | -53% | -87% | | **lost** |
+| Claude Haiku 5.5 | 513 + 979 s | **736** + 129 s | -42% | -65% | -57% | **lost** |
+| Claude Sonnet 5.6 | 749 + 863 s | 135 + 127 s | -84% | -52% | -37% | met |
+
+All six projects work in the twelve runs, and `get` was used in six runs of six. The goal as a whole is lost, for it asked 60% of each model. In
+its first round Haiku waited 600 s for a server that it had begun itself, after `get` had ended, and that time is counted. The runs with nothing
+differ much, for some of them bring all that Debian recommends beside R, LaTeX included, which takes six to ten minutes.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
