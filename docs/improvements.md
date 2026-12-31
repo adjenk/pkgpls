@@ -218,6 +218,12 @@ slower than its 437 s by more than 10%. The runs before had another way to give 
 -86%); in the second round, the one with a cost to compare, 88% fewer tokens and 80% less. `get` in the four runs, after 6 to 9 s, and all six
 projects work in each. Of the 175 to 202 s of a run 153 to 158 are `get`: what is left to gain is in it.
 
+**Set 13, projects never tried** (Rserve, spate, gslnls, Redis::Fast, File::Raw::Base64, xmlhash), drawn with seed 13 and frozen before pkgpls was
+tried with any of them. Haiku 5.5 and Sonnet 5.6 with the plugin as a user has it, gpt-6-luna as in the sets before, each against the same
+model with nothing, two rounds. pkgpls is installed and nobody names it. The goal, for the sum of the two rounds in each model: at least 60%
+less time, fewer input tokens, as many projects that work, and `get` used in every run. They bring much less than those of set 12, so the
+runs with nothing will be shorter, and the goal harder.
+
 ## When we stop: the limit
 
 Time and tokens on R, Perl, Ruby and Python come first, until there is no more to take. We say that the

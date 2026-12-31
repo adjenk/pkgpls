@@ -130,5 +130,38 @@ rcee_packaged_tarball)
     ruby -e 'require "rcee/packaged_tarball"; said = RCEE::PackagedTarball::Extension.do_something
         exit said == "libyaml version 0.2.5"'
     ;;
+Rserve)
+    # It answers who connects with its name and version, before anything is asked
+    Rscript -e 'library(Rserve); Rserve(port = 6399, args = "--no-save --vanilla", wait = TRUE); said <- raw(0)
+        for (i in 1:20) { Sys.sleep(0.25); at <- tryCatch(socketConnection(port = 6399, open = "rb", blocking = TRUE, timeout = 3),
+            error = function(e) NULL, warning = function(w) NULL)
+            if (!is.null(at)) { said <- readBin(at, "raw", 4); close(at); break } }
+        system("pkill -x Rserve"); stopifnot(identical(rawToChar(said), "Rsrv"))'
+    ;;
+spate)
+    Rscript -e 'library(spate); x <- matrix(as.numeric(1:36), 6); y <- real.fft(as.vector(x), n = 6)
+        stopifnot(all.equal(as.vector(real.fft(y, n = 6, inv = FALSE)), as.vector(x)), !isTRUE(all.equal(as.vector(y), as.vector(x))))'
+    ;;
+gslnls)
+    Rscript -e 'library(gslnls); x <- 1:20; y <- 3 * exp(-0.2 * x) + 1
+        fit <- gsl_nls(y ~ a * exp(-b * x) + c, data = data.frame(x, y), start = c(a = 1, b = 0.1, c = 0))
+        stopifnot(all.equal(unname(coef(fit)), c(3, 0.2, 1), tolerance = 1e-4))'
+    ;;
+Redis::Fast)
+    # A server of two answers: how it asks and what it reads are its own
+    perl -MRedis::Fast -MIO::Socket::INET -e '
+        my $at = IO::Socket::INET->new(Listen => 1, LocalAddr => "127.0.0.1") or die; my $port = $at->sockport;
+        my $child = fork // die; unless ($child) { my $one = $at->accept; my %says = (PING => "+PONG\r\n", GET => "\$5\r\nhello\r\n");
+            while (my $line = <$one>) { $line =~ s/\s+$//; print $one $says{uc $line} // next; $one->flush } exit }
+        my $redis = Redis::Fast->new(server => "127.0.0.1:$port", no_auto_connect_on_new => 1); $redis->connect;
+        my $said = $redis->get("a"); kill TERM => $child; exit !($said eq "hello")'
+    ;;
+File::Raw::Base64)
+    perl -MFile::Raw -MFile::Raw::Base64 -e 'my $at = "/tmp/works-$$"; open my $out, ">", $at or die; print $out "aGVsbG8="; close $out;
+        my $said = File::Raw::slurp($at, plugin => "base64"); unlink $at; exit !($said eq "hello")'
+    ;;
+xmlhash)
+    ruby -e 'require "xmlhash"; exit Xmlhash.parse("<a b=\"1\"><c>7</c></a>") == { "b" => "1", "c" => "7" }'
+    ;;
 *) echo "no check for $1" >&2 && exit 2 ;;
 esac
