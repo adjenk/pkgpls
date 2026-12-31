@@ -20,6 +20,16 @@ DEBIAN = find_distro("debian:13")
         ),
         ("Rscript -e 'install.packages(\"poisbinom\")' 2>&1 | tail -4", ["cran:poisbinom"]),
         ("sudo -E timeout 900 cpanm -j 4 Moose >log 2>&1", ["cpan:Moose"]),
+        (
+            "cpanm --notest File::Raw > /tmp/c.log 2>&1; echo EXIT=$?; tail -4 /tmp/c.log",
+            ["cpan:File::Raw"],
+        ),
+        ("cpanm Moose &>/tmp/c.log; echo $?", ["cpan:Moose"]),
+        (
+            'Rscript -e "install.packages(c(\\"spate\\",\\"gslnls\\"), Ncpus=4,'
+            ' lib=\\"/usr/local/lib/R/site-library\\")" > /tmp/r.log 2>&1',
+            ["cran:spate", "cran:gslnls"],
+        ),
         # Another place, another version, or nothing to build
         ('Rscript -e \'install.packages("poisbinom", lib="/tmp/l")\'', []),
         ("Rscript -e 'install.packages(\"./a_1.0.tar.gz\", repos=NULL)'", []),

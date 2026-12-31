@@ -26,9 +26,13 @@ _NAMES = {
 }
 _R = re.compile(r"\binstall\.packages\s*\(\s*(c\s*\([^()]*\)|[\"'][^\"']+[\"'])([^;}\n]*)")
 _QUOTED = re.compile(r"[\"']([^\"']+)[\"']")
+# `2>&1;` took the ; with it, and `cpanm File::Raw > log 2>&1; echo $?` was a module called echo
+_TO_A_FILE = re.compile(r"&?\d?>{1,2}\s*(?:&\d|[^\s;|&<>]+)")
+# The place where R installs what root asks for, and so `get` too
+_OF_ALL = r"[\"']/usr/local/lib/R/site-library/?[\"']|\.libPaths\(\)\[1L?\]"
 # Into another place, of another version, or only to look: what `get` does is not what it asks for
 _OTHER = {
-    "cran": re.compile(r"\blib\s*=|\brepos\s*=\s*NULL|\btype\s*="),
+    "cran": re.compile(rf"\blib\s*=(?!\s*(?:{_OF_ALL}))|\brepos\s*=\s*NULL|\btype\s*="),
     "cpan": re.compile(
         r"-[lL]|--local-lib.*|--look|--info|--(?:self-)?(?:upgrade|contained)|--uninstall|-U"
         r"|--test-only|--scandeps|--showdeps|--installdeps|--version|-V|--help|-h|--from|-M|--mirror.*"
@@ -55,7 +59,7 @@ def _of_r(command: str) -> list[str]:
 
 def _of_words(command: str) -> list[tuple[str, str]]:
     found = []
-    for part in re.split(r"[;|&\n]+", re.sub(r"\d?>&?\s*\S+", " ", command)):
+    for part in re.split(r"[;|&\n]+", _TO_A_FILE.sub(" ", command)):
         try:
             words = shlex.split(part, comments=True)
         except ValueError:  # a quote that ends in another part

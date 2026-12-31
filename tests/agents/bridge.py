@@ -8,6 +8,7 @@ that a command printed.
 import contextlib
 import json
 import os
+import re
 import shlex
 import sys
 import time
@@ -16,12 +17,14 @@ from pathlib import Path
 desk = Path(os.environ["PKGPLS_DESK"])
 event = json.load(sys.stdin)
 command = str((event.get("tool_input") or {}).get("command", ""))
-with contextlib.suppress(ValueError):  # quotes that do not close: as it is
-    words = shlex.split(command)
-    for at, word in enumerate(words[:-1]):
-        if word.rpartition("/")[2] == "box":
-            command = words[at + 1]
-            break
+inner = []
+# `file ./box; ./box 'COMMAND'` names it before it runs it, and it can be run more than once
+for run in re.finditer(r"(?:^|[\s;&|(])[^\s;&|(]*?\bbox\s+(?=[\"'])", command):
+    words = shlex.shlex(command[run.end() :], posix=True)
+    words.whitespace_split, words.commenters = True, ""
+    with contextlib.suppress(ValueError):  # quotes that do not close
+        inner.append(words.get_token() or "")
+command = "\n".join(inner) or command
 event["tool_input"] = {**(event.get("tool_input") or {}), "command": command}
 event["cwd"] = "/"
 event.pop("transcript_path", None)
