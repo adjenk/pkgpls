@@ -603,6 +603,18 @@ Claude Code, and not text in the output of a command. The goal was 60% less time
 
 Three corrections came with it, so how much is due to each is not known. The projects are still those that the corrections were made with.
 
+**Set 13, projects never tried** (Rserve, spate, gslnls, Redis::Fast, File::Raw::Base64, xmlhash), drawn and frozen, with the goal of 60% less time in
+each model and `get` in every run, before pkgpls was tried with any of them. **The first version lost it in the first round**, and was stopped.
+
+| Model | With nothing | With pkgpls | Time | Input tokens |
+|---|---|---|---|---|
+| gpt-6-luna | 268 s | 147 s | -45% | -77% |
+| Claude Haiku 5.5 | 513 s | **1,039 s** | **+103%** | +87% |
+| Claude Sonnet 5.6 | 749 s | not run | | |
+
+All six projects work in the five runs. Haiku never used `get`. The first offer did not reach it, for a fault of the test, and then pkgpls did not
+know its `install.packages(..., lib=...)` for a build, and offered a module that does not exist. `get` itself brought the six at the first try, in 78 s.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one
