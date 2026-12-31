@@ -593,6 +593,16 @@ Haiku used `get` after 99 s in the first run, and **not at all** in the second. 
 this says that they work, and not what to expect of others. In these runs what the hook says is printed with the output of the command, where
 an agent has reason not to trust it, and not given by Claude Code as in an installed plugin. That will be changed, and measured again.
 
+**And with the plugin as a user has it.** The same projects again, two rounds, Claude only: what pkgpls says is now the answer of a hook of
+Claude Code, and not text in the output of a command. The goal was 60% less time for Haiku, and `get` in every run. Both are met.
+
+| Model | With nothing | With the plugin | Time | Input tokens | Cost |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 696 + 613 s | 189 + 175 s | -72% | -85% | -79% |
+| Claude Sonnet 5.6 | 1,501 (stopped) + 1,495 s | 202 + 194 s | at least -86% | -88%, second round only | -80%, second round only |
+
+Three corrections came with it, so how much is due to each is not known. The projects are still those that the corrections were made with.
+
 ## The tasks
 
 Each was given in Portuguese, the way a user would write it ("run app.py; if it fails, give me one

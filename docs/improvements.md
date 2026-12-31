@@ -213,6 +213,10 @@ in the other not at all. `get` in 5 of 6 runs, and the goal was 6. All six proje
 Haiku 5.5 at least 60% less time over the two rounds (523 s or less), `get` in all four runs, all six projects in each, and Sonnet 5.6 not
 slower than its 437 s by more than 10%. The runs before had another way to give the answer, so what changes is not due to 97 to 99 alone.
 
+**Result: the goal is met by both.** Haiku 1,309 s to 364 (-72%), 85% fewer input tokens and 79% less cost. Sonnet more than 2,996 s to 396 (at least
+-86%); in the second round, the one with a cost to compare, 88% fewer tokens and 80% less. `get` in the four runs, after 6 to 9 s, and all six
+projects work in each. Of the 175 to 202 s of a run 153 to 158 are `get`: what is left to gain is in it.
+
 ## When we stop: the limit
 
 Time and tokens on R, Perl, Ruby and Python come first, until there is no more to take. We say that the
