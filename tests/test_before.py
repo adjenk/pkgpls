@@ -210,6 +210,7 @@ def test_the_plugin_starts_python_only_for_installs(tmp_path):
         ).stdout
 
     assert run('{"command": "ls -la"}') == ""
+    assert run('{"command": "sleep 240; cat out"}').startswith("called")  # see before.py
     text = '{"command": "apt-get install \\"a\\\\nb\\" $HOME `id`"}'
     assert run(text) == f"called\n{text}"
 

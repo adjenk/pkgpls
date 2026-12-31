@@ -230,6 +230,13 @@ serve)
         hears="env --default-signal=INT,QUIT"
         $hears true 2>/dev/null || hears=
         while [ ! -e stop ]; do
+            for event in *.event; do # of the plugin that the agent has, see bridge.py
+                [ -e "$event" ] || continue
+                id=${event%.event}
+                mv "$event" "$id.told"
+                (cd / && PYTHONPATH=/opt/pkgpls python3 -m pkgpls hook <"/run/desk/$id.told" \
+                    >"/run/desk/$id.part" 2>>/run/desk/hook.err; cd /run/desk && mv "$id.part" "$id.said") &
+            done
             for ask in *.ask; do
                 [ -e "$ask" ] || continue
                 id=${ask%.ask}
@@ -253,7 +260,7 @@ serve)
     ;;
 prompt)
     # With the hook in the box, the hook is what tells of the command
-    told= && [ -e "$box/root/usr/local/bin/pkgpls" ] && [ ! -e "$box/root/opt/hook" ] && told=1
+    told= && [ -e "$box/root/usr/local/bin/pkgpls" ] && [ ! -e "$box/root/opt/hook" ] && [ -z "${QUIET:-}" ] && told=1
     if [ "${TASK:-new}" = mixed ]; then
         cat <<END
 Install these for the system's Perl and Ruby: the Perl modules Tickit, Sereal::Encoder,
