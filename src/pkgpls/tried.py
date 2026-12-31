@@ -29,9 +29,9 @@ _GAVE: dict[str, list[str]] = {}  # the last lines that an example printed
 # The help that has the name of the package comes first, and then those that use most of it, until
 # one runs: of glpsol it was glpk_version(), and no agent took that for its work. What it prints is
 # shown, for Haiku 5.5 tried by hand all that was only said to have run. What
-# their authors do not run by default, \\dontrun and \\donttest, is not run here either. It runs where
-# R runs it, in the global environment, and what is ours is in another: what Rserve's defined was
-# not found by Rserve, and that error was shown as its result
+# their authors do not run by default, \\dontrun and \\donttest, is not run here either. It runs
+# where R runs it, in the global environment, and what is ours is in another: what Rserve's defined
+# was not found by Rserve, and that error was shown as its result
 _R_TRIES = """local({
 p <- Sys.getenv("PKGPLS_NAME"); suppressPackageStartupMessages(library(p, character.only = TRUE))
 grDevices::pdf(NULL); why <- NULL; tries <- 0
