@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -317,6 +318,50 @@ def usage(kind: str, name: str) -> list[str]:
         needs = re.findall(r"^pkgpls-require (\S+)$", said, re.M)
         return _short([f'require "{needs[0]}"', *_has(said)]) if needs else []
     return []
+
+
+# What a client talks to, and how it is tried in one command that leaves nothing running. Each was
+# run on a clean Debian 13. In set 13 agents took two to five commands to do this for Redis.
+_INSTALLS = "apt-get install -y --no-install-recommends"
+_TALKS_TO = (
+    (
+        re.compile(r"redis(?!.?lite)", re.I),
+        "redis-server",
+        f"{_INSTALLS} redis-server; redis-server --port 6390 --save '' --daemonize yes;"
+        " YOUR TEST at 127.0.0.1:6390; redis-cli -p 6390 shutdown nosave",
+    ),
+    (
+        re.compile(r"memcache", re.I),
+        "memcached",
+        f"{_INSTALLS} memcached; timeout 60 memcached -u nobody -l 127.0.0.1 -p 11290"
+        " >/dev/null 2>&1 & sleep 5; YOUR TEST at 127.0.0.1:11290",
+    ),
+    (
+        re.compile(r"(?:^|::)pg$|postgres", re.I),
+        "postgresql",
+        f"{_INSTALLS} postgresql; pg_virtualenv YOUR TEST, which finds it in PGHOST and PGPORT",
+    ),
+)
+_IS_SERVER = re.compile(r"(?<!ob)(?<!re)(?<!pre)(?:serve|server|httpd|daemon)$", re.I)
+
+
+def of_server(name: str, *, was_tried: bool) -> str:
+    """What to know before trying what is a server or talks to one. Haiku 5.5 began Rserve in the
+    command that tried it, and waited 600 s for the limit of its own tool."""
+    if _IS_SERVER.search(name):
+        return (
+            "is a server: a command that begins one waits for it. Begin it with"
+            " `timeout 60 COMMAND >LOG 2>&1 </dev/null &`, which also ends it"
+        )
+    if was_tried or not shutil.which("apt-get"):
+        return ""
+    for pattern, server, how in _TALKS_TO:
+        if pattern.search(name):
+            return (
+                f"talks to {server}, which nobody asked for and was not installed for it."
+                f" If it is to be tried with one, in a single command: {how}"
+            )
+    return ""
 
 
 def _gave(name: str) -> list[str]:

@@ -43,7 +43,7 @@ from .runner import (
 )
 from .sources import COMPILED, TAKES_SYSTEM
 from .survey import names_in, one_of_each, provider
-from .tried import RUBY_LOADS, how_to_use, skipped_for, tried, usage
+from .tried import RUBY_LOADS, how_to_use, of_server, skipped_for, tried, usage
 from .turns import WAIT
 from .upstream import CRAN, Source, packages_for, read_all
 from .verify import OFFICIAL, Check, one_index, verify
@@ -873,6 +873,11 @@ def told(got: Got) -> list[str]:
     for one in got.wanted:
         if one.usage:
             lines += [f"{one}, from its own manual:", *(f"  | {line}" for line in one.usage)]
+    lines += [
+        f"{one} {says}"
+        for one in got.wanted
+        if not one.error and (says := of_server(one.name, was_tried=bool(one.tried)))
+    ]
     lines += [f"{one} is incomplete, it says: {one.lacks}" for one in got.wanted if one.lacks]
     if got.installed:
         lines.append(f"installed: {' '.join(dict.fromkeys(got.installed))}")

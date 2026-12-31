@@ -168,3 +168,29 @@ def test_a_readme_with_no_code_is_not_what_an_agent_is_sent_to(monkeypatch, tmp_
     assert tried.how_to_use("gem", "magic").startswith("the methods below")
     readme.write_text("# Three\n\n```ruby\nThree.new\n```\n")
     assert tried.how_to_use("gem", "three") == str(readme)
+
+
+@pytest.mark.parametrize(
+    ("name", "tried_already", "says"),
+    [
+        ("Redis::Fast", False, "redis-cli -p 6390 shutdown"),
+        ("Cache::Memcached::Fast", False, "timeout 60 memcached"),
+        ("DBD::Pg", False, "pg_virtualenv"),
+        ("RPostgres", False, "pg_virtualenv"),
+        ("Redis::Fast", True, ""),  # its own tests ran
+        ("Rserve", True, "</dev/null &"),  # and still it was begun, and waited for
+        ("pg_query", False, ""),  # reads SQL, and talks to nobody
+        ("redislite", False, ""),  # brings its own
+        ("Punk::Observe", False, ""),  # the word is another
+        ("xmlhash", False, ""),
+    ],
+)
+def test_it_says_how_to_try_what_wants_a_server(monkeypatch, name, tried_already, says):
+    monkeypatch.setattr("shutil.which", lambda program: f"/usr/bin/{program}")
+    said = tried.of_server(name, was_tried=tried_already)
+    assert (says in said) if says else not said
+
+
+def test_the_way_to_a_server_is_of_debian_only(monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda program: None)
+    assert not tried.of_server("Redis::Fast", was_tried=False)
